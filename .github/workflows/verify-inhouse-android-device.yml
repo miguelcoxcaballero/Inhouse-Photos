@@ -1,0 +1,61 @@
+name: Inhouse Android gallery device checks
+on:
+  workflow_dispatch:
+  push:
+    branches: [feat/photos-casa]
+    paths:
+      - .github/workflows/verify-inhouse-android-device.yml
+      - .github/scripts/verify_android_gallery.sh
+
+permissions:
+  contents: read
+
+concurrency:
+  group: photos-device-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gallery:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@03ad4de0992f5dab5e18fcb136590ce7c4a0ac95
+        with:
+          distribution: zulu
+          java-version: '21'
+      - name: Prepare a disposable Android 15 device and the pinned Flutter SDK
+        run: |
+          set -euo pipefail
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/photos-avd"
+          echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
+          test -c /dev/kvm
+          if [[ ! -w /dev/kvm ]]; then
+            sudo setfacl -m "u:$(id -un):rw" /dev/kvm
+          fi
+          git clone --depth 1 --branch 3.44.8 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/flutter/bin/flutter" --version
+          sdkmanager "platform-tools" "emulator" "platforms;android-36" "build-tools;36.0.0" "system-images;android-35;google_apis;x86_64"
+          mkdir -p "$ANDROID_AVD_HOME" "$RUNNER_TEMP/gallery"
+          echo no | avdmanager create avd -n photos-test --device pixel_6 -k "system-images;android-35;google_apis;x86_64"
+          df -h "$RUNNER_TEMP"
+      - name: Generate translations and clients
+        working-directory: mobile
+        run: |
+          flutter pub get --enforce-lockfile
+          dart run build_runner build --delete-conflicting-outputs
+          dart run easy_localization:generate -S ../i18n
+          dart run bin/generate_keys.dart
+      - name: Exercise launch, real thumbnail decodes, zoom and scrollback
+        run: bash .github/scripts/verify_android_gallery.sh
+      - name: Save synthetic test measurements and startup screenshots
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: gallery-emulator
+          path: ${{ runner.temp }}/gallery
+          retention-days: 7
+          if-no-files-found: ignore
