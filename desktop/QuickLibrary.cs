@@ -87,12 +87,39 @@ namespace InhousePhotos {
 
   public sealed partial class ServerWindow {
     string quickDestination;
+    static string QuickChoice {get{return Path.Combine(Backend.SettingsDir,"quick-folder.dpapi");}}
+
+    // Docker or Windows may need to reboot before the server has created its
+    // own recovery journal. Restore only a still-valid, empty destination.
+    static string SuggestedDestination() {
+      try {
+        var info=new FileInfo(QuickChoice);
+        if(!info.Exists||info.Length>32768||(info.Attributes&FileAttributes.ReparsePoint)!=0)return null;
+        Backend.RejectLinks(Backend.SettingsDir);
+        var bytes=ProtectedData.Unprotect(File.ReadAllBytes(QuickChoice),null,DataProtectionScope.CurrentUser);
+        var folder=Encoding.UTF8.GetString(bytes);
+        return Welcome.Destination(Path.GetDirectoryName(folder))==folder?folder:null;
+      } catch {return null;}
+    }
+    static void RememberDestination(string folder) {
+      Backend.PrivateDirectory(Backend.SettingsDir);
+      var path=QuickChoice;
+      var temp=path+"."+Guid.NewGuid().ToString("N")+".new";
+      try {
+        File.WriteAllBytes(temp,ProtectedData.Protect(Encoding.UTF8.GetBytes(folder),null,DataProtectionScope.CurrentUser));
+        if(File.Exists(path)) {
+          if((File.GetAttributes(path)&FileAttributes.ReparsePoint)!=0)throw new IOException("No se pudo guardar la carpeta elegida.");
+          File.Replace(temp,path,null);
+        } else File.Move(temp,path);
+      } finally {if(File.Exists(temp))File.Delete(temp);}
+    }
 
     void QuickStart() {
       LocalAccount pending=null;
       try {pending=LocalAccount.Pending();} catch { /* The existing guided recovery handles unreadable setup state. */ }
       if(pending==null&&File.Exists(NewServer.PendingFile))return;
       if(pending!=null)quickDestination=pending.Folder;
+      else if(quickDestination==null)quickDestination=SuggestedDestination();
       content.Children.Add(Welcome.Prints(124));
       Heading(pending==null?"¿Dónde guardamos tus fotos?":"Continúa donde lo dejaste",
         pending==null?"Elige un disco o una carpeta. Crearemos una biblioteca privada dentro, sin mover tus archivos.":"Reanudaremos la preparación en la misma carpeta.");
@@ -136,6 +163,10 @@ namespace InhousePhotos {
         if(!EngineSetup.Installed&&consent.IsChecked!=true)throw new IOException("Revisa las condiciones de Docker Desktop antes de continuar.");
         var folder=quickDestination;
         if(pending==null&&Directory.Exists(folder))throw new IOException("La carpeta ya existe. Elige otra ubicación para proteger su contenido.");
+        if(pending==null) {
+          if(Welcome.Destination(Path.GetDirectoryName(folder))!=folder)throw new IOException("Vuelve a seleccionar la ubicación de tu biblioteca.");
+          RememberDestination(folder);
+        }
         var account=pending??LocalAccount.Begin(folder);
         NewServer.Validate(folder,account.Email,account.Password,"Mi biblioteca","");
         progress.Visibility=Visibility.Visible;
@@ -143,6 +174,7 @@ namespace InhousePhotos {
         try {
           if(!EngineSetup.Installed)await EngineSetup.Install(consent.IsChecked==true,report);
           prefs=await NewServer.Create(folder,account.Email,account.Password,"Mi biblioteca","",report);
+          try {if(File.Exists(QuickChoice)&&(File.GetAttributes(QuickChoice)&FileAttributes.ReparsePoint)==0)File.Delete(QuickChoice);}catch {}
           var ready="Biblioteca lista. Guarda los datos de acceso de tu cuenta local.";
           try {account.Bind(prefs);}
           catch {ready="Tu biblioteca está lista. Guarda ahora los datos de acceso. Windows no pudo actualizar el vínculo con tu cuenta.";}

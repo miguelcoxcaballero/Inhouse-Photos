@@ -125,7 +125,12 @@ namespace InhousePhotos {
       using (var results=query.Get()) foreach (ManagementObject d in results) lines.Add(Convert.ToString(d["Model"])+" · "+Size(Convert.ToInt64(d["Size"] ?? 0))+" · "+Convert.ToString(d["Status"]));
       return String.Join("\n",lines);
     }
-    public static string Size(long bytes) { return (bytes / 1073741824.0).ToString("0.0")+" GiB"; }
+    public static string Size(long bytes) {
+      var units=new[]{"B","KB","MB","GB","TB","PB"};
+      double value=Math.Max(0,bytes);int unit=0;
+      while(value>=1000&&unit<units.Length-1){unit++;value/=1000;}
+      return value.ToString(value>=100?"0":"0.##",System.Globalization.CultureInfo.GetCultureInfo("es-ES"))+" "+units[unit];
+    }
     public static string Library(Preferences p) {
       var env=Path.Combine(p.Installation,".env");
       if (!File.Exists(env)) throw new InvalidOperationException("No se encuentra la configuración del servidor.");

@@ -95,7 +95,7 @@ namespace InhousePhotos {
     }
     public static async Task<Dictionary<string,object>> Post(string endpoint,string route,object body) {
       var uri=new Uri(endpoint);if(!uri.IsLoopback)throw new IOException("La creación de cuentas solo se realiza en este PC.");
-      var request=(HttpWebRequest)WebRequest.Create(endpoint+route);request.Method="POST";request.ContentType="application/json";request.AllowAutoRedirect=false;
+      var request=(HttpWebRequest)WebRequest.Create(endpoint+route);request.Method="POST";request.ContentType="application/json";request.AllowAutoRedirect=false;request.Proxy=null;
       var bytes=Encoding.UTF8.GetBytes(Backend.Json.Serialize(body));request.ContentLength=bytes.Length;
       using(var deadline=new System.Threading.CancellationTokenSource(30000))using(deadline.Token.Register(()=>request.Abort())) {
         using(var stream=await request.GetRequestStreamAsync())await stream.WriteAsync(bytes,0,bytes.Length);

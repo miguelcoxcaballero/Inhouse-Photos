@@ -73,7 +73,11 @@ namespace InhousePhotos {
       try{EnsureRemoteListener();}catch(Exception ex){notice.Text="Gestión remota no disponible: "+ex.Message;}
     }
     void EnsureRemoteListener() {
-      if(remoteManagement!=null||!prefs.Managed)return;
+      if(!prefs.Managed||String.IsNullOrWhiteSpace(prefs.Endpoint)||LocalOnlyEndpoint(prefs.Endpoint)) {
+        remoteManagement?.Dispose();remoteManagement=null;
+        return;
+      }
+      if(remoteManagement!=null)return;
       remoteManagement=new RemoteManagement(prefs,
         ReadRemoteStatus,PerformRemoteAction,
         ()=>Dispatcher.Invoke(()=>busy||monitorBusy||updatingManager||backupCancellation!=null));
@@ -114,14 +118,14 @@ namespace InhousePhotos {
         if(online) {
           try {
             EnsureRemoteListener();
-            await remoteManagement.EnsurePublished();
+            if(remoteManagement!=null)await remoteManagement.EnsurePublished();
           }catch(Exception ex){notice.Text="Actualizaciones remotas no disponibles: "+ex.Message;}
           try {await LanRoute.Publish(prefs);} catch { /* Public HTTPS remains available if LAN discovery cannot be published. */ }
           try {
             await SystemUpdates.Check(prefs);
           }catch{ /* A GitHub outage never affects photos or backups. */ }
         }
-        if(Backend.IsBackupDue()) {
+        if(!busy&&Backend.IsBackupDue()) {
           if(String.IsNullOrWhiteSpace(prefs.BackupDestination)) {
             Backend.RecordScheduledBackupResult(false,"destination");
             notice.Text="La copia semanal necesita un segundo disco. Ve a Copias para elegirlo.";

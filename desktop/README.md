@@ -6,15 +6,16 @@ It adopts the existing Compose project without replacing images, accounts or
 volumes. Closing the app does not stop the server. No credentials are embedded
 in the executable. Requires Windows 10/11 with .NET Framework 4.8.
 
-Build: `powershell -File desktop/build.ps1`. Run `--self-test` for non-mutating
+Build using `powershell -File desktop/build.ps1`. Run `--self-test` for non-mutating
 checks. `--render-preview PATH.png` renders the application's own window offscreen.
 The build downloads QRCoder 1.8.0 from NuGet, verifies the pinned SHA-512 from
 NuGet's catalog, and embeds its .NET Framework DLL in the manager and installer.
 The installed program does not need a QR service or a separate DLL.
 
 Connect mobile now starts a three-minute, one-use QR invite after an admin signs
-in once on the PC. Only the access token is saved, encrypted for the current
-Windows user with DPAPI; the password is never saved. The QR uses the public
+in once on the PC. Windows protects the saved session using current-user DPAPI.
+Manual setup does not store a password. Quick setup separately protects its generated
+initial password for recovery from Settings on the same Windows account. The QR uses the public
 `/vincular` landing page with the configured HTTPS server origin and invite in
 the URL fragment. Pairing API calls go only to the manager's loopback endpoint.
 Both devices must show the same six-digit code before the PC authorizes the
@@ -22,7 +23,33 @@ phone. The page supports expiry and cancellation. Manual address-and-password
 connection remains available under a secondary disclosure. New-server setup
 stores its already-verified admin session for this flow when possible.
 
-Implemented: per-user installer with SHA-256 validation and versioned files,
+## Manager 3.1.111
+
+Quick setup uses a fresh child directory and an automatically generated local
+administrator account. A pending choice survives a Docker or WSL restart.
+Local-only setups leave the remote bridge closed. The optional HTTPS wizard
+is still available for mobile access. An existing installation follows the
+snapshot and verified adoption path. This version uses the verified 3.1.97
+server runtime without changing database or storage layout.
+
+Takeout import streams original files from folders and ZIP parts. Capture times,
+GPS, descriptions and other attached fields go to an XMP sidecar, with the
+matching JSON retained in its own namespace. The local server owns duplicates
+and album memberships. Existing photos keep their metadata. A copy imported
+through the Google selector may lack geographic data. Prefer Takeout first
+for a complete library. The manager never deletes from Google Photos.
+
+The optional Picker requires a Google Cloud desktop OAuth client with Photos
+Picker API enabled. Import its downloaded JSON in the Windows prompt. The client
+configuration stays in current-user DPAPI. Google grants live only in memory.
+The canonical login module is pinned by the separate inhouse-oauth.lock.json.
+Run the integration checks with Node 22 and .NET 8 using
+`dotnet run --project desktop/tests/PhotoImports`. These tests use a loopback
+browser adapter and fake provider and library transports, without a Google account.
+
+## Earlier releases
+
+The per-user installer with SHA-256 validation and versioned files,
 installation discovery, health checks, hidden engine start, start
 existing services, tray supervisor, opt-in Windows sign-in startup, disk usage,
 physical-disk inventory, database snapshots,

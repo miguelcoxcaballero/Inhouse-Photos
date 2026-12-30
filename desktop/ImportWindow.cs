@@ -72,7 +72,7 @@ namespace InhousePhotos {
   public sealed class ImportWindow:Window {
     readonly Preferences prefs;
     readonly StackPanel body=new StackPanel{Margin=new Thickness(30,24,30,24)};
-    readonly ScrollViewer scroll=new ScrollViewer{VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};
+    readonly ScrollViewer scroll=new ScrollViewer{Background=Ui.Paper,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};
     readonly TextBlock status=Ui.Secondary("");
     readonly ProgressBar meter=new ProgressBar{Minimum=0,Maximum=100,Height=5,Margin=new Thickness(0,18,0,12)};
     readonly Button cancel=Ui.Button("Cancelar");
@@ -89,7 +89,7 @@ namespace InhousePhotos {
       prefs=current;preview=sample;
       Ui.Apply(this);
       Title="Importar de Google Fotos";WindowStartupLocation=WindowStartupLocation.CenterOwner;
-      Width=Math.Min(650,SystemParameters.WorkArea.Width-24);Height=Math.Min(684,SystemParameters.WorkArea.Height-32);
+      Width=Math.Min(650,SystemParameters.WorkArea.Width-24);Height=Math.Min(590,SystemParameters.WorkArea.Height-32);
       MinWidth=Math.Min(460,Width);MinHeight=Math.Min(400,Height);ShowInTaskbar=false;
       Content=scroll;scroll.Content=body;
       AutomationProperties.SetLiveSetting(status,AutomationLiveSetting.Polite);
@@ -169,7 +169,7 @@ namespace InhousePhotos {
       var steps=Card("Configurar la conexión","En Google Cloud, activa Photos Picker API y descarga el JSON de un cliente OAuth de tipo Aplicación de escritorio. Windows lo guardará cifrado en este PC.");
       Choice(steps,"Activar Photos Picker API",()=>SafeOpen("https://console.cloud.google.com/apis/library/photospicker.googleapis.com"),"Link","external");
       Choice(steps,"Crear cliente de escritorio",()=>SafeOpen("https://console.cloud.google.com/auth/clients"),"Link","external");
-      body.Children.Add(Ui.Secondary("Tu contraseña se introduce únicamente en Google. El permiso de lectura dura esta importación. También puedes usar Takeout sin configurar el cliente."));
+      body.Children.Add(Ui.Secondary("Tu contraseña se introduce únicamente en Google. El gestor usa el permiso de lectura durante esta importación. También puedes usar Takeout sin configurar el cliente."));
       var errors=Ui.Body("",Ui.Critical);errors.Margin=new Thickness(0,12,0,0);body.Children.Add(errors);
       var actions=new WrapPanel();body.Children.Add(actions);
       Choice(actions,"Elegir JSON y conectar",()=>{
