@@ -12,6 +12,8 @@ from pathlib import Path
 
 MANIFEST = "windows-server-update.json"
 PUBLICATION_INPUTS = (
+    "inhouse/versions.json",
+    "inhouse/photos.py",
     "desktop",
     "portal",
     "inhouse-oauth.lock.json",

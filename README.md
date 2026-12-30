@@ -18,6 +18,10 @@ En Windows abre **Importar**. Para traer toda la biblioteca, crea una exportaci�
 
 Para copiar una selección, configura una vez un cliente OAuth de escritorio con [Photos Picker API](https://developers.google.com/photos/picker/guides/get-started) y elige hasta 2.000 elementos por sesión. Google exige una selección y excluye los datos geográficos. El gestor solicita acceso de lectura y conserva intacta la biblioteca de Google. Consulta [los requisitos y las pruebas de importación](desktop/README.md).
 
+## Immich y el complemento de Inhouse
+
+La [versión del motor original y la del complemento](inhouse/versions.json) se eligen por separado. El [ZIP del complemento](https://github.com/miguelcoxcaballero/Inhouse-Photos/releases/tag/inhouse-plugin-v1.0.0) permite reconstruir la aplicación con su diseño y funciones. Para cambiar solo una versión, consulta [la guía de compilación y actualización](inhouse/README.md). Las versiones instaladas en el móvil y el ordenador siguen usando sus actualizadores habituales.
+
 ## Building
 
 The Windows manager builds with `powershell -File desktop/build.ps1`. Its non-mutating checks are `--self-test`, `--verify-installation`, and the installer's `--verify-payload`.
@@ -36,7 +40,7 @@ Published Android APKs must follow [AGENTS.md](AGENTS.md), including the permane
 
 ## Source and acknowledgements
 
-Inhouse Photos is an independent fork based on [Immich](https://github.com/immich-app/immich) v3.1.0. The underlying compatibility protocol and some internal service identifiers remain unchanged so existing libraries and clients continue to work. This project is not affiliated with or endorsed by the upstream project. The corresponding source is available here under the [GNU AGPL v3](LICENSE); copyright and third-party notices remain in the source and the app's legal information.
+Inhouse Photos is an independent extension built on [Immich](https://github.com/immich-app/immich) v3.1.0. The underlying compatibility protocol and some internal service identifiers remain unchanged so existing libraries and clients continue to work. This project is not affiliated with or endorsed by the upstream project. The corresponding source is available here under the [GNU AGPL v3](LICENSE); copyright and third-party notices remain in the source and the app's legal information.
 
 ## Inhouse services updater
 

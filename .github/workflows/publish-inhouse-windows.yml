@@ -51,6 +51,9 @@ jobs:
           } else { 'published=false' >> $env:GITHUB_OUTPUT }
           $global:LASTEXITCODE = 0
 
+      - name: Check the locked Immich and Inhouse extension sources
+        run: python inhouse/photos.py verify
+
       - name: Verify publication staging preserves concurrent Android changes
         if: steps.existing.outputs.published != 'true'
         run: |
@@ -213,6 +216,9 @@ jobs:
         if: steps.existing.outputs.published != 'true'
         run: |
           [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+          # Rendering progress for every buffer on Windows PowerShell 5.1 can
+          # take longer than the full download. Keep hashing every public file.
+          $ProgressPreference = 'SilentlyContinue'
           $public = "$env:RUNNER_TEMP\public-windows-release"
           New-Item -ItemType Directory -Path $public -Force | Out-Null
           foreach ($name in @('Inhouse-Photos-Server-Setup.exe', 'Inhouse-Photos-Server-Full-Setup.exe', 'Inhouse-Photos-Server.exe', 'SHA256SUMS.txt', 'windows-release-verification.json', 'windows-server-update.json')) {

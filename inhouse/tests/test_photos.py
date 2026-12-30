@@ -1,0 +1,283 @@
+"""Exercise the release composer against tiny real Git trees without a network."""
+import contextlib
+import io
+import json
+import os
+import tempfile
+import unittest
+from unittest.mock import patch
+from pathlib import Path
+
+from inhouse.photos import (
+    Git, MISSING, Package, Problem, check_workspace, checkout_plugin, cli, compare, delivery,
+    destination, digest, export, mobile_version_merge, propose, safe, stamp_only, translation_value, write,
+)
+
+
+class Composer(unittest.TestCase):
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temporary.cleanup)
+        self.home = Path(self.temporary.name)
+        self.root = self.home / "root with spaces"
+        self.root.mkdir()
+        self.repo = Git(self.root, True)
+        self.repo.run("init", "-q", "-b", "main")
+        self.repo.run("config", "core.autocrlf", "false")
+        self.repo.run("config", "commit.gpgSign", "false")
+        self.plugin = self.home / "extension"
+        self.base = self.commit({
+            "LICENSE": b"AGPL\n", "mobile/ui.dart": b"Immich\n", "mobile/obsolete": b"old\n",
+            "mobile/pubspec.yaml": b"name: app\nversion: 3.1.0+10\n",
+            "web/icon.png": b"\0PNG1", "server/name": b"Immich\n", "i18n/es.json": b'{"hello":"Immich"}\n',
+            ".github/workflows/build.yml": b"upstream\n", "README.md": b"Upstream\n",
+        })
+        self.head = self.commit({
+            "mobile/ui.dart": b"Inhouse\n", "mobile/obsolete": None,
+            "mobile/pubspec.yaml": b"name: app\nversion: 3.1.111+5169\n",
+            "desktop/Window.cs": b"new\n", "web/icon.png": b"\0PNG2", "web/photo album": b"fixture",
+            "i18n/es.json": b'{"hello":"Inhouse Photos","own":"palabra"}\n',
+            "android-update.json": b'{"version":"3.1.111"}\n',
+            "updates/B.json": b'{"latest":"3.1.104"}\n', "Inhouse-Photos.apk": b"fake binary",
+            ".github/workflows/build.yml": b"delivery\n", "README.md": b"Product\n",
+        })
+
+    def commit(self, changes):
+        for name, data in changes.items():
+            if data is not None:
+                write(self.root / name, data)
+            else:
+                (self.root / name).unlink()
+        self.repo.run("add", "-f", "--", ".")
+        self.repo.run("commit", "-qm", "Fixture")
+        return self.repo.commit("HEAD")
+
+    def package(self):
+        export(self.repo, self.base, "3.1.0", self.head, "1.0.0", self.plugin)
+        return Package(self.plugin)
+
+    def incoming(self, changes):
+        self.repo.run("switch", "-q", "--detach", self.base)
+        return self.commit(changes)
+
+    def test_roundtrip_including_artwork_removal_and_release_boundaries(self):
+        package = self.package()
+        tree, conflicts = package.assemble(self.repo, self.base)
+        self.assertEqual(conflicts, [])
+        self.assertEqual(compare(self.repo, tree, self.head), 8)
+        self.assertFalse((self.plugin / "files/Inhouse-Photos.apk").exists())
+        self.assertFalse((self.plugin / "files/updates/B.json").exists())
+        self.assertFalse((self.plugin / "files/.github/workflows/build.yml").exists())
+        self.assertEqual((self.plugin / "files/web/icon.png").read_bytes(), b"\0PNG2")
+        self.assertEqual(package.manifest["remove"], ["mobile/obsolete"])
+        self.assertEqual(package.manifest["patches"][0]["path"], "patches/mobile.patch")
+        product = delivery(self.repo, tree, self.head)
+        output = self.home / "assembled"
+        with destination(output) as out:
+            self.repo.materialize(product, out)
+        self.assertFalse((output / "Inhouse-Photos.apk").exists())
+        for key in self.repo.files(self.head):
+            if key != "Inhouse-Photos.apk":
+                self.assertEqual((output / key).read_bytes(), (self.root / key).read_bytes(), key)
+        self.assertEqual(self.repo.text("status", "--porcelain"), "")
+        self.assertEqual(self.repo.commit("HEAD"), self.head)
+
+    def test_tampering_overlay_patch_or_receipt_stops_before_use(self):
+        package = self.package()
+        for name in ["files/desktop/Window.cs", "patches/mobile.patch", "catalogue/android-update.json"]:
+            with self.subTest(name=name):
+                file = self.plugin / name
+                data = file.read_bytes()
+                file.write_bytes(data + b"\n")
+                with self.assertRaisesRegex(Problem, "differs"):
+                    package.assemble(self.repo, self.base)
+                    package.fallbacks(self.repo)
+                file.write_bytes(data)
+        package.manifest["tree"] = "a" * 40
+        with self.assertRaisesRegex(Problem, "Reassembled"):
+            package.rebuild(self.repo, self.base)
+
+    def test_plugin_branch_is_independent_and_does_not_execute_received_code(self):
+        package = self.package()
+        plug = Git(self.plugin, True)
+        plug.run("init", "-q", "-b", "inhouse-plugin")
+        write(self.plugin / "photos.py", b"raise RuntimeError('must never run')\n")
+        plug.run("add", "-f", "--", ".")
+        plug.run("commit", "--no-gpg-sign", "-qm", "Extension")
+        self.repo.run("fetch", "-q", self.plugin.as_posix(), "inhouse-plugin:refs/inhouse/test")
+        copy = checkout_plugin(self.repo, "refs/inhouse/test", self.home / "copy")
+        self.assertEqual(copy.rebuild(self.repo, self.base), package.manifest["tree"])
+        with self.assertRaises(Problem):
+            checkout_plugin(self.repo, self.base, self.home / "wrong")
+        with self.assertRaisesRegex(Problem, "Missing"):
+            self.repo.release("https://example.invalid", "v3.5.0")
+
+    def test_cli_export_pin_verify_assemble_propose_and_standalone(self):
+        local = self.root / "inhouse"
+        local.mkdir()
+        lock = local / "versions.json"
+        common = ["--lock", str(lock), "--offline"]
+        base = ["--core", "3.1.0", "--core-ref", self.base]
+        with patch("inhouse.photos.HERE", local), contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(cli(["export", str(self.plugin), "--version", "1.0.0", *base, *common]), 0)
+            code = Git(self.plugin, True)
+            code.run("init", "-q", "-b", "inhouse-plugin")
+            code.run("add", "-f", "--", ".")
+            code.run("commit", "--no-gpg-sign", "-qm", "Extension")
+            self.repo.run("fetch", "-q", self.plugin.as_posix(), "inhouse-plugin:refs/inhouse/test")
+            self.assertEqual(cli(["pin", "--plugin-ref", "refs/inhouse/test", *base, *common]), 0)
+            self.commit({})  # The lock belongs to the product, not the simulated next upstream commit.
+            self.assertEqual(cli(["verify", *common]), 0)
+            self.assertEqual(cli(["assemble", str(self.home / "product"), *common]), 0)
+            self.assertEqual(cli(["assemble", str(self.home / "upstream"), "--core-only", *common]), 0)
+            self.assertEqual((self.home / "upstream/mobile/ui.dart").read_bytes(), b"Immich\n")
+            self.assertEqual((self.home / "product/mobile/ui.dart").read_bytes(), b"Inhouse\n")
+            newer = self.incoming({"server/new": b"independent upstream code\n"})
+            self.repo.run("switch", "-q", "main")
+            self.assertEqual(cli(["propose", str(self.home / "trial"), "--core-ref", newer,
+                                  "--core", "3.2.0", *common]), 0)
+            self.assertTrue((self.home / "trial/upgrade.patch").is_file())
+        with patch("inhouse.photos.HERE", self.plugin), contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(cli(["assemble", str(self.home / "own"), "--cache", str(self.root), "--offline"]), 0)
+            self.assertEqual((self.home / "own/mobile/ui.dart").read_bytes(), b"Inhouse\n")
+            self.assertEqual((self.home / "own/android-update.json").read_bytes(),
+                             (self.root / "android-update.json").read_bytes())
+
+    def test_proposal_is_rehearsed_and_keeps_signed_artifacts_and_channel_b(self):
+        package = self.package()
+        newer = self.incoming({"server/new": b"upstream code\n", "mobile/extra.png": b"\0New\n"})
+        tree, _ = package.assemble(self.repo, newer)
+        self.repo.run("switch", "-q", "main")
+        output = self.home / "upgrade"
+        core = {"commit": newer, "version": "3.2.0"}
+        count = propose(self.repo, core, package, self.head, tree, "HEAD", output)
+        self.assertEqual(count, 3)
+        self.assertEqual(self.repo.text("status", "--porcelain"), "")
+        patch = (output / "upgrade.patch").read_bytes()
+        receipt = json.loads((output / "upgrade.json").read_bytes())
+        self.assertEqual(digest(patch), receipt["patchSha256"])
+        self.assertEqual(receipt["paths"], ["inhouse/versions.json", "mobile/extra.png", "server/new"])
+        self.assertEqual(receipt["components"]["core"], core)
+        self.repo.run("apply", "--index", "-", data=patch)
+        self.assertEqual(self.repo.text("write-tree"), receipt["to"])
+        self.assertEqual((self.root / "Inhouse-Photos.apk").read_bytes(), b"fake binary")
+        self.assertEqual((self.root / "updates/B.json").read_bytes(), b'{"latest":"3.1.104"}\n')
+
+    def test_uncommitted_files_cannot_be_certified_for_release(self):
+        write(self.root / "README.md", b"Changes to docs")
+        check_workspace(self.repo)
+        write(self.root / "mobile/new.dart", b"work in progress")
+        with self.assertRaisesRegex(Problem, "mobile/new.dart"):
+            check_workspace(self.repo)
+        self.repo.run("add", "--", "mobile/new.dart")
+        with self.assertRaisesRegex(Problem, "mobile/new.dart"):
+            check_workspace(self.repo)
+
+    def test_upgrade_separate_core_and_keep_custom_translations_and_build_number(self):
+        package = self.package()
+        newer = self.incoming({
+            "server/new": b"upstream code\n", "i18n/es.json": b'{"hello":"Immich storage","place":"Casa"}\n',
+            "mobile/pubspec.yaml": b"name: app\nversion: 3.2.0+11\n",
+        })
+        result, conflicts = package.assemble(self.repo, newer)
+        self.assertEqual(conflicts, [])
+        self.assertEqual(self.repo.text("show", result + ":server/new"), "upstream code")
+        self.assertEqual(self.repo.text("show", result + ":mobile/ui.dart"), "Inhouse")
+        self.assertIn("3.1.111+5169", self.repo.text("show", result + ":mobile/pubspec.yaml"))
+        translations = json.loads(self.repo.text("show", result + ":i18n/es.json"))
+        self.assertEqual(translations, {"hello": "Inhouse Photos storage", "place": "Casa", "own": "palabra"})
+        with self.assertRaisesRegex(Problem, "server/new"):
+            compare(self.repo, result, self.head)
+
+    def test_conflict_requires_explicit_non_deployable_review(self):
+        package = self.package()
+        newer = self.incoming({"mobile/ui.dart": b"changed upstream\n"})
+        with self.assertRaisesRegex(Problem, "mobile/ui.dart"):
+            package.assemble(self.repo, newer)
+        tree, paths = package.assemble(self.repo, newer, allow_conflicts=True)
+        self.assertEqual(paths, ["mobile/ui.dart"])
+        self.assertIn("<<<<<<<", self.repo.text("show", tree + ":mobile/ui.dart"))
+        self.assertEqual(self.repo.text("status", "--porcelain"), "")
+
+    def test_release_stamp_cannot_hide_source_changes(self):
+        package = self.package()
+        tree = package.rebuild(self.repo, self.base)
+        name = "mobile/pubspec.yaml"
+        stamp = self.commit({name: b"name: app\nversion: 3.1.112+5170\n"})
+        self.assertTrue(stamp_only(self.repo, self.repo.files(self.head)[name], self.repo.files(stamp)[name]))
+        compare(self.repo, tree, stamp)
+        current = delivery(self.repo, tree, stamp)
+        self.assertEqual(self.repo.files(current)[name], self.repo.files(stamp)[name])
+        changed = self.commit({name: b"name: different\nversion: 3.1.113+5171\n"})
+        with self.assertRaisesRegex(Problem, "pubspec"):
+            compare(self.repo, tree, changed)
+        self.assertIsNone(mobile_version_merge(self.repo, b"no version\n", b"", b""))
+
+    def test_web_receipts_change_only_static_download_fields(self):
+        installer = "https://github.com/miguelcoxcaballero/Inhouse-Photos/releases/download/"
+        def receipts(version):
+            windows = {"Version": version,
+                       "InstallerUrl": installer + "server-v" + version + "/Inhouse-Photos-Server-Setup.exe",
+                       "Sha256": "b" * 64, "FullInstallerUrl": installer + "server-v" + version + "/Inhouse-Photos-Server-Full-Setup.exe",
+                       "FullInstallerSha256": "a" * 64}
+            android = {"version": version, "apkUrl": installer + "v" + version + "-a/Inhouse-Photos.apk",
+                       "sha256": "d" * 64}
+            catalogue = json.dumps({"windows": windows, "android": android}, separators=(",", ":"))
+            html = (f'<a data-download="windows" data-version="{version}" href="{windows["FullInstallerUrl"]}">PC</a>'
+                    f'<small data-download-version="android">Android 8 o posterior · ARM64 · Versión {version}</small>'
+                    f'<a data-download-checksum="android" href="{installer}v{version}-a/android-update.json">Verificar</a>')
+            return {"portal/index.html": html.encode(), "windows-server-update.json": json.dumps(windows).encode(),
+                    "android-update.json": json.dumps(android).encode(),
+                    "portal/download-catalogue.js": f"window.InhousePhotosDownloads.applyLatest({catalogue});\n".encode()}
+        old = self.commit(receipts("3.1.105"))
+        fresh = self.commit(receipts("3.1.111"))
+        compare(self.repo, old, fresh)
+        self.assertEqual(self.repo.files(delivery(self.repo, old, fresh)), self.repo.files(fresh))
+        bad = self.commit({"portal/index.html": receipts("3.1.111")["portal/index.html"] + b"<i>Another template</i>"})
+        with self.assertRaisesRegex(Problem, "index.html"):
+            compare(self.repo, old, bad)
+        mismatch = self.commit({"portal/index.html": receipts("3.1.111")["portal/index.html"],
+                                "windows-server-update.json": receipts("3.1.112")["windows-server-update.json"]})
+        with self.assertRaisesRegex(Problem, "download-catalogue"):
+            compare(self.repo, old, mismatch)
+
+    def test_clean_export_is_deterministic_and_never_overwrites(self):
+        package = self.package()
+        pristine = self.home / "second"
+        second = export(self.repo, self.base, "3.1.0", self.head, "1.0.0", pristine)
+        self.assertEqual(package.manifest, second)
+        for file in self.plugin.rglob("*"):
+            if file.is_file():
+                self.assertEqual(file.read_bytes(), (pristine / file.relative_to(self.plugin)).read_bytes())
+        with self.assertRaisesRegex(Problem, "unchanged"):
+            self.package()
+        with self.assertRaises(Problem):
+            with destination(self.home / "unfinished") as folder:
+                write(folder / "test", b"x")
+                raise Problem("interrupted")
+        self.assertFalse((self.home / "unfinished").exists())
+
+    def test_reject_malformed_manifest_and_link(self):
+        package = self.package()
+        package.manifest["remove"].append(".github/workflows/a.yml")
+        with self.assertRaisesRegex(Problem, "Invalid removal"):
+            package.rebuild(self.repo, self.base)
+        for name in ("", "../secret", ".Git/config", "files/C:/data", "x\\y", "dir./x", "/root", "x\nz"):
+            with self.subTest(name=name), self.assertRaises(Problem):
+                safe(name)
+        if os.name == "posix":
+            (self.plugin / "leak").symlink_to(self.root, target_is_directory=True)
+            with self.assertRaisesRegex(Problem, "unsafe"):
+                package.read("leak/LICENSE")
+
+    def test_metadata_merge_never_silently_discards_a_manual_translation(self):
+        self.assertEqual(translation_value({"a":{"name":"Immich"}}, {"a":{"name":"Inhouse Photos"}},
+                                           {"a":{"name":"Use Immich","key":"ok"}}),
+                         {"a":{"name":"Use Inhouse Photos","key":"ok"}})
+        self.assertIs(translation_value("Immich", "Inhouse Photos", MISSING), MISSING)
+        with self.assertRaises(Problem):
+            translation_value("title", "Título", "Cabecera")
+
+
+if __name__ == "__main__":
+    unittest.main()

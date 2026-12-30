@@ -1,0 +1,52 @@
+name: Verify Immich and Inhouse extension
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, feat/photos-casa]
+    paths-ignore:
+      - 'docs/**'
+      - 'README.md'
+      - 'updates/**'
+  pull_request:
+    branches: [main]
+    paths-ignore:
+      - 'docs/**'
+      - 'README.md'
+      - 'updates/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-composition-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  sources:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Test round trips, independent upgrades and conflicting edits
+        run: python -m unittest discover -s inhouse/tests
+      - name: Compare committed application files with both pinned sources
+        run: python inhouse/photos.py verify
+      - name: Recreate the application offline in a clean folder
+        run: python inhouse/photos.py assemble "${{ runner.temp }}/assembled" --offline
+      - name: Verify the shared services, downloads and imports from the reconstructed source
+        if: runner.os == 'Linux'
+        working-directory: ${{ runner.temp }}/assembled
+        run: |
+          python3 vendor/inhouse-services-updater/verify.py .
+          python3 vendor/inhouse-services-updater/auth/verify.py .
+          node --test portal/downloads.test.mjs
+          dotnet run --project desktop/tests/PhotoImports
+      - name: Confirm that assembly left the checkout intact
+        run: git diff --exit-code HEAD

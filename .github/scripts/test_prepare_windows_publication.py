@@ -46,6 +46,13 @@ class WindowsPublicationTest(unittest.TestCase):
     def write_manifest(self):
         (self.root / publication.MANIFEST).write_text(json.dumps(self.staged))
 
+    def test_refuses_a_concurrent_plugin_or_core_change(self):
+        (self.root / "inhouse").mkdir()
+        (self.root / "inhouse" / "versions.json").write_text('{"plugin":"new"}')
+        target = self.commit("change the pinned extension")
+        with self.assertRaisesRegex(ValueError, "inhouse/versions.json"):
+            publication.require_same_windows_inputs(self.root, self.source, target)
+
     def test_preserves_a_newer_android_publication(self):
         (self.root / "android-update.json").write_text("new Android manifest")
         target = self.commit("publish Android")

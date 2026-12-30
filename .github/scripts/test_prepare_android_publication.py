@@ -41,6 +41,13 @@ class ConcurrentPublicationTests(unittest.TestCase):
         publication.git(self.root, "commit", "-m", message)
         return publication.git(self.root, "rev-parse", "HEAD")
 
+    def test_refuses_a_concurrent_plugin_or_core_change(self):
+        (self.root / "inhouse").mkdir()
+        (self.root / "inhouse" / "versions.json").write_text('{"plugin":"new"}')
+        target = self.commit("change the pinned extension")
+        with self.assertRaisesRegex(ValueError, "inhouse/versions.json"):
+            publication.require_same_android_inputs(self.root, self.source, target)
+
     def test_new_server_changes_are_preserved_without_touching_build_checkout(self):
         (self.root / "server/service.ts").write_text("const recoverBacklog = true;\n")
         (self.root / "server/new-test.ts").write_text("verifyRecovery();\n")

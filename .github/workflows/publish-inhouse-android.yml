@@ -31,6 +31,9 @@ jobs:
             python -c 'import json,sys; assert json.load(open(sys.argv[1]))["isDraft"], "Refusing to overwrite an already published Android release"' "$RUNNER_TEMP/existing-android-release.json"
           fi
 
+      - name: Check the locked Immich and Inhouse extension sources
+        run: python inhouse/photos.py verify
+
       - name: Require the permanent signing credentials
         env:
           KEYSTORE_BASE64: ${{ secrets.INHOUSE_ANDROID_KEYSTORE_BASE64 }}

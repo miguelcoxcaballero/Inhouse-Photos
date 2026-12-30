@@ -10,6 +10,8 @@ from pathlib import Path
 
 ARTIFACTS = ("mobile/pubspec.yaml", "Inhouse-Photos.apk", "Inhouse-Photos-Android.zip", "android-update.json", "updates/A.json", "updates/B.json")
 PUBLICATION_INPUTS = (
+    "inhouse/versions.json",
+    "inhouse/photos.py",
     "mobile",
     "i18n",
     "server/package.json",
