@@ -734,6 +734,7 @@ def cli(argv=None):
         ("pin", "Change the two version selections after an exact source comparison"),
     ]:
         action = sub.add_parser(name, help=text)
+        action.set_defaults(package=None)
         action.add_argument("--lock", type=Path, default=DEFAULT_LOCK)
         action.add_argument("--source", default="HEAD", help="Product Git revision, never uncommitted files")
         action.add_argument("--cache", type=Path, help="Standalone package only: read/write Git objects in a local clone")
