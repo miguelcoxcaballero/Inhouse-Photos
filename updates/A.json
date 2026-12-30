@@ -2,15 +2,24 @@
   "schemaVersion": 1,
   "channel": "A",
   "latest": {
-    "version": "3.1.110",
-    "versionCode": 7168,
-    "apkUrl": "https://github.com/miguelcoxcaballero/Inhouse-Photos/releases/download/v3.1.110-a/Inhouse-Photos.apk",
-    "apkSha256": "1ca42bff274c9207893d7ef1216736741d5599111874d47d8b89bface20a2dad",
+    "version": "3.1.111",
+    "versionCode": 7169,
+    "apkUrl": "https://github.com/miguelcoxcaballero/Inhouse-Photos/releases/download/v3.1.111-a/Inhouse-Photos.apk",
+    "apkSha256": "5c239453d493c4a48a0eabbe48d394eff1ec4c3481684d706be04beaa6edd95f",
     "apkSizeBytes": 75784442,
-    "changelog": "Flat orange logo, no gradient.",
-    "releasedAt": "2026-10-21T13:28:19+00:00"
+    "changelog": "Inicio más rápido y mejoras al abrir fotos.",
+    "releasedAt": "2026-12-30T23:25:52+00:00"
   },
   "releases": [
+    {
+      "version": "3.1.111",
+      "versionCode": 7169,
+      "apkUrl": "https://github.com/miguelcoxcaballero/Inhouse-Photos/releases/download/v3.1.111-a/Inhouse-Photos.apk",
+      "apkSha256": "5c239453d493c4a48a0eabbe48d394eff1ec4c3481684d706be04beaa6edd95f",
+      "apkSizeBytes": 75784442,
+      "changelog": "Inicio más rápido y mejoras al abrir fotos.",
+      "releasedAt": "2026-12-30T23:25:52+00:00"
+    },
     {
       "version": "3.1.110",
       "versionCode": 7168,

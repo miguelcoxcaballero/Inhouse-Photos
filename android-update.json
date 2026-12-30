@@ -1,8 +1,8 @@
 {
-  "version": "3.1.110",
-  "versionCode": 7168,
+  "version": "3.1.111",
+  "versionCode": 7169,
   "required": true,
-  "apkUrl": "https://github.com/miguelcoxcaballero/Inhouse-Photos/releases/download/v3.1.110-a/Inhouse-Photos.apk",
+  "apkUrl": "https://github.com/miguelcoxcaballero/Inhouse-Photos/releases/download/v3.1.111-a/Inhouse-Photos.apk",
   "sizeBytes": 75784442,
-  "sha256": "1ca42bff274c9207893d7ef1216736741d5599111874d47d8b89bface20a2dad"
+  "sha256": "5c239453d493c4a48a0eabbe48d394eff1ec4c3481684d706be04beaa6edd95f"
 }
