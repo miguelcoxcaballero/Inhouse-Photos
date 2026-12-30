@@ -57,6 +57,16 @@ static partial class Tests {
       if(request.Method==HttpMethod.Post&&path=="/api/assets") {
         var content=(MultipartFormDataContent)request.Content;
         Check(content.Headers.ContentLength>0,"stream multipart with deterministic size");
+        // Match the file filter of the runtime embedded in the installer.
+        string incomingName=null;
+        foreach(var field in content) {
+          var part=field.Headers.ContentDisposition;
+          var key=part.Name.Trim('"');
+          if(key=="filename")incomingName=await field.ReadAsStringAsync(token);
+          if(key=="sidecarData")Check((incomingName??part.FileName.Trim('"')).EndsWith(".xmp"),"server sees XMP extension");
+          if(key=="assetData")Check(Takeout.Media(incomingName??part.FileName.Trim('"')),"server sees media extension");
+        }
+        Check(!string.IsNullOrEmpty(incomingName),"preserve UTF-8 name after file parts");
         var fields=content.ToDictionary(x=>x.Headers.ContentDisposition.Name.Trim('"'));
         Check(await fields["storageSaver"].ReadAsStringAsync(token)=="false","preserve full quality");
         Check(await fields["assetData"].ReadAsStringAsync(token)=="original bytes","unchanged media");
