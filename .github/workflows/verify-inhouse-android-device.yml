@@ -26,6 +26,10 @@ jobs:
         with:
           distribution: zulu
           java-version: '21'
+      - name: Install the Android SDK tools and emulator image
+        uses: android-actions/setup-android@40fd30fb8d7440372e1316f5d1809ec01dcd3699
+        with:
+          packages: 'platform-tools emulator platforms;android-36 build-tools;36.0.0 system-images;android-35;google_apis;x86_64'
       - name: Prepare a disposable Android 15 device and the pinned Flutter SDK
         run: |
           set -euo pipefail
@@ -38,7 +42,7 @@ jobs:
           git clone --depth 1 --branch 3.44.8 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
           echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
           "$RUNNER_TEMP/flutter/bin/flutter" --version
-          sdkmanager "platform-tools" "emulator" "platforms;android-36" "build-tools;36.0.0" "system-images;android-35;google_apis;x86_64"
+          command -v avdmanager
           mkdir -p "$ANDROID_AVD_HOME" "$RUNNER_TEMP/gallery"
           echo no | avdmanager create avd -n photos-test --device pixel_6 -k "system-images;android-35;google_apis;x86_64"
           df -h "$RUNNER_TEMP"
