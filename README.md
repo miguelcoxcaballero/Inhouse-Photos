@@ -2,7 +2,7 @@
 
 A private photo and video library for your own computer. Browse from Android or the web, back up new files, and manage the Windows server from one clear dashboard.
 
-[Download Inhouse Photos](https://fotos.miguelcoxcaballero.com/descargas/) · [Windows server installer](https://github.com/miguelcoxcaballero/Inhouse-Photos/releases/download/server-v3.1.99/Inhouse-Photos-Server-Full-Setup.exe) · [Android 3.1.104 · B](https://github.com/miguelcoxcaballero/Inhouse-Photos/releases/download/v3.1.104-a/Inhouse-Photos.apk) · [Android 3.1.111 · A](https://github.com/miguelcoxcaballero/Inhouse-Photos/releases/download/v3.1.111-a/Inhouse-Photos.apk)
+[Download Inhouse Photos](https://fotos.miguelcoxcaballero.com/descargas/) · [Windows server installer](https://github.com/miguelcoxcaballero/Inhouse-Photos/releases/download/server-v3.1.112/Inhouse-Photos-Server-Full-Setup.exe) · [Android 3.1.104 · B](https://github.com/miguelcoxcaballero/Inhouse-Photos/releases/download/v3.1.104-a/Inhouse-Photos.apk) · [Android 3.1.111 · A](https://github.com/miguelcoxcaballero/Inhouse-Photos/releases/download/v3.1.111-a/Inhouse-Photos.apk)
 
 ## Get started
 
