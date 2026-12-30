@@ -15,6 +15,11 @@ jobs:
     timeout-minutes: 18
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Test Takeout, OAuth and Picker against local fixtures
+        shell: pwsh
+        run: |
+          dotnet run --project desktop/tests/PhotoImports
+          if ($LASTEXITCODE) { throw 'Import tests failed' }
       - name: Build and verify the two Windows executables
         shell: powershell
         run: |
@@ -32,6 +37,8 @@ jobs:
           Check-Window $setup '--verify-payload'
           New-Item -ItemType Directory -Path previews | Out-Null
           Check-Window $app '--render-installer-preview previews/installer.png'
+          Check-Window $app '--render-import-preview previews/import.png'
+          Check-Window $app '--render-update-preview previews/update.png'
           Check-Window $app '--render-setup-preview previews/setup.png 0'
           Check-Window $app '--render-preview previews/start.png'
           foreach ($page in @('Inicio','Migracion','Conectar','Discos','Configuración','Protección')) {
@@ -42,7 +49,7 @@ jobs:
         if: github.ref == 'refs/heads/feat/photos-casa'
         shell: pwsh
         run: |
-          foreach ($name in @('start','Inicio','small','installer','Configuración')) {
+          foreach ($name in @('start','Inicio','small','import','update')) {
             $data = [Convert]::ToBase64String([IO.File]::ReadAllBytes("previews/$name.png"))
             for ($i=0; $i -lt $data.Length; $i+=3000) {
               Write-Output ("UI:" + $name + ":" + $data.Substring($i, [Math]::Min(3000, $data.Length-$i)))

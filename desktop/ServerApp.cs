@@ -449,11 +449,16 @@ namespace InhousePhotos {
         if(setupStep<0||setupStep>4)throw new ArgumentOutOfRangeException("step");
         previewApp.Dispatcher.BeginInvoke(new Action(()=>{setupWindow.PreviewStep(setupStep);SavePreview((FrameworkElement)setupWindow.Content,700,780,setupScale,args[1]);previewApp.Shutdown();}));return previewApp.Run();
       }
-      if(args.Length>=2&&args.Length<=3&&(args[0]=="--render-installer-preview"||args[0]=="--render-storage-preview")) {
+      if(args.Length>=2&&args.Length<=3&&(args[0]=="--render-installer-preview"||args[0]=="--render-storage-preview"||args[0]=="--render-import-preview"||args[0]=="--render-update-preview")) {
         Ui.ReduceMotion=true;
         var previewApp=new Application();var scale=args.Length==3?PreviewScale(args[2]):1;
         Window previewWindow;
         if(args[0]=="--render-installer-preview")previewWindow=new SetupProgram.SetupWindow();
+        else if(args[0]=="--render-import-preview")previewWindow=new ImportWindow(new Preferences(),true);
+        else if(args[0]=="--render-update-preview"){
+          previewWindow=new Window{Width=472,Height=322};Ui.Apply(previewWindow);
+          previewWindow.Content=new Border{Background=Ui.Paper,Child=ServerWindow.OfferBody(Backend.Version,"Nuevo diseño e importación de Google Fotos.",accepted=>{})};
+        }
         else {var storage=new StorageWindow();storage.PreviewInventory();previewWindow=storage;}
         previewApp.Dispatcher.BeginInvoke(new Action(()=>{SavePreview((FrameworkElement)previewWindow.Content,(int)previewWindow.Width,(int)previewWindow.Height,scale,args[1]);previewApp.Shutdown();}));return previewApp.Run();
       }

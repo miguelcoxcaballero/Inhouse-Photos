@@ -165,7 +165,7 @@ namespace InhousePhotos {
         notice.Text="WSL preparado. Si Windows pide reiniciar, vuelve a abrir Inhouse Photos después.";
       });
       var extra=new WrapPanel();content.Children.Add(extra);
-      PlaceLink(extra,"Configurar red o cuenta manualmente",OpenAdvancedSetup);
+      PlaceLink(extra,"Configurar red o cuenta",OpenAdvancedSetup).Margin=new Thickness(0,8,24,0);
       PlaceLink(extra,"Preparar discos en espejo (RAID)",()=>{
         Process.Start(new ProcessStartInfo(typeof(Program).Assembly.Location,"--storage"){
           UseShellExecute=true,Verb="runas",WindowStyle=ProcessWindowStyle.Normal});

@@ -1,5 +1,15 @@
 $ErrorActionPreference = 'Stop'
 $desktopRoot = $PSScriptRoot
+$repo = Split-Path -Parent $desktopRoot
+$auth = Join-Path $repo 'vendor\inhouse-services-updater\auth\google-oauth.js'
+$authLock = Get-Content -Raw -LiteralPath (Join-Path $repo 'inhouse-oauth.lock.json') | ConvertFrom-Json
+if ($authLock.repository -cne 'miguelcoxcaballero/inhouse-services-updater' -or $authLock.revision -cnotmatch '^[0-9a-f]{40}$' -or
+    -not $authLock.files.'vendor/inhouse-services-updater/auth/google-oauth.js') { throw 'Missing canonical OAuth lock' }
+foreach ($entry in $authLock.files.PSObject.Properties) {
+  if ((Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $repo $entry.Name)).Hash.ToLowerInvariant() -cne $entry.Value.sha256) {
+    throw "Shared OAuth drift: $($entry.Name). Use the canonical sync tool."
+  }
+}
 $outDir = Join-Path $desktopRoot 'dist'
 New-Item -ItemType Directory -Path $outDir -Force | Out-Null
 $framework = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319'
@@ -74,6 +84,7 @@ $publicDownloads = Join-Path $outDir 'public-downloads.zip'
 & $compilerExe /nologo /target:winexe /platform:x64 /optimize+ /utf8output /langversion:latest /deterministic /main:InhousePhotos.Program `
   "/out:$outDir\Inhouse-Photos-Server.exe" `
   "/win32icon:$iconPath" "/resource:$brandPath,InhousePhotos.brand.xaml" "/resource:$desktopRoot\Recuerdos.jpg,InhousePhotos.Recuerdos.jpg" `
+  "/resource:$auth,InhousePhotos.google-oauth.js" "/resource:$desktopRoot\GoogleLogin.js,InhousePhotos.GoogleLogin.js" `
   "/resource:$qrDll,InhousePhotos.QRCoder.dll" "/reference:$qrDll" `
   "/resource:$qrLicense,InhousePhotos.QRCoder-LICENSE.txt" `
   "/resource:$desktopRoot\storage.ps1,InhousePhotos.storage.ps1" `
@@ -81,7 +92,7 @@ $publicDownloads = Join-Path $outDir 'public-downloads.zip'
   "/resource:$desktopRoot\server-runtime-queue-handoff.cjs,InhousePhotos.server-runtime-queue-handoff.cjs" `
   "/resource:$publicDownloads,InhousePhotos.public-downloads.zip" `
   /reference:System.dll /reference:System.Core.dll /reference:System.Web.Extensions.dll `
-  /reference:System.IO.Compression.dll /reference:System.IO.Compression.FileSystem.dll `
+  /reference:System.Runtime.Serialization.dll /reference:System.Net.Http.dll /reference:System.Xml.dll /reference:System.IO.Compression.dll /reference:System.IO.Compression.FileSystem.dll `
   /reference:System.Management.dll /reference:System.Security.dll /reference:System.Xaml.dll `
   /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:Microsoft.CSharp.dll `
   "/reference:$wpf\PresentationFramework.dll" "/reference:$wpf\PresentationCore.dll" "/reference:$wpf\WindowsBase.dll" `
@@ -92,6 +103,7 @@ $payloadHash = Join-Path $outDir 'payload.sha256'
 & $compilerExe /nologo /target:winexe /platform:x64 /optimize+ /utf8output /langversion:latest /deterministic /main:InhousePhotos.SetupProgram `
   "/out:$outDir\Inhouse-Photos-Server-Setup.exe" "/win32icon:$iconPath" `
   "/resource:$brandPath,InhousePhotos.brand.xaml" "/resource:$desktopRoot\Recuerdos.jpg,InhousePhotos.Recuerdos.jpg" "/resource:$outDir\Inhouse-Photos-Server.exe,InhousePhotos.payload.exe" "/resource:$payloadHash,InhousePhotos.payload.sha256" `
+  "/resource:$auth,InhousePhotos.google-oauth.js" "/resource:$desktopRoot\GoogleLogin.js,InhousePhotos.GoogleLogin.js" `
   "/resource:$qrDll,InhousePhotos.QRCoder.dll" "/reference:$qrDll" `
   "/resource:$qrLicense,InhousePhotos.QRCoder-LICENSE.txt" `
   "/resource:$desktopRoot\storage.ps1,InhousePhotos.storage.ps1" `
@@ -99,7 +111,7 @@ $payloadHash = Join-Path $outDir 'payload.sha256'
   "/resource:$desktopRoot\server-runtime-queue-handoff.cjs,InhousePhotos.server-runtime-queue-handoff.cjs" `
   "/resource:$publicDownloads,InhousePhotos.public-downloads.zip" `
   /reference:System.dll /reference:System.Core.dll /reference:System.Web.Extensions.dll /reference:System.Management.dll /reference:System.Security.dll /reference:System.Xaml.dll `
-  /reference:System.IO.Compression.dll /reference:System.IO.Compression.FileSystem.dll `
+  /reference:System.Runtime.Serialization.dll /reference:System.Net.Http.dll /reference:System.Xml.dll /reference:System.IO.Compression.dll /reference:System.IO.Compression.FileSystem.dll `
   /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:Microsoft.CSharp.dll `
   "/reference:$wpf\PresentationFramework.dll" "/reference:$wpf\PresentationCore.dll" "/reference:$wpf\WindowsBase.dll" $sources
 if ($LASTEXITCODE -ne 0) { throw 'Windows installer compilation failed' }

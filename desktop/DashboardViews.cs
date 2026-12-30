@@ -250,6 +250,10 @@ namespace InhousePhotos {
         String.IsNullOrWhiteSpace(prefs.Endpoint)?"Configura una dirección HTTPS para conectar el móvil.":"Prueba desde el móvil con datos móviles para verificar el acceso exterior.",
         accessValue,!localOnly&&lastEndpoint==true?good:lastEndpoint==null&&!localOnly&&!String.IsNullOrWhiteSpace(prefs.Endpoint)?Ui.Ink2:accent,"Conectar");
       var accessText=(TextBlock)access.Trailing.Children[0];
+      Divide();
+      var import=Ui.ListRow("photo","Importar de Google Fotos","Desde Takeout o tu cuenta de Google.");
+      PlaceAction(import.Trailing,"Importar",OpenImport,false,"arrow").Margin=new Thickness(0);
+      content.Children.Add(import.Root);
       var generation=++overviewGeneration;
       if(!sampleLibrary)RefreshOverviewHealth(generation,state,mark,mainAction,accessText,diskIssue==null);
       return Task.FromResult(0);

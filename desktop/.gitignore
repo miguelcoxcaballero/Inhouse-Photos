@@ -1,1 +1,4 @@
 dist/
+
+tests/**/bin/
+tests/**/obj/

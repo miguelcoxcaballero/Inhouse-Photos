@@ -28,3 +28,6 @@ packages/sdk/fetch-client.ts -diff -merge
 packages/sdk/fetch-client.ts linguist-generated=true
 
 *.sh text eol=lf
+
+# The canonical OAuth lock covers the original LF bytes on Windows too.
+vendor/inhouse-services-updater/auth/** text eol=lf
