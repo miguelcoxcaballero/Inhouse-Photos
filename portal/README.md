@@ -69,9 +69,15 @@ Restart Windows, run the new installer before opening the old manager and
 re-enable automatic startup from the new manager. The stored library and
 pending update remain available for recovery.
 
-Installing the new manager triggers local publication of the nine public
+Installing the new manager triggers local publication of the ten public
 resources. Publishing a GitHub release alone does not change the PC's web
 storage. `public-downloads/last-publication.txt` in the manager's private
 settings directory records `files-verified`, which confirms local file hashes;
 check the public `/descargas/` response separately to confirm delivery through
 the user's domain. No remote deployment credentials are assumed.
+
+The illustration uses a single local contact sheet of synthetic summer
+photographs in WebP. It contains no user photos. The wordmark uses the
+Comfortaa typeface as outlines so it works with the deployed no-font CSP.
+The Android checksum is in the release's android-update.json. The PC
+checksum is in SHA256SUMS.txt. Keep the two platforms' links distinct.

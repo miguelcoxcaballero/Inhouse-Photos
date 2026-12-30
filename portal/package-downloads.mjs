@@ -48,7 +48,7 @@ for (const filename of ['index.html', 'servidor/index.html']) {
     html = html.replace(linkPattern, (_whole, prefix, suffix) => prefix + url + suffix);
     const versionPattern = new RegExp('(<a\\b[^>]*\\bdata-download="' + platform + '")(?: data-version="[^"]*")?', 'g');
     html = html.replace(versionPattern, (_whole, prefix) => prefix + ' data-version="' + version + '"');
-    const checksum = url.slice(0, url.lastIndexOf('/') + 1) + 'SHA256SUMS.txt';
+    const checksum = url.slice(0, url.lastIndexOf('/') + 1) + (platform === 'android' ? 'android-update.json' : 'SHA256SUMS.txt');
     const checksumPattern = new RegExp('(<a\\b[^>]*\\bdata-download-checksum="' + platform + '"[^>]*\\bhref=")[^"]*(")', 'g');
     html = html.replace(checksumPattern, (_whole, prefix, suffix) => prefix + checksum + suffix);
     const labelPattern = new RegExp('(<small\\b[^>]*\\bdata-download-version="' + platform + '"[^>]*>)[^<]*(</small>)', 'g');

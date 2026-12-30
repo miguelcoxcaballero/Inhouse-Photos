@@ -56,7 +56,7 @@
       const apkPattern = new RegExp('^v' + escapedVersion + '(?:-[a-zA-Z0-9._-]+)?/Inhouse-Photos\\.apk$');
       if (!url.startsWith(repository) || !apkPattern.test(url.slice(repository.length))) return null;
     }
-    return {version, url, hash, full, checksums: url.slice(0, url.lastIndexOf('/') + 1) + 'SHA256SUMS.txt'};
+    return {version, url, hash, full, checksums: url.slice(0, url.lastIndexOf('/') + 1) + (platform === 'android' ? 'android-update.json' : 'SHA256SUMS.txt')};
   }
   function applyLatest(catalogue) {
     if (!catalogue || typeof catalogue !== 'object') return;

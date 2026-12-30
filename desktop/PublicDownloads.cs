@@ -44,7 +44,7 @@ namespace InhousePhotos {
       {"servidor/usb.css","90b4b1a5650c3d956bc8d71f49a624a382cfc4e82dc3d32b1c7e1a07a3993e4d"},
       {"servidor/usb.js","9c0b3915bfe0f0d865ca766c3bca579e16fa38e6395cc3111b676db858a31f79"}
     };
-    internal static readonly string[] OwnedFiles={"index.html","style.css","mark.svg","downloads.js","download-catalogue.js","privacidad/index.html","servidor/index.html","servidor/usb.css","servidor/usb.js"};
+    internal static readonly string[] OwnedFiles={"index.html","style.css","mark.svg","recuerdos.webp","downloads.js","download-catalogue.js","privacidad/index.html","servidor/index.html","servidor/usb.css","servidor/usb.js"};
     static readonly SemaphoreSlim Gate=new SemaphoreSlim(1,1);
     static string lastKey;
     static DateTime nextCheckUtc=DateTime.MinValue;
@@ -99,13 +99,14 @@ namespace InhousePhotos {
       var result=new Dictionary<string,byte[]>(StringComparer.Ordinal);long total=0;
       using(var zip=new ZipArchive(input,ZipArchiveMode.Read,true)) {
         foreach(var entry in zip.Entries) {
+          var limit=entry.FullName=="recuerdos.webp"?393216:131072;
           if(!OwnedFiles.Contains(entry.FullName,StringComparer.Ordinal)||result.ContainsKey(entry.FullName)||
-             entry.Length<=0||entry.Length>131072)throw new IOException("El paquete público no es válido.");
+             entry.Length<=0||entry.Length>limit)throw new IOException("El paquete público no es válido.");
           total+=entry.Length;if(total>524288)throw new IOException("El paquete público es demasiado grande.");
           using(var stream=entry.Open())using(var output=new MemoryStream()) {
             var buffer=new byte[4096];int count;
             while((count=stream.Read(buffer,0,buffer.Length))>0) {
-              if(output.Length+count>131072)throw new IOException("El recurso público es demasiado grande.");
+              if(output.Length+count>limit)throw new IOException("El recurso público es demasiado grande.");
               output.Write(buffer,0,count);
             }
             if(output.Length!=entry.Length)throw new IOException("El recurso público está incompleto.");
@@ -172,7 +173,7 @@ namespace InhousePhotos {
         html=Regex.Replace(html,"(<small\\b[^>]*\\bdata-download-version=\""+platform+"\"[^>]*>)[^<]*(</small>)",m=>m.Groups[1].Value+
           (platform=="windows"?"Windows 10 y 11 · Versión ":"Android 8 o posterior · ARM64 · Versión ")+version+
           (platform=="windows"&&catalogue.windows.FullInstallerUrl!=null?" · Instalación completa":"")+m.Groups[2].Value);
-        var checksum=url.Substring(0,url.LastIndexOf('/')+1)+"SHA256SUMS.txt";
+        var checksum=url.Substring(0,url.LastIndexOf('/')+1)+(platform=="android"?"android-update.json":"SHA256SUMS.txt");
         html=Regex.Replace(html,"(<a\\b[^>]*\\bdata-download-checksum=\""+platform+"\"[^>]*\\bhref=\")[^\"]*(\")",m=>m.Groups[1].Value+checksum+m.Groups[2].Value);
       }
       return html;

@@ -146,3 +146,27 @@ test('catalogue loading stays same-origin and uses a fresh URL without fetch per
     assert.equal(page.scripts[0].async, true);
   }
 });
+
+test('Android links to the signed release manifest that actually ships with the APK', () => {
+  const page = browser();
+  page.apply(catalogue());
+  assert.equal(page.links['[data-download-checksum="android"]'][0].href, base + 'v3.1.97-unified/android-update.json');
+});
+
+test('static installer links work without scripts and match the verified catalogue', async () => {
+  const html = await readFile(new URL('index.html', import.meta.url), 'utf8');
+  const script = await readFile(new URL('download-catalogue.js', import.meta.url), 'utf8');
+  const page = browser('0.0.0');
+  vm.runInNewContext(script, {window:page.window});
+  for (const platform of ['windows', 'android']) {
+    for (const key of ['data-download', 'data-download-checksum']) {
+      const selector = '[' + key + '="' + platform + '"]';
+      const matches = [...html.matchAll(new RegExp('<a [^>]*' + key + '="' + platform + '"[^>]*href="([^"]+)"', 'g'))];
+      assert.equal(matches.length, 1);
+      assert.equal(matches[0][1], page.links[selector][0].href);
+    }
+  }
+  const sheet = await readFile(new URL('recuerdos.webp', import.meta.url));
+  assert.equal(sheet.subarray(8, 12).toString(), 'WEBP');
+  assert.ok(sheet.length <= 393216);
+});

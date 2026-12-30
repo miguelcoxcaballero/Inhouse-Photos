@@ -29,7 +29,7 @@ if($hasFullInstaller) {
   $catalogue.windows.FullInstallerSha256=$windows.FullInstallerSha256
 }
 $catalogueText='window.InhousePhotosDownloads.applyLatest('+($catalogue|ConvertTo-Json -Depth 4 -Compress)+");`n"
-$files=@('index.html','style.css','mark.svg','downloads.js','download-catalogue.js','privacidad/index.html','servidor/index.html','servidor/usb.css','servidor/usb.js')
+$files=@('index.html','style.css','mark.svg', 'recuerdos.webp','downloads.js','download-catalogue.js','privacidad/index.html','servidor/index.html','servidor/usb.css','servidor/usb.js')
 $utf8=New-Object Text.UTF8Encoding($false)
 function Update-DownloadHtml([string]$Html,[bool]$Landing) {
   foreach($platform in @('windows','android')) {
@@ -45,7 +45,7 @@ function Update-DownloadHtml([string]$Html,[bool]$Landing) {
     $pattern='(<small\b[^>]*\bdata-download-version="'+$platform+'"[^>]*>)[^<]*(</small>)'
     $suffix=if($platform -eq 'windows' -and $hasFullInstaller){' · Instalación completa'}else{''}
     $Html=[Regex]::Replace($Html,$pattern,[Text.RegularExpressions.MatchEvaluator]{param($match)$match.Groups[1].Value+$label+$version+$suffix+$match.Groups[2].Value})
-    $checksums=$downloadUrl.Substring(0,$downloadUrl.LastIndexOf('/')+1)+'SHA256SUMS.txt'
+    $checksums=$downloadUrl.Substring(0,$downloadUrl.LastIndexOf('/')+1) + $(if($platform -eq 'android'){'android-update.json'}else{'SHA256SUMS.txt'})
     $pattern='(<a\b[^>]*\bdata-download-checksum="'+$platform+'"[^>]*\bhref=")[^"]*(")'
     $Html=[Regex]::Replace($Html,$pattern,[Text.RegularExpressions.MatchEvaluator]{param($match)$match.Groups[1].Value+$checksums+$match.Groups[2].Value})
   }
@@ -69,7 +69,8 @@ try {
           $bytes=$utf8.GetBytes((Update-DownloadHtml ($utf8.GetString($bytes)) ($name -eq 'index.html')))
         }
       }
-      if($bytes.Length -eq 0 -or $bytes.Length -gt 131072){throw "Public resource size is not valid: $name"}
+      $limit=if($name -eq 'recuerdos.webp'){393216}else{131072}
+      if($bytes.Length -eq 0 -or $bytes.Length -gt $limit){throw "Public resource size is not valid: $name"}
       $entry=$zip.CreateEntry($name,[IO.Compression.CompressionLevel]::Optimal)
       $entry.LastWriteTime=[DateTimeOffset]::new(2026,1,1,0,0,0,[TimeSpan]::Zero)
       $output=$entry.Open()

@@ -102,7 +102,7 @@ namespace InhousePhotos {
     untrusted=Catalogue("3.1.97");untrusted.android.apkUrl+="?token=secret";Assert(!PublicDownloads.Valid(untrusted.android),"query parameters rejected");
     Assert(PublicDownloads.Merge(next,old).windows.Version=="3.1.97"&&PublicDownloads.Merge(next,old).android.version=="3.1.97","offline fallback cannot downgrade installed catalogue");
     Dictionary<string,byte[]> bundle;using(var stream=File.OpenRead(package))bundle=PublicDownloads.ReadBundle(stream);
-    Assert(bundle.Count==9&&!bundle.Keys.Any(n=>n.Contains("..")),"only exact nine public resources packaged");
+    Assert(bundle.Count==10&&!bundle.Keys.Any(n=>n.Contains("..")),"only exact ten public resources packaged");
     var html=PublicDownloads.RefreshHtml(Encoding.UTF8.GetString(bundle["index.html"]),next,true);Assert(html.Contains(next.windows.InstallerUrl)&&html.Contains(next.android.apkUrl)&&html.Contains("Versión 3.1.97"),"HTML offline links and labels refreshed");
     Assert(PublicDownloads.RefreshHtml(Encoding.UTF8.GetString(bundle["servidor/index.html"]),next,false).Contains(next.windows.InstallerUrl),"USB upgrade link refreshed");
     var fullHtml=PublicDownloads.RefreshHtml(Encoding.UTF8.GetString(bundle["index.html"]),full,true);
