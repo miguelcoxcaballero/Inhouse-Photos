@@ -85,10 +85,11 @@
       <div><h2>Preguntas frecuentes</h2><a class="back-link" href="./servidor/">Comprobar la conexión USB <svg class="icon" viewBox="0 0 24 24"><use href="#arrow"/></svg></a></div>
       <div class="answers">
         <details><summary>¿Dónde se guardan mis fotos?</summary><p>En la carpeta de tu PC que elijas. Esta página no recibe ninguna foto. Para protegerte de una avería, guarda también una copia en otro disco físico.</p></details>
-        <details><summary>¿Qué permisos necesita Windows?</summary><p>El gestor se instala para tu usuario. Si faltan componentes como Docker Desktop o WSL, Windows puede pedir permisos de administrador y un reinicio.</p></details>
+        <details><summary>¿Qué permisos necesita Windows?</summary><p>El gestor se instala para tu usuario. El instalador aún no tiene firma de editor y Windows puede mostrar un aviso de SmartScreen. Verifica su SHA-256 con el enlace de descargas. Si faltan componentes como Docker Desktop o WSL, Windows puede pedir permisos de administrador y un reinicio.</p></details>
+        <details><summary>¿Cómo actualizo mi biblioteca?</summary><p>En el gestor actual, abre Ajustes y pulsa «Actualizar Inhouse Photos». Se conserva la carpeta, la base de datos y las cuentas. A partir de la versión 3.1.111, el gestor también te avisará con una ventana cuando haya una versión nueva.</p></details>
         <details><summary>¿Puedo conservar la calidad original?</summary><p>Sí. Elige calidad original en los ajustes de copia. Si eliges ahorrar espacio, el cambio solo se aplica a las nuevas subidas.</p></details>
         <details><summary>¿Qué pasa si apago el ordenador?</summary><p>Las fotos del móvil siguen en el móvil. Las copias y el acceso al servidor se reanudan cuando el equipo vuelve a estar disponible.</p></details>
-        <details><summary>¿Cómo paso mis fotos de Google Fotos?</summary><p>En <a href="https://takeout.google.com/">Google Takeout</a>, desmarca todo y elige Google Fotos. Descarga todas las partes en formato ZIP y conserva los archivos JSON que contienen fechas y ubicaciones.</p></details>
+        <details><summary>¿Cómo paso mis fotos de Google Fotos?</summary><p>Para copiar toda la biblioteca, exporta Google Fotos en <a href="https://takeout.google.com/settings/takeout/custom/photos">Takeout</a>. En Windows, pulsa «Importar» y elige juntos todos los ZIP o la carpeta descomprimida. Conserva los JSON para recuperar fechas, lugares y álbumes.</p><p>También puedes conectar una cuenta de Google y seleccionar hasta 2.000 elementos por sesión. Necesitas configurar una vez un cliente de escritorio de Google. El selector es de solo lectura y omite las ubicaciones.</p></details>
       </div>
     </section>
   </main>

@@ -11,7 +11,8 @@ param(
   [string]$ManifestPath,
   [string]$PreviousInstallerPath,
   [string]$BootstrapInstallerPath,
-  [string]$PreviousProductInstallerPath
+  [string]$PreviousProductInstallerPath,
+  [string]$CurrentManagerInstallerPath
 )
 $ErrorActionPreference = 'Stop'
 if(-not $BuildDirectory){$BuildDirectory=Join-Path $PSScriptRoot 'dist'}
@@ -77,10 +78,13 @@ foreach ($binary in @($manager, $installer)) {
   if ($backendVersion -ne $Version -or $runtimeVersion -ne $PinnedRuntimeVersion) {
     throw 'The Windows product must match its explicitly pinned bill of materials'
   }
-  foreach ($name in @('storage.ps1', 'server-runtime-update.ps1', 'server-runtime-queue-handoff.cjs')) {
+  foreach ($name in @('GoogleLogin.js', 'Recuerdos.jpg', 'storage.ps1', 'server-runtime-update.ps1', 'server-runtime-queue-handoff.cjs')) {
     if ((Get-EmbeddedResourceHash $assembly "InhousePhotos.$name") -ne (Get-LowerSha256 (Join-Path $PSScriptRoot $name))) {
       throw "Embedded $name does not match the verified source"
     }
+  }
+  if ((Get-EmbeddedResourceHash $assembly 'InhousePhotos.google-oauth.js') -ne (Get-LowerSha256 (Join-Path $PSScriptRoot '..\vendor\inhouse-services-updater\auth\google-oauth.js'))) {
+    throw 'Embedded Google OAuth does not match the Inhouse module'
   }
   if ((Get-EmbeddedResourceHash $assembly 'InhousePhotos.public-downloads.zip') -ne $publicDownloadsHash) {
     throw 'Embedded public downloads do not match the verified build archive'
@@ -117,9 +121,11 @@ $fixtures = @()
 if ($BootstrapInstallerPath) { $fixtures += @{ path = $BootstrapInstallerPath; version = '1.2.16'; sha256 = '9378c9b3cc1366699011b29d5a06c32451a417b6fd0ba2574981c329844be65d' } }
 if ($PreviousInstallerPath) { $fixtures += @{ path = $PreviousInstallerPath; version = '1.2.17'; sha256 = 'd6eb4b2ce1331f32688f48ab87f649285a84fbe6996b6e8e1c96cb3af12e5981' } }
 if ($PreviousProductInstallerPath) { $fixtures += @{ path = $PreviousProductInstallerPath; version = '3.1.96'; sha256 = '1857acdac75128fc79ab0b2628b704700beaf8dd8117936ba04ace90d8e2b016' } }
+if ($CurrentManagerInstallerPath) { $fixtures += @{ path = $CurrentManagerInstallerPath; version = '3.1.99'; sha256 = '78f6d927baec28bcf1a4684adb1d9c1ff0183c5e25c6c2d791345bcc321632b3' } }
 $verifiedPreviousVersions = @()
 if ($SkipInstallationVerification -and $fixtures.Count -gt 0) {throw 'Cannot skip explicitly requested upgrade fixtures.'}
-if ($fixtures.Count -gt 0 -and (Test-Path -LiteralPath $launcher)) {
+$pointer = Join-Path (Split-Path -Parent $launcher) 'current.json'
+if ($fixtures.Count -gt 0 -and ((Test-Path -LiteralPath $launcher) -or (Test-Path -LiteralPath $pointer))) {
   throw 'Legacy upgrade verification requires a fresh isolated Windows profile'
 }
 for ($index = 0; $index -lt $fixtures.Count; $index++) {
@@ -131,7 +137,10 @@ for ($index = 0; $index -lt $fixtures.Count; $index++) {
   $fixtureHash = Get-LowerSha256 $fixturePath
   if ($fixtureHash -ne $fixture.sha256) { throw "Fixture $($fixture.version) does not match the immutable public installer" }
   Invoke-CheckedExecutable $fixturePath @('--verify-payload') | Out-Null
-  Invoke-CheckedExecutable $fixturePath @('--install-current') | Out-Null
+  # The 3.1.99 fixture has an explicit profile-isolated manager entrypoint.
+  # Its --install-current command would additionally download the full engine.
+  $fixtureInstall = if ($fixture.version -eq '3.1.99') { '--install-manager-only-fixture' } else { '--install-current' }
+  Invoke-CheckedExecutable $fixturePath @($fixtureInstall) | Out-Null
   if (-not (Invoke-CheckedExecutable $fixturePath @('--verify-installed')).StartsWith("$($fixture.version) ")) {
     throw "The fixture did not install manager $($fixture.version)"
   }
@@ -148,6 +157,11 @@ for ($index = 0; $index -lt $fixtures.Count; $index++) {
     # Remove only the exact launcher created by this fixture. Preserve all
     # version slots, configuration and library files for the next upgrade.
     if ((Get-LowerSha256 $launcher) -ne $fixtureHash) { throw 'Refusing to remove an unrecognized launcher' }
+    # The next older manager enforces downgrade protection. Archive only this
+    # fixture's verified active pointer before setting up its own clean slot.
+    $current = Get-Content -LiteralPath $pointer -Raw | ConvertFrom-Json
+    if ($current.Version -cne $Version -or $current.Sha256 -cne $managerHash) { throw 'Unexpected fixture pointer' }
+    Move-Item -LiteralPath $pointer -Destination (Join-Path $BuildDirectory "verified-$($fixture.version)-pointer.json")
     Remove-Item -LiteralPath $launcher
   }
 }
@@ -158,7 +172,7 @@ if ($fixtures.Count -eq 0 -and -not $SkipInstallationVerification) {
   }
 }
 
-$notes = 'Corrige bloqueos al instalar, muestra la etapa que ejecuta el PC y permite reintentar de forma segura. Actualiza tambi\u00e9n las descargas de tu web. Conserva tus fotos, la base de datos y el trabajo pendiente.'
+$notes = 'Nueva biblioteca, importaci\u00f3n de Google Fotos y web renovada.'
 $notes = [Regex]::Unescape($notes)
 $manifest = [ordered]@{
   Version = $Version
@@ -184,7 +198,7 @@ if($FullInstallerPath){$hashLines+="$($manifest.FullInstallerSha256)  Inhouse-Ph
 [IO.File]::WriteAllText((Join-Path $BuildDirectory 'SHA256SUMS.txt'), ($hashLines -join "`n") + "`n", $utf8)
 $sourceHashes = [ordered]@{}
 $sourceFiles = @((Get-ChildItem -LiteralPath $PSScriptRoot -Filter '*.cs' -File).FullName)
-$sourceFiles += @('build.ps1', 'brand.xaml', 'Recuerdos.jpg', 'storage.ps1', 'server-runtime-update.ps1', 'server-runtime-queue-handoff.cjs', 'package-public-downloads.ps1') | ForEach-Object { Join-Path $PSScriptRoot $_ }
+$sourceFiles += @('build.ps1', 'brand.xaml', 'Recuerdos.jpg', 'GoogleLogin.js', 'storage.ps1', 'server-runtime-update.ps1', 'server-runtime-queue-handoff.cjs', 'package-public-downloads.ps1') | ForEach-Object { Join-Path $PSScriptRoot $_ }
 foreach ($source in ($sourceFiles | Sort-Object)) { $sourceHashes[[IO.Path]::GetFileName($source)] = Get-LowerSha256 $source }
 $report = [ordered]@{
   version = $Version
@@ -210,6 +224,7 @@ $report = [ordered]@{
   fullInstallerSha256 = if($FullInstallerPath){$manifest.FullInstallerSha256}else{''}
   bootstrapFromManager1216Verified = $verifiedPreviousVersions -contains '1.2.16'
   upgradeFromManager1217Verified = $verifiedPreviousVersions -contains '1.2.17'
+  verifiedFromManager3199 = $verifiedPreviousVersions -contains '3.1.99'
   verifiedFromManager3196 = $verifiedPreviousVersions -contains '3.1.96'
   verifiedPreviousManagerVersions = @($verifiedPreviousVersions)
   authenticodeSigned = $false

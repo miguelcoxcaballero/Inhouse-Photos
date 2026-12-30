@@ -76,6 +76,12 @@ class WindowsPublicationTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "server/package.json"):
             publication.require_same_windows_inputs(self.root, self.source, target)
 
+    def test_refuses_a_concurrent_oauth_update(self):
+        (self.root / "inhouse-oauth.lock.json").write_text("updated lock")
+        target = self.commit("change locked OAuth revision")
+        with self.assertRaisesRegex(ValueError, "inhouse-oauth.lock.json"):
+            publication.require_same_windows_inputs(self.root, self.source, target)
+
     def test_refuses_changed_embedded_public_download_assets(self):
         (self.root / "portal").mkdir()
         (self.root / "portal/index.html").write_text("changed embedded download page")

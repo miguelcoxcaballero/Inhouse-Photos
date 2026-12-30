@@ -21,7 +21,7 @@ using System.Windows.Markup;
 using System.Windows.Threading;
 
 [assembly: System.Reflection.AssemblyTitle("Inhouse Photos Server")]
-[assembly: System.Reflection.AssemblyVersion("3.1.99.0")]
+[assembly: System.Reflection.AssemblyVersion("3.1.111.0")]
 
 namespace InhousePhotos {
   public sealed class Preferences {
@@ -494,6 +494,13 @@ namespace InhousePhotos {
       if(args.Contains("--verify-system-update-intent"))return SystemUpdates.VerifyIntent();
       if(args.Contains("--self-test")){
         try {
+          var sampleImport=ImportJson.Read<TakeoutPhoto>(Encoding.UTF8.GetBytes("{\"photoTakenTime\":{\"timestamp\":\"-1\"},\"geoData\":{\"latitude\":-41.0,\"longitude\":0.0},\"favorited\":true}")).Metadata(null);
+          if(!sampleImport.Favorite||sampleImport.Position?.latitude!=-41||
+             !Encoding.UTF8.GetString(sampleImport.Sidecar()).Contains("1969-12-31T23:59:59Z"))return 61;
+          var checkedAt=DateTime.UtcNow;
+          var reminder=new PostponedUpdate{Version="3.1.112",UntilUtc=checkedAt.AddDays(14).Ticks};
+          if(!reminder.Suppresses("3.1.112",checkedAt)||reminder.Suppresses("3.1.113",checkedAt)||
+             reminder.Suppresses("3.1.112",checkedAt.AddDays(14)))return 62;
           if(RuntimeUpdates.SelfTest()!=0)return 59;
           if(SystemUpdates.SelfTest()!=0)return 60;
           if(UsbNetworkSafety.SelfTest()!=0)return 29;

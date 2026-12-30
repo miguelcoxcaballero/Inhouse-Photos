@@ -14,6 +14,8 @@ MANIFEST = "windows-server-update.json"
 PUBLICATION_INPUTS = (
     "desktop",
     "portal",
+    "inhouse-oauth.lock.json",
+    "vendor/inhouse-services-updater/auth",
     "server/package.json",
     "AGENTS.md",
     MANIFEST,
