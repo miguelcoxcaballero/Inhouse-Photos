@@ -1,0 +1,2387 @@
+{
+  "base": {
+    "commit": "8aa95c67470a02a8ddedf03c2e52963af33065ff",
+    "tree": "542888ea576265fa3af136547ffbe212e3d3ec8a",
+    "version": "3.1.0"
+  },
+  "catalogue": [
+    {
+      "path": "android-update.json",
+      "sha256": "d3adaab935a8a4abc9b4f1f493c5d5966280832453c145a35dc4a7933a03ec05"
+    },
+    {
+      "path": "windows-server-update.json",
+      "sha256": "af187101c00743c33c0e50fdc1b5d81cca0f9e1465f39dd0abca5206548f2009"
+    },
+    {
+      "path": "ios-update.json",
+      "sha256": "75c20f2f6309184612b71c03ce5e804bb2a509278f0c246486fb93cda0e705fe"
+    },
+    {
+      "path": "altstore-source.json",
+      "sha256": "cce7be2264c869b48c51eca674e4c1aaa9d2c55adeaee7c2de1c41c383c0307f"
+    }
+  ],
+  "components": {
+    "deployment": 4,
+    "integration": 7,
+    "mobile": 499,
+    "portal": 41,
+    "server": 88,
+    "services": 24,
+    "translations": 70,
+    "web": 58,
+    "windows": 106
+  },
+  "files": [
+    {
+      "mode": "100644",
+      "path": "AGENTS.md",
+      "sha256": "288229a507bfce5f7a6ba27dca85af0ebbbc6de262fa9443a0ee9069a986657f"
+    },
+    {
+      "mode": "100644",
+      "path": "UPDATER.md",
+      "sha256": "ba4f6358024c76360d6d665d67aed459294693ad49ae20930562f37e1b382b23"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/.gitignore",
+      "sha256": "c96d2d5916efc39f3c52cbb01aadcceabbf908faf060e3f5a7120e88403b189e"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/BackupCapacity.cs",
+      "sha256": "14f7486b1b6462d5ff855bde2781393e1a826fe2ad97e122987a00f9b3abc531"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/BackupSchedule.cs",
+      "sha256": "f7f384a3b1f3e90b9d324f77deadb36d9a3d2360d5fe3904e8d1fb837907bb9e"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/BackupStatus.cs",
+      "sha256": "5f8ba98419a9e35ca085f2d0ed745b3ffc347713fd7ea576455b8b1adb7cf470"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/DashboardViews.cs",
+      "sha256": "3fe953a9db89e4b31ab1d6296d7c4ab6ca50dee1f10200330715b7519dda76e7"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/DesignSystem.cs",
+      "sha256": "5d2b77bce270bd90fb9beda52dd622dacbe3a91a0030fb83b97a656241b8fb8f"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/DesktopLifecycle.cs",
+      "sha256": "490b693fa33864f036fce0df4f93e7cc9392c3849e4ec4b81f6945fe4dcfc2c5"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/EngineSetup.cs",
+      "sha256": "c0cee867b28e9fa81eaf0a1dff5bd4ea37c06f841319ad78754e6236abc7bbc5"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/FullInstallerPackage.cs",
+      "sha256": "71edf0ebc5be38327eff70424273c9c18674bb356b01da895c9ac96815e312fb"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/GoogleLogin.cs",
+      "sha256": "f2fdcc7485ec0ba10f532e423549d07bf2153a67fd7877c23b5884351eba058d"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/GoogleLogin.js",
+      "sha256": "9fd0326c899b92cfc93c8bb90d3d01dcb8f430bb11bbc2b64abe9aa3b17a7d2d"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/GooglePhotos.cs",
+      "sha256": "307d401461dc87399fd711dcdbb6ef5b667aafb7838bd3dee3b94fa69bae02ec"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/ImmichImports.cs",
+      "sha256": "ee8b0baba1af36c18b5caeecb44ac25e7beebc27f6a79d91758ece76d59e16e8"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/ImportWindow.cs",
+      "sha256": "2c2e6697d1cd55de319d368a3c73f455a9c025b0254f45dacd63f72ce8f845f3"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/Installer.cs",
+      "sha256": "7b4aa58b848c2638c925977cef823f4581c7429204c593035640a3335cb0cff6"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/LanRoute.cs",
+      "sha256": "3b7e866b50b2d5e5b65c669f75ed99474be7135ff31f934bfdd485a386213758"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/ManagedServer.cs",
+      "sha256": "9fe3106d3b1f8fed86e5744d863079813e97451a9bddb787e2d9237d7a717398"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/ManagerUpdates.cs",
+      "sha256": "6a3adce44c59f8eed02102267532f3f18b7f11483e06710826678b943a977fb9"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/NewServer.cs",
+      "sha256": "73b03b236c95d51aca857eab77d1b5073038024273de0b1265f6a106275e9187"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/NewServerWindow.cs",
+      "sha256": "8fe76a154a5056238bfd6f7f602c4eee0b12e5b31074f067d5aa41a6fdb4f2de"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/PairingClient.cs",
+      "sha256": "dee14baa39b10ebf15a3a2e7ea665eaf5708ef6dee2574621c616caeff3a3a0a"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/PairingView.cs",
+      "sha256": "8f8d990834d669776d6a7715509f9a3f32117beda7b4d8fddab86669194bfff0"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/PhotoMetadata.cs",
+      "sha256": "027cb9fb9a9e4de221cc04710896b16048bdc92650a04704d1527bfefb909078"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/ProductInstallation.cs",
+      "sha256": "05b4f845b3d9f88a70d9aca55fcebf6f33b10fcf4d0ca26f95dc54625839f0c7"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/PublicDownloads.cs",
+      "sha256": "32bf81557e72b05faf1c43ccafe719eddf25e492c41430aa8ee3dc8f578b8a01"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/QRCoder-LICENSE.txt",
+      "sha256": "22e4c25e35c416b15f655a62378d964597c15c6c27fe2ff123444491eec0649b"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/QuickLibrary.cs",
+      "sha256": "72fedb7b108dded9683c29bd0b793f01bc92bad90e0aad6ab84f0b5dea417ba6"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/README.md",
+      "sha256": "5f493c6bc28489c42cdfe394143f305d80dc31ac81c48eebb272637a551b33d5"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/RELEASE-1.0.1.md",
+      "sha256": "85e6440831c999ab56e708b8f7e7d2c8d108a0e4a340d809ac5a6a1c286133be"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/RELEASE-1.0.md",
+      "sha256": "987b0958fac0c06f889386119c060ca548076e3377568b1ff97325f1691c4109"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/RELEASE-1.1.1.md",
+      "sha256": "864ec57fbad213da52b1ae8ad89626abe717731148ac08e882c1368521a3d0e2"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/RELEASE-1.1.md",
+      "sha256": "33c837eefd46f8ac7de23fcc570b5dfdba81c88b678f2b1c9912167093e51934"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/RELEASE-1.2.0.md",
+      "sha256": "292896b5be998f73522da920e881bf7548c09bfc205174fb3e885145f24ee7d6"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/RELEASE-1.2.1.md",
+      "sha256": "236eb92c5e1f3af01c796a37b155e7c6b4bf01065189a9cf55756da3a657d2b2"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/RELEASE-1.2.11.md",
+      "sha256": "43157fad8efb7967dfad888699abfc8ffa4a9a8cc55b576f2bd90c1540e7e548"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/RELEASE-1.2.12.md",
+      "sha256": "d970f36b8313a6891b47e0a4b1b64e240e91f8fa6dbec2a1e78ea91a857ea04c"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/RELEASE-1.2.14.md",
+      "sha256": "b6bc856507e7bee5904a845e7343844b9ca1be4df6d39e6beaf6f1488ad2acdf"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/RELEASE-1.2.15.md",
+      "sha256": "afb2a54b470437c401d468bbf73a66022d8442bdd2ebfb17507a076e4d06096f"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/RELEASE-1.2.16.md",
+      "sha256": "3101d83393cddd92dbb3697a62a51a592dd3f3cdbe392b90fc8859ca87ece588"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/RELEASE-1.2.17.md",
+      "sha256": "3c8bbcf441ccbb3ef5452a61ca14c9c585ddc948175f18dee3283695a452bab7"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/RELEASE-1.2.2.md",
+      "sha256": "528d5770ffba76d3b1224ba4b63ca9c9a719dd447c58d727c086ff39bfa959f1"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/RELEASE-1.2.3.md",
+      "sha256": "beecc0d9428f414a8754ddfcf1c62da266e17172d0fde13976abbd97a1b8c7af"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/RELEASE-1.2.4.md",
+      "sha256": "e2d3be10be1ece868783358ef41602db4df592f7bfc9fbd945a11807bedb9d64"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/RELEASE-1.2.5.md",
+      "sha256": "32d46c37f363ef53d28c49d02b3244017c0b537d59fbe41c5fe1e6da4737d6a9"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/RELEASE-1.2.6.md",
+      "sha256": "372536553341223a0bd373f0a0685561318346879863b90f6d384456d14e738e"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/RELEASE-1.2.7.md",
+      "sha256": "c3c11bdf05f1905f90236ad1bc791b9a0970bd5dd42a67cc2c9502bd81c920f1"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/RELEASE-1.2.9.md",
+      "sha256": "6a2e94fda05b0a0cb3039455414a61fdac51798bd23952aa44bcc9e4dfc22fe1"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/RELEASE-3.1.111.md",
+      "sha256": "f3246a015f897852cf4067a7e70247d84c7d85c2c14588c60fe08f4f04fc88bb"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/RELEASE-3.1.96.md",
+      "sha256": "ae287c2a86ee539c180092e90d74e8200645eeb1876d984b64ebc2801bf729a6"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/RELEASE-3.1.97.md",
+      "sha256": "b87ac7482343c7b71b721a4cac08ba4f8a22e1f0f1b4818238bece2c44e95b4c"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/RELEASE-3.1.98.md",
+      "sha256": "6f5cd5ad1a02dcff6b50c8bb8de1028137fe78404019adab97a34c6479db7b30"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/RELEASE-3.1.99.md",
+      "sha256": "29b5d939bf0e1d576b0a35f4e12026a1d553bb21d715d185852004b08bbbe7de"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/RELEASE-runtime-3.1.0-durable-upload-20261003.md",
+      "sha256": "edf5dd323045ae26686d1569e234213ba4761d98cc528e09add794f3291dc2f2"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/RELEASE-runtime-3.1.0-storage-saver-20261002.md",
+      "sha256": "0d79877915d224260ccc246be17f98fbbcedc7dd223b42205d66986268aaad84"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/RELEASE-runtime-3.1.96-r2.md",
+      "sha256": "607da34d715d8ef2d8ab82eebb9a8f82276bb20f445ee6a4f2d4892e9d4e0f67"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/RELEASE-runtime-3.1.96.md",
+      "sha256": "d3d45a93904d1b42496bd0f08bbbdc5ba49b6e864e78a3aabe6c3d4a89389f40"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/RELEASE-runtime-3.1.97.md",
+      "sha256": "b898a09348516cbfb4abe739a52182413e626bfc4a4ebe4ab2b76b06ad41bb4e"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/Recuerdos.jpg",
+      "sha256": "cd4723576665a1a7d88655a8eeefbfd7b2225fd52e2d165703f7bca798442d53"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/RemoteManagement.cs",
+      "sha256": "f7581f5fd60febc0ef333ff0309dc068c39480fe310b1eb1ef21fd91970d36f5"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/RuntimeProcessOutput.cs",
+      "sha256": "cafb6dde2f4bb8ae56d9eec44750388a6bd4b61670f49886382f36801d1d04f2"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/RuntimeUpdates.cs",
+      "sha256": "365b2dc1af61a067903fc909df39f34fc6f07e370734f6d96197e0a005d229c6"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/SERVER-RUNTIME-UPDATES.md",
+      "sha256": "880f04cec559a9ea34b0251c0a6e91179dbe896c8ec3216722c1752f5d8e5014"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/SHA256SUMS-1.1.1.txt",
+      "sha256": "22229f43a3043de0df8713be2b37c8f80cd143309ac8aa0735f2ea5ec33f1095"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/SHA256SUMS-1.2.0.txt",
+      "sha256": "5a414c21bb944fa4f7c1f1b7b16fa46c92a22468bf8e6a941a644d21543922c1"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/SHA256SUMS-1.2.1.txt",
+      "sha256": "c05c05ae14b6cf0d94d108198fc8e30c9239d57b06b46664cc54a3064cecdc8f"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/SHA256SUMS-1.2.11.txt",
+      "sha256": "cf89ec9bdc220676c2f1c81da146bc8d623fe35b306999cecd9f5d8005c932f5"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/SHA256SUMS-1.2.2.txt",
+      "sha256": "edfa02784d47a9290c6c456939361db221232932c8189c874f29ce6303927e30"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/SHA256SUMS-1.2.3.txt",
+      "sha256": "e09b225256973dbc32682c5d6fbc47afe9ad9b8e017409a529109aef102492b9"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/SHA256SUMS-1.2.4.txt",
+      "sha256": "c95ed941fe0782b159e74a95c0bcce25f9dabd934505095c91d72dc59dccd6dd"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/SHA256SUMS-1.2.5.txt",
+      "sha256": "bfe251ae95bd8e79c0303985ea59357dc20032886490e1800b2286507abdb2d4"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/SHA256SUMS-1.2.6.txt",
+      "sha256": "01400b8c756264fe5482b533d6e6919b728e5a8a1c5c6cafdf55e3858dd1ace7"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/SHA256SUMS-1.2.7.txt",
+      "sha256": "038640b7e5f0048ba1369b00c0af2a5b27bc5fe0546cab1648c1b48d5537093a"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/SHA256SUMS-1.2.9.txt",
+      "sha256": "4f9e7560d8c6f0919579376bca9f4307be6cf33743caaf252ff7c7da3cec0cef"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/ServerApp.cs",
+      "sha256": "6f32d1c577fb4d4550b7e82d90a76473e6c7a21bb40644453dad1b5f7e246c5f"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/SimpleHome.cs",
+      "sha256": "6e2d67a5b715fbb00c31ee6a888d79ebf18855cbd1028711963f53dd74cb047a"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/Startup.cs",
+      "sha256": "cb2d3933fb6d5eefeea23c45e6312257a46376d6396e4205031cec59547a4fa2"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/StorageWindow.cs",
+      "sha256": "080446858e1e41f3b5aacf930f34c56e3cc8a7194c4f69d9615ed548b260be44"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/SystemUpdates.cs",
+      "sha256": "bb497758ec6a7a5f71b040eedc2f64b82ef4b6bba99e39ba854cb3c4f8c47f80"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/Takeout.cs",
+      "sha256": "07080c506e43d26c7b96fe8c422896dd7e07ce8a32390fb4c8d65a7774e6289d"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/UpdateOffer.cs",
+      "sha256": "adbfe2a83e30370f6985d97bd9afa298f99ed638ee5dac7be0e5d88886594682"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/UsbDeviceMonitor.cs",
+      "sha256": "9de2628a3b36b601ef1a6f85b36fd25731124713b40ba7da713c186540946ebb"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/UsbNetworkSafety.cs",
+      "sha256": "732c0d3ce3d5714dd25b2e03783ecae01bf5f304d9634cd77b3a57b1fddc8d77"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/Welcome.cs",
+      "sha256": "ce190370f8585b5dccd3448683086849334fac77dfdbde4bcab969d7d99221b4"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/brand.xaml",
+      "sha256": "aafd3d4703212a5be53016f6f75bbacdf7e3c330aeda7984a048956c26f8fdf4"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/build-server-runtime.py",
+      "sha256": "03c8d87d7e188e0da8044ce0de5be0c48120c3004c7ab525ef1214fe33e2e795"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/build-server-runtime.test.py",
+      "sha256": "7d8031c8b46ccfdeefe1d495afdb1558f5a25194321c280a095fab4df51eb94b"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/build.ps1",
+      "sha256": "576ba81bdb6de6b2c35729c7eb0374d05a12a1044a49b90d86bc8743da347337"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/full-installer-package.tests.ps1",
+      "sha256": "1d9f5670e91afdf35c60aa1437a3e5b72bcc47aa7e57bed772c1d81d4fb7d094"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/manager-update.tests.ps1",
+      "sha256": "1335ec7ad877ef67b65c6bc4b5093251c6b72b94992926f6f83459f3beae5975"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/package-full-installer.ps1",
+      "sha256": "0236e899bee2e0e34512ecdec4ff118d53362f900dab75f0985810de27d14f72"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/package-public-downloads.ps1",
+      "sha256": "763a167050384f11f275639129937ed1f1c34e57e45c3b8d0b0fbcba8065c010"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/package-server-runtime.py",
+      "sha256": "b95062b0f81171e3f4a58398a04aae34f39278e95ec6d3a9d1b8dfd53b955d44"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/public-downloads.tests.ps1",
+      "sha256": "212c79883fe073d00d6f08b71aa274b17363acf9934eead0d117eeeee20fbff2"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/runtime-process-output.tests.ps1",
+      "sha256": "898e59510ccff3bc7bbf92b71399e0d86b08128a28a804532c6236375ec12153"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/server-runtime-queue-handoff.cjs",
+      "sha256": "5c2e2b4919030554871dff64c6cbe6bd6fb4882e450a9f2684435846eeea578a"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/server-runtime-queue-handoff.test.cjs",
+      "sha256": "aa278bb4b475f72207c28419f899843cc26734b6be0041207653cae7cf965db1"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/server-runtime-update.ps1",
+      "sha256": "f9a50438decbd3964529e7af074a9c0fd8d8ae82c762f4db0275a360e692b6e5"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/server-runtime-update.tests.ps1",
+      "sha256": "b9f77ae70bc9bcc44eac77b33f4e235a2b340cca1b408f167030432b80ad94af"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/server-runtime-update.transaction.tests.ps1",
+      "sha256": "98d5c13d15a2cb10043ae06b204b5d5ef8ab0edded04403da70acb6ebcdb2db1"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/storage.ps1",
+      "sha256": "2c0cb1488ca508c367a54608139ae32bb6bbf7387d002e1386e97727c181b896"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/system-update.tests.ps1",
+      "sha256": "633ca463f53e1c0580cfeb668bdd80dbad9ff12fd19b8d874e0224b9a8627cf8"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/tests/PhotoImports/GoogleChecks.cs",
+      "sha256": "fb667473357cc0886c998535a57c68c988304d2f8e7b177aab2edc07cf14ade6"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/tests/PhotoImports/PhotoImports.csproj",
+      "sha256": "a0f202c14a78a81fda7ab9d3b3e043c94066be8074f34e6dbb5efeee8ebfd357"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/tests/PhotoImports/Program.cs",
+      "sha256": "6057883e5f97c911c6b8b9ec37e6947f88ee738026216764b69c70a9924c07fc"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/tests/PhotoImports/browser.cjs",
+      "sha256": "c330215a3bedd693bea8120b6e8e627cdaf98a9d0063489fffbdcb70e3787d6d"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/verify-windows-release.ps1",
+      "sha256": "906c6a390286439a8688212f9c213a11d01c4fd15ddde21581991eb8b6500cb8"
+    },
+    {
+      "mode": "100644",
+      "path": "docker/Dockerfile.inhouse-server-hotpatch",
+      "sha256": "76b243c1cb7d36a21292455b05e03dc69e3e9ee05cc6075854fe92a061a7ca6f"
+    },
+    {
+      "mode": "100644",
+      "path": "docker/Dockerfile.inhouse-web",
+      "sha256": "7040a8556004655e469955090eea5f8a11689d4b8478172ed9b2d92910bdc088"
+    },
+    {
+      "mode": "100644",
+      "path": "docker/Dockerfile.inhouse-web-prebuilt",
+      "sha256": "75e97a5b3be4b59a9cdf583d2fdf71f14d72aa1a00964fe751cf71775d56a994"
+    },
+    {
+      "mode": "100644",
+      "path": "downloads/.gitignore",
+      "sha256": "6caea276925bac815c85910e61e8c6360dfaadb486bc4e93d5d0f4f84b85578f"
+    },
+    {
+      "mode": "100644",
+      "path": "downloads/Caddyfile.production",
+      "sha256": "9ebeb51f986ddfa25669148a5e03665ddcb55e2ba07fa84ce25a966a8519612f"
+    },
+    {
+      "mode": "100644",
+      "path": "downloads/README.md",
+      "sha256": "bb8df8224e5a8cc3edce42a1ce3f8804d873f3878dce33a49bd1c8c6d30b902c"
+    },
+    {
+      "mode": "100644",
+      "path": "downloads/app/globals.css",
+      "sha256": "56e55d8a8206a944a7b055fa24626852f637266a7c6c62270fdb95830525e9d3"
+    },
+    {
+      "mode": "100644",
+      "path": "downloads/app/layout.tsx",
+      "sha256": "423284a9fd407b23530db814c65eb57b4cd6dd29cc93cc2d1a06a6273e9a6c64"
+    },
+    {
+      "mode": "100644",
+      "path": "downloads/app/page.tsx",
+      "sha256": "e0f2620d66ffa204456acda811c905a1e121a184627901514432d437d8f249d4"
+    },
+    {
+      "mode": "100644",
+      "path": "downloads/next.config.ts",
+      "sha256": "ac4cf7671b50394d5ec0142ae105249ba6a7921b8439e9bb7501086bba0ff28e"
+    },
+    {
+      "mode": "100644",
+      "path": "downloads/package-lock.json",
+      "sha256": "80e8175bd01c9398a269239e8923b77a3ba40f7272e5884eb9f355d894fb63d2"
+    },
+    {
+      "mode": "100644",
+      "path": "downloads/package-public.mjs",
+      "sha256": "21c1507bec1ff708e7f656e9764117eea827671b16bb489225bba6fb3b7a1148"
+    },
+    {
+      "mode": "100644",
+      "path": "downloads/package.json",
+      "sha256": "4995cbbd54b3038468bb9393a0413ffcd6927ce1a040c53e23544c7ec71f68dd"
+    },
+    {
+      "mode": "100644",
+      "path": "downloads/public-site/_next/static/css/index.-ePkx0il.css",
+      "sha256": "6e17ccb6940ccc6596c0cfe506c5e43a10c671ae4e8801e133072f0c0b3e9c9f"
+    },
+    {
+      "mode": "100644",
+      "path": "downloads/public-site/_next/static/css/index.CckBy7UQ.css",
+      "sha256": "fcf2de2d5413b81bb407c7e2d548cc4bee58c0570f1a3e90030c306297669ea7"
+    },
+    {
+      "mode": "100644",
+      "path": "downloads/public-site/download-catalogue.js",
+      "sha256": "49b4b806a0205f93d696eaad3c9df11180f845c67b1fbb9f7a5eba4d172c158c"
+    },
+    {
+      "mode": "100644",
+      "path": "downloads/public-site/downloads.js",
+      "sha256": "9e21e6b5ba8549edc7316219f0b579b03ed75a4de0998a3e8db2b014925330c4"
+    },
+    {
+      "mode": "100644",
+      "path": "downloads/public-site/index.html",
+      "sha256": "31685efbf7bed30b4033ba6e9c1748ac8e8223244f55ac914c23686f7a99ae33"
+    },
+    {
+      "mode": "100644",
+      "path": "downloads/public-site/inhouse.svg",
+      "sha256": "f194f2a935242a504509ce0dfa6d5b906823df9979658a0810269c3667a9b706"
+    },
+    {
+      "mode": "100644",
+      "path": "downloads/public-site/mark.svg",
+      "sha256": "f194f2a935242a504509ce0dfa6d5b906823df9979658a0810269c3667a9b706"
+    },
+    {
+      "mode": "100644",
+      "path": "downloads/public-site/privacidad/index.html",
+      "sha256": "cab1a2a6019820f84281dade7629bdc876d53a629753640740acb763e7ed9255"
+    },
+    {
+      "mode": "100644",
+      "path": "downloads/public-site/recuerdos.webp",
+      "sha256": "43a5bcbdf217452e4827bd4d3dc76e027f864bdcf8374b1965723405a75f2df2"
+    },
+    {
+      "mode": "100644",
+      "path": "downloads/public-site/servidor/index.html",
+      "sha256": "3438712d27ca6c35682c66ad3d271b20103423e5906e4d5e279cc4542709eefc"
+    },
+    {
+      "mode": "100644",
+      "path": "downloads/public-site/servidor/usb.css",
+      "sha256": "90b4b1a5650c3d956bc8d71f49a624a382cfc4e82dc3d32b1c7e1a07a3993e4d"
+    },
+    {
+      "mode": "100644",
+      "path": "downloads/public-site/servidor/usb.js",
+      "sha256": "4a10587d505b2b454f2a37cfa67fe905b4662d8772021cc951ef98f66b9284dc"
+    },
+    {
+      "mode": "100644",
+      "path": "downloads/public-site/style.css",
+      "sha256": "5d11be09862fe29f41883010b9331621a0bb63d8844a854463fb06294e8cd287"
+    },
+    {
+      "mode": "100644",
+      "path": "downloads/public/inhouse.svg",
+      "sha256": "f194f2a935242a504509ce0dfa6d5b906823df9979658a0810269c3667a9b706"
+    },
+    {
+      "mode": "100644",
+      "path": "downloads/tsconfig.json",
+      "sha256": "81aca06cd76be09d9b65c7dff6a031c38664263b506ea792a28f36b17be25f2a"
+    },
+    {
+      "mode": "100644",
+      "path": "downloads/vite.config.ts",
+      "sha256": "f08003cf9990e6510d061beb4a2815fc1bba0d7b4928aafb4d36981731a6c51b"
+    },
+    {
+      "mode": "100644",
+      "path": "inhouse-oauth.lock.json",
+      "sha256": "aff79b1234df328c9a64886a78bb99c622237023fa35f2c4f412161236e5cdf1"
+    },
+    {
+      "mode": "100644",
+      "path": "inhouse-updater.lock.json",
+      "sha256": "01ebbab7e25e48dbbfb6739659d29663429214817c46d084b45d277575bc74e6"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/RELEASE-3.1.85.md",
+      "sha256": "65aa82b17ccee9a8a487c122eb2646d82339f376e317582dea39d12ff1c96290"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/RELEASE-3.1.86.md",
+      "sha256": "018ffc95a7b3006d5008a7f53f6a2b7bfb5271f59b3eeb19e4ffb0a778ca7aaf"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/RELEASE-3.1.87.md",
+      "sha256": "25f93d23623c69835f974f44d7a418543a5c342dcdf76a52d9269d498cffc8b1"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/android/app/src/main/assets/updates/config.json",
+      "sha256": "c3f3afafde29aabc78e4899143099e4e9028bdf025355fc897bff9594626e720"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/android/app/src/main/assets/updates/host.css",
+      "sha256": "954f3217a97bf5a311786b94f996eecbd1b9bd06f05999924dea2925991d9cd3"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/android/app/src/main/assets/updates/host.js",
+      "sha256": "2191f341acf244e5dc2a25ce93ca775a76e76c82456fbe573395131625f04d5d"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/android/app/src/main/assets/updates/index.html",
+      "sha256": "c27f38b2369d59ec9eaf1ff9277d5d4eae677e18ad3adb10682747a75a43ebd9"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/android/app/src/main/assets/updates/updater.css",
+      "sha256": "23ef68343785ca71861fabcd4578d8d3249cf62a4e457aead9c7b0e691a55e90"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/android/app/src/main/assets/updates/updater.js",
+      "sha256": "ed990592bf0eab1d75949f5b9affa3e4d4428facdeca6f091f0749c97dfbc6a2"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/android/app/src/main/java/com/inhouse/services/updater/NativeUpdates.java",
+      "sha256": "388209896c96bcca6200132ce4f78f4841a3ca8c55c5e9080428a3c5a7cd1cd8"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/android/app/src/main/java/com/inhouse/services/updater/PhotosUpdateInstaller.kt",
+      "sha256": "26900582b0e3bd2e048b2ec11ba835cdb55c2dd2463401f047ba7f552a3a0c8a"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/android/app/src/main/java/com/inhouse/services/updater/UpdateActivity.java",
+      "sha256": "e179aaba891a8516a0916f6fa43dfc2b3f2f3ea4f0c2787ec63e5c9dfc15854a"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/android/app/src/main/java/com/inhouse/services/updater/UpdateAssetClient.java",
+      "sha256": "a0cc200625ae7c9c5cb1f849bb6d656e943204a1c15067ffd6f819b8b78ba4e0"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/android/app/src/main/java/com/inhouse/services/updater/UpdateState.java",
+      "sha256": "27d50ff3ba969991b175da60ce2a7003b343958a9c2b469946466a906704f0fb"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/android/app/src/main/kotlin/app/alextran/immich/BackupMediaProcessorPlugin.kt",
+      "sha256": "4371c0df952cadd868df269aeccd5bc1f023128f90c69b2767a181ef620f88e2"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/android/app/src/main/kotlin/app/alextran/immich/MediaEditGeometry.kt",
+      "sha256": "1ba769fe38f7f8bb009d603c0f591bcb556feadba72fc144efcb83d3449f8199"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/android/app/src/main/kotlin/app/alextran/immich/MediaEditorMetadata.kt",
+      "sha256": "d342ea92781d00b1818ce216fbecc304f307fde1f8318b7137889bca62828b30"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/android/app/src/main/kotlin/app/alextran/immich/MediaEditorPlugin.kt",
+      "sha256": "dabadc05789fc8e817ed9c01d4748c91879b5ffbe7f750dbc114a613c1dbd6d0"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/android/app/src/main/kotlin/app/alextran/immich/MediaLocationPlugin.kt",
+      "sha256": "bbe4edac209029eae835082658c8f421cde93a7364532ba754027991bdb09412"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/android/app/src/main/kotlin/app/alextran/immich/RestartActivity.kt",
+      "sha256": "fa6c76e27dc6b48b5e1b31aecf194819998424ea231b9d15592c1d463c154047"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/android/app/src/main/kotlin/app/alextran/immich/UpdateInstaller.kt",
+      "sha256": "4e8a5134280296433d238031f644efa2e0138174565e7556f045feb971681741"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/android/app/src/main/kotlin/app/alextran/immich/images/ContactSheetPlugin.kt",
+      "sha256": "ed4f807858a815cdaa9256985cdcfaaa7b4c8850e1515075e1764eac2926f2f0"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/android/app/src/main/res/drawable-hdpi/android12splash.png",
+      "sha256": "accc4815f5ffefe8618bf8837aaae6dcf624b61614c86ac5242e733477a1b779"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/android/app/src/main/res/drawable-hdpi/ic_launcher_background.png",
+      "sha256": "48def653bcda71fd68da37983f4998d1c09b7cb5216e162b0c315b47f2ef54ae"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/android/app/src/main/res/drawable-hdpi/ic_launcher_foreground.png",
+      "sha256": "e8d3537ec72b2f632dbaff15dffdf43982e44da7396e7a79874b4293e1b28732"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/android/app/src/main/res/drawable-hdpi/ic_launcher_monochrome.png",
+      "sha256": "826a8f63a7a4ac6ae228877004d6fd6aa6e550ad10909e65d3a93352ffca2ba4"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/android/app/src/main/res/drawable-hdpi/splash.png",
+      "sha256": "eca80eb4d9e2950881d3ae2e2c56e1319019fbb6d7c7775f87fc6ef973b902f9"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/android/app/src/main/res/drawable-mdpi/android12splash.png",
+      "sha256": "ae9f253db11504c65c72c401ee4c08f8c244a99adf0583811acf661b986c6069"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/android/app/src/main/res/drawable-mdpi/ic_launcher_background.png",
+      "sha256": "3d7e08be90a97b64bcbc2eb7b7bbb3e4c621b01deb7a876e976a00790d1bbe3e"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/android/app/src/main/res/drawable-mdpi/ic_launcher_foreground.png",
+      "sha256": "f657cb3b2d0dcef0ac96496dbd2c28c6b5ae48f780d2cf516f68755b8261605a"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/android/app/src/main/res/drawable-mdpi/ic_launcher_monochrome.png",
+      "sha256": "c5a7501d8bb67843a00b7bc88aced2601d850dab8f4e3b05978cb33e4b0c299a"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/android/app/src/main/res/drawable-mdpi/splash.png",
+      "sha256": "7342e8b46e6d90f8f1351ebfd702d29c1040f4d4e9cbe7e0aa975b0681fb919a"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/android/app/src/main/res/drawable-night-hdpi/android12splash.png",
+      "sha256": "accc4815f5ffefe8618bf8837aaae6dcf624b61614c86ac5242e733477a1b779"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/android/app/src/main/res/drawable-night-hdpi/splash.png",
+      "sha256": "eca80eb4d9e2950881d3ae2e2c56e1319019fbb6d7c7775f87fc6ef973b902f9"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/android/app/src/main/res/drawable-night-mdpi/android12splash.png",
+      "sha256": "ae9f253db11504c65c72c401ee4c08f8c244a99adf0583811acf661b986c6069"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/android/app/src/main/res/drawable-night-mdpi/splash.png",
+      "sha256": "7342e8b46e6d90f8f1351ebfd702d29c1040f4d4e9cbe7e0aa975b0681fb919a"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/android/app/src/main/res/drawable-night-v21/background.png",
+      "sha256": "4de450ed61a1312646d787411a47a6126dff9486a2702b38c702fa123ae5cd91"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/android/app/src/main/res/drawable-night-xhdpi/android12splash.png",
+      "sha256": "bdee99c90781b4b009018d4f62f244842f49cea88de3921fadd7d1075c756a12"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/android/app/src/main/res/drawable-night-xhdpi/splash.png",
+      "sha256": "d8e819532331f0380a550392712d6d9aa087a3dcb71fd2e93169c3d9ce6dd294"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/android/app/src/main/res/drawable-night-xxhdpi/android12splash.png",
+      "sha256": "4401144d3c6014b980b139bdf3198d105e53c150b5c508433bd20bf84bbe00c6"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/android/app/src/main/res/drawable-night-xxhdpi/splash.png",
+      "sha256": "d3a01f29cc8c937ac97b263c291d52161937c977baa5c3eb9fc1ccb2d1cdf1aa"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/android/app/src/main/res/drawable-night-xxxhdpi/android12splash.png",
+      "sha256": "d350986af0e31401efdd523c490d3e5beea05ea41454bfef3e8666d0e0f15304"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/android/app/src/main/res/drawable-night-xxxhdpi/splash.png",
+      "sha256": "b981dc9b7024e8c0ba92f756ab948ab1e9f80edd884157bc9667e60e029d1f61"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/android/app/src/main/res/drawable-night/background.png",
+      "sha256": "4de450ed61a1312646d787411a47a6126dff9486a2702b38c702fa123ae5cd91"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/android/app/src/main/res/drawable-v21/background.png",
+      "sha256": "80c3798f018b9679bf4ab13b4a6d849c0de58ca6b624031feeffc5244cf69a60"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/android/app/src/main/res/drawable-xhdpi/android12splash.png",
+      "sha256": "bdee99c90781b4b009018d4f62f244842f49cea88de3921fadd7d1075c756a12"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/android/app/src/main/res/drawable-xhdpi/ic_launcher_background.png",
+      "sha256": "1b0c73a50f75457ad5ee51180565d2afd33e6407c9f7cb31c466ef9773bfebe5"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/android/app/src/main/res/drawable-xhdpi/ic_launcher_foreground.png",
+      "sha256": "4a50fbdb58ed0efb2e91abad0d3fa5f21c10f065fcdbf78b123a48cf1dc9ee6f"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/android/app/src/main/res/drawable-xhdpi/ic_launcher_monochrome.png",
+      "sha256": "f0e0ddc830627b55bd424573eaa48c9f29b2de5046fb273a61ce3a176314aafe"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/android/app/src/main/res/drawable-xhdpi/splash.png",
+      "sha256": "d8e819532331f0380a550392712d6d9aa087a3dcb71fd2e93169c3d9ce6dd294"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/android/app/src/main/res/drawable-xxhdpi/android12splash.png",
+      "sha256": "4401144d3c6014b980b139bdf3198d105e53c150b5c508433bd20bf84bbe00c6"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/android/app/src/main/res/drawable-xxhdpi/ic_launcher_background.png",
+      "sha256": "70420f6768db22ca86f36aa49f4c9f833ac4d3d6dc9cedcd553772952ac370a3"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/android/app/src/main/res/drawable-xxhdpi/ic_launcher_foreground.png",
+      "sha256": "9b0e1bfa11ece8ee8429a4ed3aa3f3ce939ccee5424dd981be170885774a8702"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/android/app/src/main/res/drawable-xxhdpi/ic_launcher_monochrome.png",
+      "sha256": "e5ff3db640e2cf0acf7da8ea10162c3b1908fc89b6d16d2e796898589bd3fa13"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/android/app/src/main/res/drawable-xxhdpi/splash.png",
+      "sha256": "d3a01f29cc8c937ac97b263c291d52161937c977baa5c3eb9fc1ccb2d1cdf1aa"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/android/app/src/main/res/drawable-xxxhdpi/android12splash.png",
+      "sha256": "d350986af0e31401efdd523c490d3e5beea05ea41454bfef3e8666d0e0f15304"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/android/app/src/main/res/drawable-xxxhdpi/ic_launcher_background.png",
+      "sha256": "3bb75d6b0cb7a42f26ca02ded574b84c192ed83404183a53bfca47e091dbd064"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/android/app/src/main/res/drawable-xxxhdpi/ic_launcher_foreground.png",
+      "sha256": "86fdd69825d8a2e6f71e385cf11bcaa30f14bf36add6d003edd2df6da25e2f12"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/android/app/src/main/res/drawable-xxxhdpi/ic_launcher_monochrome.png",
+      "sha256": "f58af9e10a685269cbd6e006b9d566c397d7071754f14007fe2600b77e1247e9"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/android/app/src/main/res/drawable-xxxhdpi/splash.png",
+      "sha256": "b981dc9b7024e8c0ba92f756ab948ab1e9f80edd884157bc9667e60e029d1f61"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/android/app/src/main/res/drawable/background.png",
+      "sha256": "80c3798f018b9679bf4ab13b4a6d849c0de58ca6b624031feeffc5244cf69a60"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/android/app/src/main/res/mipmap-hdpi/ic_launcher.png",
+      "sha256": "e81db9e7ca894fdcbf9f72acf9e49471c65263f1fc78dea04749ca0d2e988d53"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/android/app/src/main/res/mipmap-mdpi/ic_launcher.png",
+      "sha256": "54c5c04cb5a9e4a5695543be0288b92e1b1bacbbba49c25e58068c3d62883f09"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/android/app/src/main/res/mipmap-xhdpi/ic_launcher.png",
+      "sha256": "1cc5e2e3bfcbbd499d38d99b3067540c7ac27d8d1d3cdce52351fff51db2e893"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/android/app/src/main/res/mipmap-xxhdpi/ic_launcher.png",
+      "sha256": "192a33084e0a768281a6f193dc440ec174c5c893fd1479ebfa017542be4621cb"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png",
+      "sha256": "441b1b25faf89e50478afe4f71a771c43cce478f1cad50921f5cdc7179c3314a"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/android/app/src/main/res/xml/update_file_paths.xml",
+      "sha256": "3342ac908365d40e8b9f46280298e5186321e0b9fb48f00ead748eca857acbca"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/android/app/src/test/kotlin/com/inhousesoftware/photos/MediaEditGeometryTest.kt",
+      "sha256": "0cbe80dcab9615a0adc9a40726fc25892f6880121620b0c8220351193a82160d"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/android/app/src/test/kotlin/com/inhousesoftware/photos/MediaEditorPhotoExportTest.kt",
+      "sha256": "acccf9c95f0b2f1a8b31113ac1587177736bb8acf56d0c382c956500cfd00dac"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/android/fastlane/metadata/android/en-US/images/icon.png",
+      "sha256": "2f39e3b08d74b17107996d2f6c34f8f30d3ce07bc2dcbdc16f15e033261d196c"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/android/metadata/en-US/images/icon.png",
+      "sha256": "2f39e3b08d74b17107996d2f6c34f8f30d3ce07bc2dcbdc16f15e033261d196c"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/assets/inhouse-photos-icon-background.png",
+      "sha256": "c98a86e4558781ad0abe9c23ea463ac000cf38d25f2db7860e73661a1224ff46"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/assets/inhouse-photos-icon-foreground-light.png",
+      "sha256": "28facb50464bfed1ddcf7f653d611815e0a6767c13cb02235376e5c181e25899"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/assets/inhouse-photos-icon-foreground.png",
+      "sha256": "28facb50464bfed1ddcf7f653d611815e0a6767c13cb02235376e5c181e25899"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/assets/inhouse-photos-icon-light.png",
+      "sha256": "5ea0da3c8473d053b2b5062f992fe1d7562a10a584a5da90ad553633138af826"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/assets/inhouse-photos-icon-monochrome.png",
+      "sha256": "cf826af72d51256830ff2c87b84b829d2d3c7773fe381dd7b49eab76026503db"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/assets/inhouse-photos-icon.png",
+      "sha256": "37c57214b580de8781ba2de5a9b1e2354f722f9981817df2cbaad1961993fff3"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/assets/inhouse-photos-logo-light.svg",
+      "sha256": "f194f2a935242a504509ce0dfa6d5b906823df9979658a0810269c3667a9b706"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/assets/inhouse-photos-logo.png",
+      "sha256": "5ea0da3c8473d053b2b5062f992fe1d7562a10a584a5da90ad553633138af826"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/assets/inhouse-photos-logo.svg",
+      "sha256": "f194f2a935242a504509ce0dfa6d5b906823df9979658a0810269c3667a9b706"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/assets/inhouse-photos-splash-android12.png",
+      "sha256": "d350986af0e31401efdd523c490d3e5beea05ea41454bfef3e8666d0e0f15304"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/assets/inhouse-photos-splash-light.png",
+      "sha256": "b981dc9b7024e8c0ba92f756ab948ab1e9f80edd884157bc9667e60e029d1f61"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/assets/inhouse-photos-splash.png",
+      "sha256": "b981dc9b7024e8c0ba92f756ab948ab1e9f80edd884157bc9667e60e029d1f61"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/docs/releases/3.1.78.md",
+      "sha256": "1a15219da15c8bbfc9cd1b24b227b77249086d68c9f6a29ba380c8f8fe7b8708"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/docs/releases/3.1.79.md",
+      "sha256": "9de7e33e2e0c2931fccb0dbd79ed7f4d78cfcd8493fb6af242936feb9e855975"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/docs/releases/3.1.80.md",
+      "sha256": "d8478add5a018b3a65325963ef208ad9813e94a4c1987bdd1ec86db3d87d5d53"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/docs/sharp-grid-reflow.md",
+      "sha256": "bd5dab694935b4d0e66149a933ef3601dad09d9a950ff5ef4a57a0219c351416"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/drift_schemas/main/drift_schema_v32.json",
+      "sha256": "944fd27e65d77cb1bafeae8c6794468d25b320b7e5bedc770353d87134ba91c4"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/drift_schemas/main/drift_schema_v33.json",
+      "sha256": "82361fcf0aab721e60a79e301a94b00da762e487d37ec5e62af297ebedb4ceae"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/drift_schemas/main/drift_schema_v34.json",
+      "sha256": "7feec789d403499ed3f070937e26abd17d0d5f9be9e7632f15639771dfeeb6c0"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/fonts/Comfortaa/Comfortaa-Bold.ttf",
+      "sha256": "0fc3f45dc48b614db9c39181502544b37217ecbf8bee2fb35886992bc96c5bd3"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/fonts/Comfortaa/Comfortaa-Regular.ttf",
+      "sha256": "0fc3f45dc48b614db9c39181502544b37217ecbf8bee2fb35886992bc96c5bd3"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/fonts/Comfortaa/OFL.txt",
+      "sha256": "c89ab37b152eaa07dc5e8d100d6ffb968226a0c4988bdff16a97e73174e9c77c"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/integration_test/cell_materialise_cost_test.dart",
+      "sha256": "b922e5f8e56677ea30894b3c845723462a389c90d5b8cfeaea40b8078fdd7e7a"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/integration_test/contact_sheet_benchmark_test.dart",
+      "sha256": "abb171e52823c5b92426ddccf0ee75a17735f7d462db2caf702f934fd849b8e0"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/integration_test/dense_grid_flicker_test.dart",
+      "sha256": "f76b4b6f77daca480a3eb05fbec09b123019dd5cfaef8b63ec35537d92476977"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/integration_test/dense_grid_perf_test.dart",
+      "sha256": "dd3cfab56a3b1d6ac973eba316f59e5759fdbda1e623dc28e4fe11778dc76109"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/integration_test/dense_grid_scrollback_test.dart",
+      "sha256": "aa1e7150c062ed3f24c81c203598811bbcaf155e4dd700dfc727dd53aea5e893"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/integration_test/dense_resolution_cap_test.dart",
+      "sha256": "da8a8b54dd2a3e89bc4d72a82e3204e862ae19fa7732b5496d1eed199a78841e"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/integration_test/harness_server_cost_test.dart",
+      "sha256": "73a0021d16b125bb359a45edd1aa15f63376b2cc44231c4863e79152dce3353d"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/integration_test/platform_channel_cost_test.dart",
+      "sha256": "b73b637eeabbbb7b09894fe4f35e10c4771b90011a13f151c79037fd00918cb0"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/integration_test/thumbhash_cost_test.dart",
+      "sha256": "f99146c9bfcc5edf56a5859208ab44a51ea9b99e16ea8a575b82e53e89670052"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/100.png",
+      "sha256": "16e51db183f25c894074ad21aec94fb0b345b9a86eb894d91a85f013e9002618"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/102.png",
+      "sha256": "49937d0faac0ff8e98a79e729464aab9445faa3c2f474482d5ab841e6379ed28"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/1024.png",
+      "sha256": "5ea0da3c8473d053b2b5062f992fe1d7562a10a584a5da90ad553633138af826"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/114.png",
+      "sha256": "fa93946db0dc087a9bc7391e4957cc314dd4d9de00affee41e9e85ac0d3352df"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/120.png",
+      "sha256": "589cec458668bfe96edeb8abcf287219a5527ce7dcf90be6394c1b0de654d734"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/128.png",
+      "sha256": "92a89fc8f64a27d6fcecef8a89904de19ad5c8a2f0b61cb99dc8095468935968"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/144.png",
+      "sha256": "192a33084e0a768281a6f193dc440ec174c5c893fd1479ebfa017542be4621cb"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/152.png",
+      "sha256": "0b516031d19296286044f1c75cd5206c8a289cfbc7e1fda4b576060d20e75cbf"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/16.png",
+      "sha256": "682da6d1b82f5fc8f655aa3b35f09eceab6a1fc9f2f5955b0bcabbcf3069539e"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/167.png",
+      "sha256": "40be6e49c5dc3015ecb47dbfe912f146bfb7d19779aa49d45493bc81af7fcdbf"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/172.png",
+      "sha256": "39bdc04f27fd638906067203e0724b0b40dff5298c6287e72957dd35ad33de28"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/180.png",
+      "sha256": "df7c17c1dec9b6ce8313bdf98f7c3a8e10c798498b5411fa70920158a8d02a92"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/196.png",
+      "sha256": "4861b0f7f359c95a20e9445342699d1cea96939b652224173621241c8b1bb7ac"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/20.png",
+      "sha256": "03546b0ab466956dc96bd7c522529178276b2c56177c1c305868595ae36762c5"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/216.png",
+      "sha256": "c27d14fa910f975d491f2e8b5743b41612999d14f59089ea312ccc7bfe9aeaff"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/256.png",
+      "sha256": "a2edc0fbec34f89d979eb8d874ad98d19c34d0d38299632d18104ddf7619d886"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/29.png",
+      "sha256": "92b447650c3acaaf48567ce9c163b22da73f32e0a2485d0d618d3d3983ddac6f"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/32.png",
+      "sha256": "09e393a56c8a6c9197048444a5508d45b58b054edd109245cbc8865d6a16f093"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/40.png",
+      "sha256": "bd2b193924776fa46fc947416ab6f34aaa6334c6d90c86c2a083154d9a2f604e"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/48.png",
+      "sha256": "54c5c04cb5a9e4a5695543be0288b92e1b1bacbbba49c25e58068c3d62883f09"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/50.png",
+      "sha256": "ba923f5da620c538ed17557532270e4c30616d95f6f089a3dd6fe59e86b5031b"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/512.png",
+      "sha256": "2f39e3b08d74b17107996d2f6c34f8f30d3ce07bc2dcbdc16f15e033261d196c"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/55.png",
+      "sha256": "ae87e717736d58d3c9436944cd88b644c4d5b2b38af31538abb6e1b9871a47e2"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/57.png",
+      "sha256": "ce15fe013b8d4d913099eb6991ca8577615ea717a2ea46c61bb4397c88b66d36"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/58.png",
+      "sha256": "655be7ace408325e5a413ac1ed6d2cba64f635ba7f00ed1dfb97503b0eed07ee"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/60.png",
+      "sha256": "d21a4be9631a3a9d2500357551cc86727a569635714690e6feae6133ec9982bc"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/64.png",
+      "sha256": "759a4f61a7c08d37ff0d6109f1dc139622b9056ae285bd037dd1da3c7f2bb73a"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/66.png",
+      "sha256": "d37a446f53cf8d4658232f5484855176824ad59632148916e87b22f77ff69817"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/72.png",
+      "sha256": "e81db9e7ca894fdcbf9f72acf9e49471c65263f1fc78dea04749ca0d2e988d53"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/76.png",
+      "sha256": "c557f9cb4e5e3fd19792b233623ba92d11d15e0e778697e644b235986313b85d"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/80.png",
+      "sha256": "dab9d2326c9471b6fb2d8da1118b8b16e637622cfc16be182a97117fa9dc2728"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/87.png",
+      "sha256": "96d503b9cfea0aee729f0aae5cf603f770e34046d2f9c6fcf3097765e824a8c8"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/88.png",
+      "sha256": "49e4572109cc8cfa6e9dccabe7b488abd8ab9003d47986ae3081853946c5262f"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/92.png",
+      "sha256": "1b241995d72f2b55f5f5dffafe225ec2eb05af3fa3048f6ffe017ceba9101805"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/ios/Runner/Assets.xcassets/LaunchBackground.imageset/background.png",
+      "sha256": "80c3798f018b9679bf4ab13b4a6d849c0de58ca6b624031feeffc5244cf69a60"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/ios/Runner/Assets.xcassets/LaunchBackground.imageset/darkbackground.png",
+      "sha256": "4de450ed61a1312646d787411a47a6126dff9486a2702b38c702fa123ae5cd91"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/ios/Runner/Assets.xcassets/LaunchImage.imageset/LaunchImage.png",
+      "sha256": "7342e8b46e6d90f8f1351ebfd702d29c1040f4d4e9cbe7e0aa975b0681fb919a"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/ios/Runner/Assets.xcassets/LaunchImage.imageset/LaunchImage@2x.png",
+      "sha256": "d8e819532331f0380a550392712d6d9aa087a3dcb71fd2e93169c3d9ce6dd294"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/ios/Runner/Assets.xcassets/LaunchImage.imageset/LaunchImage@3x.png",
+      "sha256": "d3a01f29cc8c937ac97b263c291d52161937c977baa5c3eb9fc1ccb2d1cdf1aa"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/ios/Runner/Assets.xcassets/LaunchImage.imageset/LaunchImageDark.png",
+      "sha256": "7342e8b46e6d90f8f1351ebfd702d29c1040f4d4e9cbe7e0aa975b0681fb919a"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/ios/Runner/Assets.xcassets/LaunchImage.imageset/LaunchImageDark@2x.png",
+      "sha256": "d8e819532331f0380a550392712d6d9aa087a3dcb71fd2e93169c3d9ce6dd294"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/ios/Runner/Assets.xcassets/LaunchImage.imageset/LaunchImageDark@3x.png",
+      "sha256": "d3a01f29cc8c937ac97b263c291d52161937c977baa5c3eb9fc1ccb2d1cdf1aa"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/ios/Runner/Core/BackupMediaProcessorPlugin.swift",
+      "sha256": "057439185d1eafd8c4e53dc18fef5f44178ca805c85a0c5b0bd2c9d79595fcf3"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/ios/Runner/Core/LiquidGlassTabBarPlugin.swift",
+      "sha256": "6449c3aca499cbac4cdf1b2162917fedfe1869fc85ecf3fbdf011c1490e749c4"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/lib/domain/services/local_thumbhash.service.dart",
+      "sha256": "2b27b73b7c378dee1d59df3ebd214f9b282cd32b25175764c35655b5c88b9e48"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/lib/infrastructure/repositories/local_location.repository.dart",
+      "sha256": "067b58e448b98c538228a438a4c9d949899f7cbdb5251f7d45006a3866091f3c"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/lib/presentation/pages/drift_create.page.dart",
+      "sha256": "e78239706848a2f7a09e8a2262a6ac25a77309291f4f4c82240e9d1b2240604c"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/lib/presentation/pages/edit/media_edit.page.dart",
+      "sha256": "fd42a767fd250e4ac3831d6f7ee1007f68c71f1cfd85702e221258b6fa88f3fa"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/lib/presentation/pages/edit/media_edit_options.dart",
+      "sha256": "04f18765197dae922c5d2367f9e8d2b02d03734c05be33ef1c49287b7bc2117a"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/lib/presentation/pages/edit/media_editor.service.dart",
+      "sha256": "8242e713f87b94003b69f1262ab07f9ab7c2c2b8bd66a1584925fa4c33ffde04"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/lib/presentation/widgets/asset_viewer/viewer_asset_slot.dart",
+      "sha256": "92d99524e1e3e84095fd4796112ae46aef59985d5b02dd0a1982c598e541893e"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/lib/presentation/widgets/images/contact_sheet_prototype.dart",
+      "sha256": "cfcc5c1a58e2b6849ca2155506a745e7f8aacd8a5ad8ce2da5e26b4721d201a9"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/lib/presentation/widgets/images/sharp_preview_cache.dart",
+      "sha256": "bf9aa136e67a830aa01427692304c8f724d8b76e7bbee0d131b3c0bd61461b33"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/lib/presentation/widgets/people/collection_people_row.widget.dart",
+      "sha256": "aa939116057ec4463097b90646f6d85ca8c33b934a6ef376da1d0f33d3ca46b8"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/lib/presentation/widgets/timeline/fixed/thumbhash_cell.dart",
+      "sha256": "17293a5323e8c4db265870bf31d24827aa7620b33766c07d880d302184b98df6"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/lib/presentation/widgets/timeline/fixed/thumbnail_window.dart",
+      "sha256": "13f3640a2c863527127dfa52cb1bd7a913b223edc85375eab66f97ef74cb835f"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/lib/presentation/widgets/timeline/timeline_layout_transition.dart",
+      "sha256": "6d78edc05c0a5c64ca467f686f0d555acfc6c620344cf2c042509ca096b01ab4"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/lib/presentation/widgets/timeline/timeline_placeholder.dart",
+      "sha256": "96afb507b8125dc7e7fcea70175665edd235b67f466871742a25b5f531cb6304"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/lib/repositories/lan_upload_route.dart",
+      "sha256": "1ea3e393a030ebece69e364115adac25456174e05cd793687eca547050d54fe2"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/lib/services/manager_update.service.dart",
+      "sha256": "4cbfed30197a6a83da1e4ad2fc0d134e93fcaec98c176b80b700c9f13bc16783"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/lib/services/pairing.service.dart",
+      "sha256": "98f7a7539eab0a0f88b33da3dd1e19665279d62610b2477e6396aea8464886fc"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/lib/services/runtime_update.service.dart",
+      "sha256": "53c33c210606427e3dfec95d152d4750cd77d3211efe944f5e81d3840d380e29"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/lib/services/server_management.service.dart",
+      "sha256": "fa970e0c01cce5782092ddf428f3cc5053c7dcc6a4daeade32f2f62c7be3f7c7"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/lib/services/system_update.service.dart",
+      "sha256": "e5393b8e155c44f6fc8ce6b225faf76898f3330ca2d8a8f700a5ebec45825236"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/lib/utils/adaptive_upload_limiter.dart",
+      "sha256": "7053576eb3fc25155eef3995dc15d77757cab49d42236edb6f4519b6b28244af"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/lib/utils/app_health.dart",
+      "sha256": "42f8550f1ce8ef9272ab29c879d1504e96164399e9653304eefa4af51e3a1cd3"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/lib/utils/inhouse_app_version.dart",
+      "sha256": "0441cdda6ec2d3d79b07a5642bed49d95d857f4022b44665165d75fcb75e5d22"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/lib/utils/media_upload_gate.dart",
+      "sha256": "aa5f6c0f65774a3afb2be51498d073e559bfaecc22837df3f8f637c098f2d5de"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/lib/widgets/backup/backup_cloud_hero.dart",
+      "sha256": "cde93ce81a41e508781f1973adc5c7684c0aa5a332f4e8915fc5f966a1a5502f"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/lib/widgets/backup/backup_stage_bar.dart",
+      "sha256": "de7d9688ad1f8ad02e45b0cbc49e9aa45a5c91ec96e1bc8ee7093de79822f665"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/lib/widgets/backup/upload_connection_indicator.dart",
+      "sha256": "8bdc931ea0e68d165c1403293e51e1eb64794d148ad291a4799a3d0b728dbaff"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/lib/widgets/forms/login/pairing_login.dart",
+      "sha256": "51709b02f24e8a7d97e81f1d9b664f48082f5797d1feae5a1eae3843e958c68f"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/lib/widgets/navigation/floating_photo_navigation.dart",
+      "sha256": "649a50d773a7fc1595782d738b175459d7f22eda5e3f6b47cc380db0a230042e"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/lib/widgets/navigation/ios_liquid_glass_navigation_island.dart",
+      "sha256": "d60a8767114821776c2d239ad13c1ecb8de3a6baaf9dba6c99622b83bb0519dd"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/lib/widgets/settings/app_health_settings.dart",
+      "sha256": "72efb113545abb962bfe11ed0a1540c5c1a53e935ebfb7574c25510b9cbc2d22"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/lib/widgets/settings/inhouse_updates_settings.dart",
+      "sha256": "ae9add7b9062f55dac6acffc0b9cf2c922cb06ee7fcb4aa764a3faa5025d54da"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/lib/widgets/settings/server_management_settings.dart",
+      "sha256": "2aa90d9d105ac45378a587ddec1dd2bd97027bab56c17301d341a7ff551bcc06"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/lib/widgets/settings/server_updates_settings.dart",
+      "sha256": "62f973be5da0a882bf316d0acf1d8b9cf9c18c5c245bd6fb9619f41a3ba6a623"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/lib/widgets/update/required_update_gate.dart",
+      "sha256": "52e3a0b159320c3f0838ff4083825d6bbcdc09f1a514123753c8955b5e44b1e7"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/scripts/generate_inhouse_brand_assets.ps1",
+      "sha256": "d5f56b6e798afe80a966a9a6df4755887aed0c9bbcbadaec7fac6e246fefe574"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/shorebird.yaml",
+      "sha256": "1cc43d77302b73343eb4adebf133ab41a47818f24c6f0e64512c8e6502a1bf2d"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/test/domain/models/backup_upload_status_test.dart",
+      "sha256": "a1b904dee60530e6173458e0f53bb075fff1f94e0630f553ee0b67703e0e29c0"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/test/domain/models/config/backup_config_test.dart",
+      "sha256": "c989f62a03fcda6a69a464bf4f5443ed502c39acc43a0a31a055aee565eed309"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/test/domain/models/exif_info_test.dart",
+      "sha256": "b0ff879bb7a2b4945c379bb9dac54f58a7d6858942e72133a90469361778c8f9"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/test/domain/services/local_thumbhash_service_test.dart",
+      "sha256": "e1445f5d6e9d03a37bf52948d8561623325126a89b59bf3b045e3d798b35042d"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/test/domain/services/timeline_norefresh_test.dart",
+      "sha256": "74846aae6b411e1235cbea3f6c737588fde3ee61618d3581a6b8f22eaf42385c"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/test/domain/services/timeline_service_performance_test.dart",
+      "sha256": "0c3ee43e21b405eb09f4b7da1201647fb9c1c3d83906e7d16bd5e799df5e8b58"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/test/domain/utils/background_sync_test.dart",
+      "sha256": "1de56eb5daf2eae464f2741397bd157352b4aaae89cdca2637159d1d0b9c45ee"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/test/drift/main/generated/schema_v32.dart",
+      "sha256": "eec64dac85c9e7aef35f58edd0a79083529781c1ede3c38d66d98abb810454b1"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/test/drift/main/generated/schema_v33.dart",
+      "sha256": "323df27a40920ef53abadabff6d5bf749a780f9a5ee337ba82e42766258fcbc9"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/test/drift/main/generated/schema_v34.dart",
+      "sha256": "aab6e9e517c169faf9b0980ba3c09fd0727d267155d13fa0c1a020acbccfe86c"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/test/infrastructure/repositories/deep_offset_cost_test.dart",
+      "sha256": "333f1d59681f0dcba599e7b1aa606b1fdb80eafd63c1737b2754dfc2d83cd1f4"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/test/infrastructure/repositories/local_location_repository_test.dart",
+      "sha256": "f52da1ce11830d1278b314d4b66915b4c2d1e0b0c7d8792c29921486d5335b3d"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/test/infrastructure/repositories/sync_checksum_collision_test.dart",
+      "sha256": "08752649d6d7a8d89110faab38d83dab27fe7950217556354bb1d0c9723cad83"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/test/infrastructure/repositories/timeline_cursor_ties_test.dart",
+      "sha256": "26a9551a62d269a0cb3da1b1f5b1d6fe41bea544735ef2edd3ce7d3b47476877"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/test/modules/map/map_route_scope_test.dart",
+      "sha256": "dc356639d6318ca4d887227df56310084cc597eb436ab4be1b6bfc02d134ab3e"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/test/presentation/pages/edit/media_edit_page_test.dart",
+      "sha256": "08d950b11ecf891b13e63f190746220440bc50d20dadf9d27400574d2c229272"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/test/presentation/pages/search/drift_search_layout_test.dart",
+      "sha256": "31ea2646c116712df39451a8b2791f72d69b22cca1afd7d243f42b217392683c"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/test/presentation/widgets/asset_viewer/viewer_asset_slot_test.dart",
+      "sha256": "c62bbea216a39c2d144744ac39f10f4931e373f5e7605c2cb06aab5331157499"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/test/presentation/widgets/images/local_image_provider_test.dart",
+      "sha256": "8a46357365935ccf633620a3b9ea805cf4c7107a72500fbf0f9c99dc77165426"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/test/presentation/widgets/images/sharp_preview_cache_test.dart",
+      "sha256": "527a3da654272e45237a7c995b9a9639edf3fc12c0a2c4e17d9881a86fd043b0"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/test/presentation/widgets/images/thumbnail_storage_indicator_test.dart",
+      "sha256": "29a6fc373392799f10348c6c03866ffa0a6fd6d96e2ded95d98dbdd8fcd72356"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/test/presentation/widgets/images/viewer_deadline_test.dart",
+      "sha256": "c0e1bb71ccbbce5be6077959373c23e362a91cce17041b730165206ea27d294b"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/test/presentation/widgets/people/collection_people_row_test.dart",
+      "sha256": "a4b31c58081d875b839a171f248861d6944ada7139523127407d53e3e0d095d7"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/test/presentation/widgets/timeline/dense_atlas_cache_test.dart",
+      "sha256": "5133465e11c898f76f9e8affa1a147949d38d7f8479ef3fdd645024c0da5f6f3"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/test/presentation/widgets/timeline/dense_panel_signature_test.dart",
+      "sha256": "71061afaa2240d7b8b6921243e937f80e2a2fb7139c957303973d7ac2a1057a1"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/test/presentation/widgets/timeline/dense_thumbnail_queue_test.dart",
+      "sha256": "df3c5deb5f304c1917ee9d4d122a8a3e771cfa4f6e776eb732f2cfe7a72d9e3d"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/test/presentation/widgets/timeline/dense_timeline_rendering_regression_test.dart",
+      "sha256": "5c8cfa665d5ccb2f65f8e0ec07887fdb368f37a51fd68d51e63ea2701806cb70"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/test/presentation/widgets/timeline/dense_timeline_visibility_test.dart",
+      "sha256": "d3f064b06095c24a4c3c07270611cc8d694d075924cd9a32cd0f86b3d0e52dc6"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/test/presentation/widgets/timeline/thumbnail_window_test.dart",
+      "sha256": "5b0b10decc9e9098b78a7561ff2f8e4cb73e72374d152681dad1355dc7b8563b"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/test/presentation/widgets/timeline/timeline_drag_region_test.dart",
+      "sha256": "90c70f6821c7d7b9a42c37af40bff03fcddec77bb9fd2f8c9387182699bb912b"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/test/presentation/widgets/timeline/timeline_pinch_commit_test.dart",
+      "sha256": "7d3836e12614f1ca7f5df84387036558be84c5df4fb53f6abd8e4a443ae64798"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/test/presentation/widgets/timeline/timeline_sprite_transform_test.dart",
+      "sha256": "b8ecad8c0c8dd0c04818f44e97c8c17c4647e9b22aa52c8675e61dd3b6de1704"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/test/providers/auth_pairing_cookie_test.dart",
+      "sha256": "8de35f92e1e55358f43ee9579f1daf551913f28eaaade8e6699440730e9ca7e8"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/test/providers/sync_status_test.dart",
+      "sha256": "3b80a9bbaa043c28af3062ebf71a00616946441e3bef861d214e03cd9e5c6821"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/test/repositories/lan_upload_route_test.dart",
+      "sha256": "89953c58eb5d479658fd79d4de3bcafeda6be7814c99d873432b0b8c9b83316b"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/test/repositories/upload_repository_test.dart",
+      "sha256": "4f68098c3d945777a5f2c9b7daa3e8b9a492d89bd8be61d9fa4b6b4b41a7d8f3"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/test/services/manager_update.service_test.dart",
+      "sha256": "c2f84ba4539940e781909e29e21342550467f72c09d67429636a772696ac9ba1"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/test/services/pairing.service_test.dart",
+      "sha256": "f0fde0228b1e53f16bf1b498de218ae02ede258845030974a75607d171640e22"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/test/services/runtime_update.service_test.dart",
+      "sha256": "cf73551a4cd4fff51071607a8fe65b952921339948138663bf4b2a6439644367"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/test/services/server_management.service_test.dart",
+      "sha256": "b4d5b89741ead79e5c30bd6944e0c7c2ea40ae8fbc487eeb53bd825abb759ca2"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/test/services/system_update.service_test.dart",
+      "sha256": "6d1cc7a3581ea68266515e51a786655e8f0b62c5447253ea4df60d353ce86f46"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/test/thumbhash_cell_test.dart",
+      "sha256": "e8c9c118434dbcd15aa87f6a254f76eb5cf0ca8069ea9ae4892abd17afb4eb5e"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/test/unit/adaptive_upload_limiter_test.dart",
+      "sha256": "8bc9492c66fe7029a48f081313ace7fa437c566fb2f75d20abfeb3d469246174"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/test/unit/aggregate_upload_speed_test.dart",
+      "sha256": "e94418a2355cb40e6b8de1ffbd49aba5840deed8cbfe3cde43cea1939ecefc40"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/test/unit/app_health_test.dart",
+      "sha256": "9bc19bc20c2acfa63ad06f33f54e5ee8c883edbc9fac3d0d7bfdda5558555093"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/test/unit/background_backup_concurrency_test.dart",
+      "sha256": "81b3a238153422a78a4b86b4faded1b0c18b16bddd56c409a486ba12c5a5b411"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/test/unit/image_cache_profile_test.dart",
+      "sha256": "bdf8847d2d3ecf1e746d86f876399fff884ca439b82b88d6832d0cb977b121cb"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/test/unit/inhouse_branding_test.dart",
+      "sha256": "d16cfbbae464b5cf1cab67f4ef20c205ef168c473f05cb5018261b279d36484c"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/test/unit/media_upload_gate_test.dart",
+      "sha256": "7cbb0735798c6e19b70c305eb8ab1e7c64582c88e0282197c8b8711784ebbde8"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/test/unit/required_update_gate_test.dart",
+      "sha256": "257d4fb33db8700b67d4585862acbe467d30275b2db10c056dcba34366174ad1"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/test/unit/utils/bytes_units_test.dart",
+      "sha256": "9cecd4216c0652b126afd69f35f12d3943f602c10af2489154b9081d3240ac6e"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/test/unit/utils/media_edit_options_test.dart",
+      "sha256": "db3ce6a341dabfbf52c84917da200ed826d0195e9e8573882afe7ace370a88d7"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/test/widgets/backup/backup_cloud_menu_test.dart",
+      "sha256": "c818ffb27a496bb68b7be97c7b3f65d3d1269a0dad1650b3fc0957fd99174964"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/test/widgets/backup/drift_backup_sync_test.dart",
+      "sha256": "44b5f8d20cf1dea644c3e813dc43d0930c23884038cb91247d032a1759a36ec2"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/test/widgets/backup/upload_connection_indicator_test.dart",
+      "sha256": "5b2a7f15096a8f0d639678ea73b47f00c041bbb2a281ee468c9d68c38a9c3694"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/test/widgets/forms/login/pairing_login_test.dart",
+      "sha256": "077e8ec1989b27cc67a65ed9148b52bb970e5a296dbf24ff2a169eb75f46ee39"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/test/widgets/navigation/floating_photo_navigation_test.dart",
+      "sha256": "6cbbc72247547e7d7b7d160ed7901b4fe1e61ca2fe01409a435f5ba070cc7f49"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/test/widgets/navigation/standalone_albums_test.dart",
+      "sha256": "abefbab8c6f74dffb1a1a8aba71341eefe061b7f6d55866ba475f81eb2dc9c4f"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/test/widgets/settings/server_management_settings_test.dart",
+      "sha256": "9b37507cea40b94b190d17afa4d5e57cce523b766bff90440699ef96de7a71ef"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/test_driver/integration_test.dart",
+      "sha256": "2f80a384a6d27eaff7c355e92644a0ab171504857103a4d53579236e8ecdb05f"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/tool/lan_upload_probe.dart",
+      "sha256": "d305841870a9493f13b1db24be68b2cf70585f1251a13debf0352b5da570bb1d"
+    },
+    {
+      "mode": "100644",
+      "path": "portal/.nojekyll",
+      "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+    },
+    {
+      "mode": "100644",
+      "path": "portal/CNAME",
+      "sha256": "d2ef54a7ddac02672dc124da28d90f9657901de797747fd71e59f58df3a5517c"
+    },
+    {
+      "mode": "100644",
+      "path": "portal/README.md",
+      "sha256": "e07d5ca779babb821e86f839a57d926b1c1e0a9f14dd3e7bf8c7ac07cd57dddd"
+    },
+    {
+      "mode": "100644",
+      "path": "portal/download-catalogue.js",
+      "sha256": "49b4b806a0205f93d696eaad3c9df11180f845c67b1fbb9f7a5eba4d172c158c"
+    },
+    {
+      "mode": "100644",
+      "path": "portal/downloads.js",
+      "sha256": "9e21e6b5ba8549edc7316219f0b579b03ed75a4de0998a3e8db2b014925330c4"
+    },
+    {
+      "mode": "100644",
+      "path": "portal/downloads.test.mjs",
+      "sha256": "31b5f832f48ce58984473eb3acdd8294a1f7400f418a87e5ab834475a4d6b8b4"
+    },
+    {
+      "mode": "100644",
+      "path": "portal/index.html",
+      "sha256": "31685efbf7bed30b4033ba6e9c1748ac8e8223244f55ac914c23686f7a99ae33"
+    },
+    {
+      "mode": "100644",
+      "path": "portal/mark.svg",
+      "sha256": "f194f2a935242a504509ce0dfa6d5b906823df9979658a0810269c3667a9b706"
+    },
+    {
+      "mode": "100644",
+      "path": "portal/package-downloads.mjs",
+      "sha256": "9d2499ab6d6276fe49d97ff8b5eca74c7835544e23a0e6b3642585c07de39424"
+    },
+    {
+      "mode": "100644",
+      "path": "portal/privacidad/index.html",
+      "sha256": "cab1a2a6019820f84281dade7629bdc876d53a629753640740acb763e7ed9255"
+    },
+    {
+      "mode": "100644",
+      "path": "portal/recuerdos.webp",
+      "sha256": "43a5bcbdf217452e4827bd4d3dc76e027f864bdcf8374b1965723405a75f2df2"
+    },
+    {
+      "mode": "100644",
+      "path": "portal/servidor/index.html",
+      "sha256": "3438712d27ca6c35682c66ad3d271b20103423e5906e4d5e279cc4542709eefc"
+    },
+    {
+      "mode": "100644",
+      "path": "portal/servidor/usb.css",
+      "sha256": "90b4b1a5650c3d956bc8d71f49a624a382cfc4e82dc3d32b1c7e1a07a3993e4d"
+    },
+    {
+      "mode": "100644",
+      "path": "portal/servidor/usb.js",
+      "sha256": "4a10587d505b2b454f2a37cfa67fe905b4662d8772021cc951ef98f66b9284dc"
+    },
+    {
+      "mode": "100644",
+      "path": "portal/style.css",
+      "sha256": "5d11be09862fe29f41883010b9331621a0bb63d8844a854463fb06294e8cd287"
+    },
+    {
+      "mode": "100644",
+      "path": "server/src/controllers/pairing.controller.ts",
+      "sha256": "9ae1364615bf028025fcf17e410f22965904a3efca33fffe23b6b9d66f564529"
+    },
+    {
+      "mode": "100644",
+      "path": "server/src/dtos/pairing.dto.ts",
+      "sha256": "c291226104d09c251c21fb66bafaf79045541c4d171d746f5c624ca929d68a8b"
+    },
+    {
+      "mode": "100644",
+      "path": "server/src/middleware/file-upload.interceptor.spec.ts",
+      "sha256": "d9b25f280ac831755b90fbf3ff3528efdd461a6bf6d7fa50719b1dd23467a927"
+    },
+    {
+      "mode": "100644",
+      "path": "server/src/repositories/media.storage-saver.spec.ts",
+      "sha256": "2791947a62403843862e8441f26f166b78bafc29bc049becf6bae58997629139"
+    },
+    {
+      "mode": "100644",
+      "path": "server/src/schema/migrations/1790985600000-DurableUploadProcessing.ts",
+      "sha256": "e555eeb3bfe1cc26d9914c2d86c9909898bfda6fdd1c2f8db5a9f3436381db20"
+    },
+    {
+      "mode": "100644",
+      "path": "server/src/schema/tables/asset-upload-processing.table.ts",
+      "sha256": "2abc2514921992e8473ef41ae7636af1dfa1c9f953703ac91a4e365006c006ff"
+    },
+    {
+      "mode": "100644",
+      "path": "server/src/schema/tables/asset-upload-receipt.table.ts",
+      "sha256": "8b7f7d0b029a52c4f5bd9d8847ae66b2b7d5c781ab14dad36e9f1981eab45d2a"
+    },
+    {
+      "mode": "100644",
+      "path": "server/src/services/media.storage-saver.spec.ts",
+      "sha256": "c85771e8d2773b3bb09b73393cae91f0ec5041a6d013d382b6d9baedadb34312"
+    },
+    {
+      "mode": "100644",
+      "path": "server/src/services/pairing.service.spec.ts",
+      "sha256": "c32e95622778f54af7ec106bb524e0694cc3156cb236b6900542a8e0e3bf0b37"
+    },
+    {
+      "mode": "100644",
+      "path": "server/src/services/pairing.service.ts",
+      "sha256": "d6f67b107716b9ad4434ebedd4a68506b7d7b89a03b1b0933f5606b9ae26d94a"
+    },
+    {
+      "mode": "100644",
+      "path": "server/src/services/upload-processing.service.spec.ts",
+      "sha256": "2c7d4e91456f0c8609072f1d88aae0bdcfe2e1c994479468c504e088f6ff851c"
+    },
+    {
+      "mode": "100644",
+      "path": "server/src/services/upload-processing.service.ts",
+      "sha256": "81963d5478cc45d0779269e6d65ad323cb045f47965ee993f0ec68992f0f5c5d"
+    },
+    {
+      "mode": "100644",
+      "path": "server/src/utils/storage-saver.spec.ts",
+      "sha256": "a0194955b9b23ddd663a8fdf0181acd2644f4975a65e29b27ed53f0fce36d18f"
+    },
+    {
+      "mode": "100644",
+      "path": "server/src/utils/storage-saver.ts",
+      "sha256": "9d451dada91992e750d1d5e20004fddedb524354c83533182347cea43c2475f4"
+    },
+    {
+      "mode": "100644",
+      "path": "server/test/benchmarks/durable-backlog-smoke.cjs",
+      "sha256": "8808bd65fa9edb3285a2f9be941a053e4b41587f5dcb4261315ca42851335b34"
+    },
+    {
+      "mode": "100644",
+      "path": "server/test/benchmarks/runtime-smoke.cjs",
+      "sha256": "e52399312095d864895dd1afe9b7d6d7ddf94c9c8088e21ddfe852ef2b04ee6e"
+    },
+    {
+      "mode": "100644",
+      "path": "server/test/benchmarks/runtime-smoke.compose.yml",
+      "sha256": "dad571935bd0cec8629ce43cd2c6696a5193c526adca4f884ff7c903e044e1f0"
+    },
+    {
+      "mode": "100644",
+      "path": "server/test/benchmarks/runtime-smoke.test.cjs",
+      "sha256": "bbd1ca5e3fc15d6c3c7ac4d7ee10e39c2c232bf0dd72acad3557b08b9cb02b11"
+    },
+    {
+      "mode": "100644",
+      "path": "server/test/benchmarks/storage-saver.cjs",
+      "sha256": "b0a7e181510612da5c868033f5e6dd13e5ae099f92f5e81037ed83ba513b5200"
+    },
+    {
+      "mode": "100644",
+      "path": "vendor/inhouse-services-updater/AGENTS.md",
+      "sha256": "08be875d6ce4cf8a51d43c98d5dc0213ead57d701316e6808d8671bcb1d03eb0"
+    },
+    {
+      "mode": "100644",
+      "path": "vendor/inhouse-services-updater/README.md",
+      "sha256": "8c4b3408113e364b022c82be1b97eea5ba866950511cfc71999ef577fed3ad8f"
+    },
+    {
+      "mode": "100644",
+      "path": "vendor/inhouse-services-updater/android/NativeUpdates.java",
+      "sha256": "388209896c96bcca6200132ce4f78f4841a3ca8c55c5e9080428a3c5a7cd1cd8"
+    },
+    {
+      "mode": "100644",
+      "path": "vendor/inhouse-services-updater/android/PhotosUpdateInstaller.kt",
+      "sha256": "26900582b0e3bd2e048b2ec11ba835cdb55c2dd2463401f047ba7f552a3a0c8a"
+    },
+    {
+      "mode": "100644",
+      "path": "vendor/inhouse-services-updater/android/UpdateActivity.java",
+      "sha256": "e179aaba891a8516a0916f6fa43dfc2b3f2f3ea4f0c2787ec63e5c9dfc15854a"
+    },
+    {
+      "mode": "100644",
+      "path": "vendor/inhouse-services-updater/android/UpdateAssetClient.java",
+      "sha256": "a0cc200625ae7c9c5cb1f849bb6d656e943204a1c15067ffd6f819b8b78ba4e0"
+    },
+    {
+      "mode": "100644",
+      "path": "vendor/inhouse-services-updater/android/UpdateState.java",
+      "sha256": "27d50ff3ba969991b175da60ce2a7003b343958a9c2b469946466a906704f0fb"
+    },
+    {
+      "mode": "100644",
+      "path": "vendor/inhouse-services-updater/auth/GoogleSessionBridge.java",
+      "sha256": "4bdc54404151d17a7c15da4e103f6de0350c81db3c1b7f73c142320a36dc14e1"
+    },
+    {
+      "mode": "100644",
+      "path": "vendor/inhouse-services-updater/auth/GoogleSessionProvider.java",
+      "sha256": "0cac3b1108e8a48efb9926a192151db641ff594d5dcdcef65056026bef6beeea"
+    },
+    {
+      "mode": "100644",
+      "path": "vendor/inhouse-services-updater/auth/README.md",
+      "sha256": "9532b421cb1d718821418af56d3123f10f48cfc5cfb6a95c026f22cdd7eae2e2"
+    },
+    {
+      "mode": "100644",
+      "path": "vendor/inhouse-services-updater/auth/google-oauth.js",
+      "sha256": "2f250daaa3437abe7a1ac907570ab929a62168cf1ed7b9f10081936bc4aff4f8"
+    },
+    {
+      "mode": "100644",
+      "path": "vendor/inhouse-services-updater/auth/register_android.py",
+      "sha256": "ee6cd188733a3c49ff0673d4373754d12ef602610b6939b7c3abe6f0758916d5"
+    },
+    {
+      "mode": "100644",
+      "path": "vendor/inhouse-services-updater/auth/verify.py",
+      "sha256": "e03a498549fff753e0bee8e39aaad3b8572ed45ad1f61889d6b4704555357357"
+    },
+    {
+      "mode": "100644",
+      "path": "vendor/inhouse-services-updater/catalog.py",
+      "sha256": "048c4d00c125474783a88739f4ccc05ab4140669720d1a70fc95a4dda088ab7f"
+    },
+    {
+      "mode": "100644",
+      "path": "vendor/inhouse-services-updater/docs/PROTOCOL.md",
+      "sha256": "ae0922a11665a9dec6ac1f5d9f5621c70920e4429fc174affdf23a281f6f5ec2"
+    },
+    {
+      "mode": "100644",
+      "path": "vendor/inhouse-services-updater/docs/PROVENANCE.md",
+      "sha256": "304bef012d2dc4c914811908bc6c6b7607548f09fe81df2698f235cc7d5dc2da"
+    },
+    {
+      "mode": "100644",
+      "path": "vendor/inhouse-services-updater/register_android.py",
+      "sha256": "ef4e36db7fb1880055e1315edc4811ffedf29f2397c7934085390eac2a374d19"
+    },
+    {
+      "mode": "100644",
+      "path": "vendor/inhouse-services-updater/tests/browser.py",
+      "sha256": "7ca854dadf57b2ce778e0c7488f3d5ed394f198be417ed9df90c61d7ecf3dae5"
+    },
+    {
+      "mode": "100644",
+      "path": "vendor/inhouse-services-updater/verify.py",
+      "sha256": "0f18c8bb365d9427ae7ade9111ddace96d2ffe09a394a2384f05d93d2d723724"
+    },
+    {
+      "mode": "100644",
+      "path": "vendor/inhouse-services-updater/web/host.css",
+      "sha256": "954f3217a97bf5a311786b94f996eecbd1b9bd06f05999924dea2925991d9cd3"
+    },
+    {
+      "mode": "100644",
+      "path": "vendor/inhouse-services-updater/web/host.js",
+      "sha256": "2191f341acf244e5dc2a25ce93ca775a76e76c82456fbe573395131625f04d5d"
+    },
+    {
+      "mode": "100644",
+      "path": "vendor/inhouse-services-updater/web/index.html",
+      "sha256": "c27f38b2369d59ec9eaf1ff9277d5d4eae677e18ad3adb10682747a75a43ebd9"
+    },
+    {
+      "mode": "100644",
+      "path": "vendor/inhouse-services-updater/web/updater.css",
+      "sha256": "23ef68343785ca71861fabcd4578d8d3249cf62a4e457aead9c7b0e691a55e90"
+    },
+    {
+      "mode": "100644",
+      "path": "vendor/inhouse-services-updater/web/updater.js",
+      "sha256": "ed990592bf0eab1d75949f5b9affa3e4d4428facdeca6f091f0749c97dfbc6a2"
+    },
+    {
+      "mode": "100644",
+      "path": "web/src/lib/components/shared-components/InhouseBrand.svelte",
+      "sha256": "b61a18a5f70cd6858572493b5c16134f2b8b5c7e40b1928f1e7c1ef19b7151b4"
+    },
+    {
+      "mode": "100644",
+      "path": "web/src/lib/components/shared-components/navigation-bar/MobileGlassNavigation.svelte",
+      "sha256": "c5b942e639fb23dbe503299f1a7ecfc21c6da18933b77ea83dcb72419e604677"
+    },
+    {
+      "mode": "100644",
+      "path": "web/static/apple-icon-180.png",
+      "sha256": "df7c17c1dec9b6ce8313bdf98f7c3a8e10c798498b5411fa70920158a8d02a92"
+    },
+    {
+      "mode": "100644",
+      "path": "web/static/favicon-144.png",
+      "sha256": "49b47455eb75bae4a1f17802146cb5dee3a12308c5cd58832b0fa3548b39c260"
+    },
+    {
+      "mode": "100644",
+      "path": "web/static/favicon-16.png",
+      "sha256": "a6f52b2dd8474d4158f1427af2de68790c24aeda4d18e027edc88fd5e9b51de5"
+    },
+    {
+      "mode": "100644",
+      "path": "web/static/favicon-32.png",
+      "sha256": "b1e5776b7c4880a233a817256f990971665a364e6f4c02f96d1d4242b9362df7"
+    },
+    {
+      "mode": "100644",
+      "path": "web/static/favicon-48.png",
+      "sha256": "438a6de6c846ae9ea60dcc088a9945172065bac6a43b245c1ffb3a333ee666a6"
+    },
+    {
+      "mode": "100644",
+      "path": "web/static/favicon-96.png",
+      "sha256": "e4cf1c861c80f5c4cd773508a7c385da3bd755e8cc817c2ef15649b7b98daf2b"
+    },
+    {
+      "mode": "100644",
+      "path": "web/static/favicon.ico",
+      "sha256": "2dbe0617a91b46c2fb67aa562030a10176ce7484e46cc02f2a224190bffea9a2"
+    },
+    {
+      "mode": "100644",
+      "path": "web/static/favicon.png",
+      "sha256": "6479bfb290a20b988edb816f58866439173df51c5c178261c7a27dfadace7ed0"
+    },
+    {
+      "mode": "100644",
+      "path": "web/static/inhouse-photos-mark.svg",
+      "sha256": "f194f2a935242a504509ce0dfa6d5b906823df9979658a0810269c3667a9b706"
+    },
+    {
+      "mode": "100644",
+      "path": "web/static/inhouse-pwa-180.png",
+      "sha256": "df7c17c1dec9b6ce8313bdf98f7c3a8e10c798498b5411fa70920158a8d02a92"
+    },
+    {
+      "mode": "100644",
+      "path": "web/static/inhouse-pwa-192.png",
+      "sha256": "ebf0558611fdf0bf09ba9c53c1f7c30800d0f838964b44686044cabff1026e01"
+    },
+    {
+      "mode": "100644",
+      "path": "web/static/inhouse-pwa-512.png",
+      "sha256": "6479bfb290a20b988edb816f58866439173df51c5c178261c7a27dfadace7ed0"
+    },
+    {
+      "mode": "100644",
+      "path": "web/static/inhouse-pwa-maskable-512.png",
+      "sha256": "360754b91cad63b9e5890fa48a973f26c54187e4f9dc35ca59171e08bcab5f15"
+    },
+    {
+      "mode": "100644",
+      "path": "web/static/manifest-icon-192.maskable.png",
+      "sha256": "d11554714d88683869f257974385f50ceb1e0dda7bb5fbb6594b1299d8000566"
+    },
+    {
+      "mode": "100644",
+      "path": "web/static/manifest-icon-512.maskable.png",
+      "sha256": "360754b91cad63b9e5890fa48a973f26c54187e4f9dc35ca59171e08bcab5f15"
+    }
+  ],
+  "format": 1,
+  "name": "inhouse-photos",
+  "patches": [
+    {
+      "count": 1,
+      "path": "patches/deployment.patch",
+      "sha256": "cde2672fbbe6546a7fc654e3ee6542af035372abc3a0b086327282c38d6e01a0"
+    },
+    {
+      "count": 3,
+      "path": "patches/integration.patch",
+      "sha256": "1659ee179e9a9de49f6bc9c5d4962dbf556eddabdc3abde6a3a427bbd5885856"
+    },
+    {
+      "count": 237,
+      "path": "patches/mobile.patch",
+      "sha256": "4e21c4cf32273a4044c0c4b2f5a27b257eb46decd247a837e955ad306948b758"
+    },
+    {
+      "count": 69,
+      "path": "patches/server.patch",
+      "sha256": "1405b18d2d23e2f0fbbf2335f5de977567d347679dda3fe84fb5e24d8ad59429"
+    },
+    {
+      "count": 70,
+      "path": "patches/translations.patch",
+      "sha256": "922ddca539e8f04184f3a7e9a54ef7c79be1d688371d84d5e576e91b3005506d"
+    },
+    {
+      "count": 39,
+      "path": "patches/web.patch",
+      "sha256": "3714aa0808a35085cbb85d070637ebb9d42883082f0fea0f23303290b620279f"
+    }
+  ],
+  "remove": [
+    "mobile/android/app/src/main/res/drawable/ic_launcher_foreground.xml",
+    "mobile/android/app/src/main/res/drawable/ic_launcher_monochrome.xml",
+    "mobile/assets/feature_message/open_in_immich.webp",
+    "mobile/assets/immich-logo-android-adaptive-icon.png",
+    "mobile/assets/immich-logo-inline-dark.png",
+    "mobile/assets/immich-logo-inline-dark.svg",
+    "mobile/assets/immich-logo-inline-light.png",
+    "mobile/assets/immich-logo-inline-light.svg",
+    "mobile/assets/immich-logo-w-bg-android.png",
+    "mobile/assets/immich-logo-w-bg.png",
+    "mobile/assets/immich-logo.json",
+    "mobile/assets/immich-logo.png",
+    "mobile/assets/immich-logo.svg",
+    "mobile/assets/immich-splash-android12.png",
+    "mobile/assets/immich-splash.png",
+    "mobile/assets/immich-text-dark.png",
+    "mobile/assets/immich-text-light.png",
+    "mobile/lib/providers/immich_logo_provider.dart",
+    "web/src/routes/admin/system-settings/NewVersionCheckSettings.svelte",
+    "web/static/feature-panel.png"
+  ],
+  "source": "c0fc2c8a65e55dae9784f57fe278759e00887493",
+  "tree": "72b308dffbef8fb49648eb9bd86fd2017a4d1bb0",
+  "version": "1.0.0"
+}

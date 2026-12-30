@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../PhotoMetadata.cs" />
+    <Compile Include="../../Takeout.cs" />
+    <Compile Include="../../ImmichImports.cs" />
+    <Compile Include="../../GooglePhotos.cs" />
+    <Compile Include="../../GoogleLogin.cs" />
+    <EmbeddedResource Include="../../GoogleLogin.js" LogicalName="InhousePhotos.GoogleLogin.js" />
+    <EmbeddedResource Include="../../../vendor/inhouse-services-updater/auth/google-oauth.js" LogicalName="InhousePhotos.google-oauth.js" />
+    <None Update="browser.cjs" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,2033 @@
+diff --git a/web/src/app.css b/web/src/app.css
+index 31ac9eb4da600cfb196d44ac7006cd967afa2168..dbd4caed785de66aa61d63c06effbb5ff28671f4 100644
+--- a/web/src/app.css
++++ b/web/src/app.css
+@@ -19,7 +19,7 @@
+ }
+ 
+ @theme {
+-  --font-sans: 'GoogleSans', sans-serif;
++  --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'GoogleSans', 'Segoe UI', sans-serif;
+   --font-mono: 'GoogleSansCode', monospace;
+ 
+   --spacing-18: 4.5rem;
+@@ -67,15 +67,28 @@
+ @layer base {
+   :root {
+     /* light */
+-    --immich-primary: 66 80 175;
+-    --immich-bg: 255 255 255;
+-    --immich-fg: 0 0 0;
++    --immich-primary: 217 119 54;
++    --immich-bg: 250 248 245;
++    --immich-fg: 35 25 19;
+ 
+     /* dark */
+-    --immich-dark-primary: 172 203 250;
+-    --immich-dark-bg: 10 10 10;
+-    --immich-dark-fg: 229 231 235;
+-    --immich-dark-gray: 33 33 33;
++    --immich-dark-primary: 236 143 82;
++    --immich-dark-bg: 18 12 8;
++    --immich-dark-fg: 244 236 230;
++    --immich-dark-gray: 39 29 23;
++
++    /* Inhouse copper scale used by the shared Immich UI component library. */
++    --immich-ui-primary-50: #fff8f2;
++    --immich-ui-primary-100: #ffead9;
++    --immich-ui-primary-200: #ffd0ad;
++    --immich-ui-primary-300: #f9ad78;
++    --immich-ui-primary-400: #ed8e4f;
++    --immich-ui-primary-500: #d97736;
++    --immich-ui-primary-600: #bd5d25;
++    --immich-ui-primary-700: #98451f;
++    --immich-ui-primary-800: #79391f;
++    --immich-ui-primary-900: #62311d;
++    --immich-ui-primary-950: #35170c;
+   }
+ 
+   button:not(:disabled),
+@@ -107,7 +120,7 @@
+ 
+     /* Used by layouts to ensure proper spacing between navbar and content */
+     --navbar-height: calc(4.5rem + 4px);
+-    --navbar-height-md: calc(4.5rem + 4px - 14px);
++    --navbar-height-md: calc(4.1rem + env(safe-area-inset-top));
+   }
+ 
+   :root.dark {
+@@ -121,6 +134,10 @@
+   html {
+     height: 100%;
+     width: 100%;
++    max-width: 100%;
++    overflow-x: clip;
++    -webkit-text-size-adjust: 100%;
++    text-size-adjust: 100%;
+   }
+ 
+   html::-webkit-scrollbar {
+@@ -146,7 +163,116 @@
+ 
+   body {
+     margin: 0;
++    min-width: 0;
++    max-width: 100%;
++    overflow-x: clip;
+     color: var(--immich-ui-dark);
++    background: rgb(var(--immich-bg));
++    overscroll-behavior-y: none;
++    -webkit-font-smoothing: antialiased;
++  }
++
++  .dark body {
++    background: rgb(var(--immich-dark-bg));
++  }
++
++  @media (max-width: 767px) {
++    html {
++      scrollbar-width: none;
++    }
++
++    html::-webkit-scrollbar,
++    .inhouse-page-scroll::-webkit-scrollbar {
++      display: none;
++      width: 0;
++      height: 0;
++    }
++
++    button,
++    a {
++      -webkit-tap-highlight-color: transparent;
++      touch-action: manipulation;
++    }
++
++    input:not([type='checkbox']):not([type='radio']):not([type='range']),
++    textarea,
++    select {
++      font-size: 16px !important;
++    }
++
++    .inhouse-page-scroll {
++      padding-bottom: calc(5rem + env(safe-area-inset-bottom)) !important;
++      scroll-padding-bottom: calc(5rem + env(safe-area-inset-bottom));
++      scrollbar-width: none;
++      -webkit-overflow-scrolling: touch;
++    }
++
++    .inhouse-page-titlebar {
++      padding-inline: 1rem !important;
++      border-bottom-color: rgb(var(--immich-fg) / 8%) !important;
++    }
++
++    .dark .inhouse-page-titlebar {
++      border-bottom-color: rgb(var(--immich-dark-fg) / 8%) !important;
++    }
++
++    .inhouse-page-title {
++      font-size: 1.45rem;
++      font-weight: 650;
++      letter-spacing: -0.035em;
++    }
++
++    .inhouse-sidebar-closed {
++      border: 0 !important;
++      background: transparent !important;
++      box-shadow: none !important;
++    }
++
++    .inhouse-sidebar-scrim {
++      position: absolute;
++      z-index: 40;
++      inset: 0;
++      width: 100%;
++      height: 100%;
++      border: 0;
++      background: rgb(0 0 0 / 38%);
++      -webkit-backdrop-filter: blur(1px);
++      backdrop-filter: blur(1px);
++    }
++
++    .inhouse-sidebar-open {
++      position: absolute !important;
++      z-index: 50 !important;
++      inset-block: 0;
++      left: 0;
++      width: min(84vw, 21rem) !important;
++      height: 100%;
++      padding-top: 1rem !important;
++      border: 0 !important;
++      border-right: 1px solid rgb(var(--immich-fg) / 9%) !important;
++      border-radius: 0 1.5rem 1.5rem 0;
++      background: color-mix(in srgb, rgb(var(--immich-bg)) 88%, transparent) !important;
++      box-shadow: 24px 0 64px rgb(24 12 5 / 24%);
++      -webkit-backdrop-filter: saturate(180%) blur(28px);
++      backdrop-filter: saturate(180%) blur(28px);
++    }
++
++    .dark .inhouse-sidebar-open {
++      border-right-color: rgb(var(--immich-dark-fg) / 10%) !important;
++      background: color-mix(in srgb, rgb(var(--immich-dark-bg)) 88%, transparent) !important;
++    }
++  }
++
++  @media (prefers-reduced-transparency: reduce) and (max-width: 767px) {
++    .inhouse-sidebar-open {
++      background: rgb(var(--immich-bg)) !important;
++      -webkit-backdrop-filter: none;
++      backdrop-filter: none;
++    }
++
++    .dark .inhouse-sidebar-open {
++      background: rgb(var(--immich-dark-bg)) !important;
++    }
+   }
+ 
+   body.asset-viewer-open {
+diff --git a/web/src/app.html b/web/src/app.html
+index a9987697043e7d738406102635f0c34c07035315..c5ddac799b01a628948cae81454e9506d065d1f8 100644
+--- a/web/src/app.html
++++ b/web/src/app.html
+@@ -5,14 +5,16 @@
+     <!-- metadata:tags -->
+ 
+     <meta charset="utf-8" />
+-    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+-    <link rel="shortcut icon" type="image/x-icon" href="/favicon.ico" />
+-    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png" />
+-    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+-    <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48.png" />
+-    <link rel="icon" type="image/png" sizes="96x96" href="/favicon-96.png" />
+-    <link rel="icon" type="image/png" sizes="144x144" href="/favicon-144.png" />
+-    <link rel="apple-touch-icon" sizes="180x180" href="/apple-icon-180.png" />
++    <meta
++      name="viewport"
++      content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"
++    />
++    <meta name="apple-mobile-web-app-capable" content="yes" />
++    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
++    <meta name="apple-mobile-web-app-title" content="Inhouse Photos" />
++    <link rel="icon" type="image/svg+xml" sizes="any" href="/inhouse-photos-mark.svg?v=9" />
++    <link rel="icon" type="image/png" sizes="192x192" href="/inhouse-pwa-192.png?v=8" />
++    <link rel="apple-touch-icon" sizes="180x180" href="/inhouse-pwa-180.png?v=8" />
+     <link rel="preload" as="font" type="font/ttf" href="%app.font%" crossorigin="anonymous" />
+     <link rel="preload" as="font" type="font/ttf" href="%app.monofont%" crossorigin="anonymous" />
+ 
+@@ -32,18 +34,14 @@
+     %sveltekit.head%
+ 
+     <style>
+-      /* prevent FOUC */
+       html {
+-        height: 100%;
+         width: 100%;
+-      }
+-
+-      html.dark {
+-        background-color: black;
++        min-height: 100%;
++        background: #120c08;
+       }
+ 
+       html.light {
+-        background-color: white;
++        background: #faf8f5;
+       }
+ 
+       body,
+@@ -52,95 +50,45 @@
+         padding: 0;
+       }
+ 
+-      @keyframes delayedVisibility {
++      @keyframes reveal-stencil {
+         to {
+-          visibility: visible;
+-        }
+-      }
+-
+-      @keyframes loadspin {
+-        100% {
+-          transform: rotate(360deg);
++          opacity: 1;
+         }
+       }
+ 
+       #stencil {
+-        --stencil-width: 150px;
+-        display: flex;
+-        width: var(--stencil-width);
+-        margin-left: auto;
+-        margin-right: auto;
+-        margin-top: calc(50vh - var(--stencil-width) / 2);
+-        margin-bottom: 100vh;
++        position: fixed;
++        z-index: 9999;
++        inset: 0;
++        display: grid;
+         place-items: center;
+-        justify-content: center;
+-        overflow: hidden;
+-        visibility: hidden;
+-        animation:
+-          0s linear 0.3s forwards delayedVisibility,
+-          loadspin 8s linear infinite;
++        background: inherit;
++        opacity: 0;
++        pointer-events: none;
++        animation: reveal-stencil 180ms ease 280ms forwards;
++      }
++
++      #stencil img {
++        width: 84px;
++        height: 84px;
++      }
++
++      @media (prefers-reduced-motion: reduce) {
++        #stencil {
++          animation-duration: 0ms;
++        }
+       }
+     </style>
+     <link rel="stylesheet" href="/custom.css" />
+   </head>
+ 
+-  <noscript style="position: absolute; top: 0px; z-index: 1000; color: black; background-color: white">
+-    To use Immich, you must enable JavaScript or use a JavaScript compatible browser.
++  <noscript style="position: absolute; inset: 0; z-index: 1000; padding: 2rem; color: #231913; background: #faf8f5">
++    Inhouse Photos needs JavaScript enabled in your browser.
+   </noscript>
+ 
+   <body class="bg-light text-dark">
+-    <div id="stencil">
+-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 792 792">
+-        <style type="text/css">
+-          .st0 {
+-            fill: #fa2921;
+-          }
+-          .st1 {
+-            fill: #ed79b5;
+-          }
+-          .st2 {
+-            fill: #ffb400;
+-          }
+-          .st3 {
+-            fill: #1e83f7;
+-          }
+-          .st4 {
+-            fill: #18c249;
+-          }
+-        </style>
+-        <g>
+-          <path
+-            class="st0"
+-            d="M375.48,267.63c38.64,34.21,69.78,70.87,89.82,105.42c34.42-61.56,57.42-134.71,57.71-181.3
+-		c0-0.33,0-0.63,0-0.91c0-68.94-68.77-95.77-128.01-95.77s-128.01,26.83-128.01,95.77c0,0.94,0,2.2,0,3.72
+-		C300.01,209.24,339.15,235.47,375.48,267.63z"
+-          />
+-          <path
+-            class="st1"
+-            d="M164.7,455.63c24.15-26.87,61.2-55.99,103.01-80.61c44.48-26.18,88.97-44.47,128.02-52.84
+-		c-47.91-51.76-110.37-96.24-154.6-110.91c-0.31-0.1-0.6-0.19-0.86-0.28c-65.57-21.3-112.34,35.81-130.64,92.15
+-		c-18.3,56.34-14.04,130.04,51.53,151.34C162.05,454.77,163.25,455.16,164.7,455.63z"
+-          />
+-          <path
+-            class="st2"
+-            d="M681.07,302.19c-18.3-56.34-65.07-113.45-130.64-92.15c-0.9,0.29-2.1,0.68-3.54,1.15
+-		c-3.75,35.93-16.6,81.27-35.96,125.76c-20.59,47.32-45.84,88.27-72.51,118c69.18,13.72,145.86,12.98,190.26-1.14
+-		c0.31-0.1,0.6-0.2,0.86-0.28C695.11,432.22,699.37,358.52,681.07,302.19z"
+-          />
+-          <path
+-            class="st3"
+-            d="M336.54,510.71c-11.15-50.39-14.8-98.36-10.7-138.08c-64.03,29.57-125.63,75.23-153.26,112.76
+-		c-0.19,0.26-0.37,0.51-0.53,0.73c-40.52,55.78-0.66,117.91,47.27,152.72c47.92,34.82,119.33,53.54,159.86-2.24
+-		c0.56-0.76,1.3-1.78,2.19-3.01C363.28,602.32,347.02,558.08,336.54,510.71z"
+-          />
+-          <path
+-            class="st4"
+-            d="M617.57,482.52c-35.33,7.54-82.42,9.33-130.72,4.66c-51.37-4.96-98.11-16.32-134.63-32.5
+-		c8.33,70.03,32.73,142.73,59.88,180.6c0.19,0.26,0.37,0.51,0.53,0.73c40.52,55.78,111.93,37.06,159.86,2.24
+-		c47.92-34.82,87.79-96.95,47.27-152.72C619.2,484.77,618.46,483.75,617.57,482.52z"
+-          />
+-        </g>
+-      </svg>
++    <div id="stencil" aria-label="Loading Inhouse Photos">
++      <img src="/inhouse-photos-mark.svg?v=9" alt="" />
+     </div>
+     <div>%sveltekit.body%</div>
+   </body>
+diff --git a/web/src/lib/commands.ts b/web/src/lib/commands.ts
+index 0673285657234e7b3b795005df1388dce87edd2c..78fbb418471d9201851d6441ea4fa5888a4e559b 100644
+--- a/web/src/lib/commands.ts
++++ b/web/src/lib/commands.ts
+@@ -29,11 +29,9 @@ import {
+ } from '@mdi/js';
+ import type { MessageFormatter } from 'svelte-i18n';
+ import { goto } from '$app/navigation';
+-import { page } from '$app/state';
+ import { authManager } from '$lib/managers/auth-manager.svelte';
+ import { featureFlagsManager } from '$lib/managers/feature-flags-manager.svelte';
+ import { Route } from '$lib/route';
+-import { copyToClipboard } from '$lib/utils';
+ 
+ export const getPagesProvider = ($t: MessageFormatter) => {
+   const adminPages: ActionItem[] = [
+@@ -209,10 +207,6 @@ export const getPagesProvider = ($t: MessageFormatter) => {
+   return defaultProvider({ name: $t('page'), actions: [...userPages, ...utilityPages, ...adminPages] });
+ };
+ 
+-const getMyImmichLink = () => {
+-  return new URL(page.url.pathname + page.url.search, 'https://my.immich.app');
+-};
+-
+ export const getSettingsProvider = ($t: MessageFormatter) => {
+   const settings: ActionItem[] = [
+     {
+@@ -236,12 +230,6 @@ export const getSettingsProvider = ($t: MessageFormatter) => {
+       icon: mdiKeyboard,
+       onAction: () => screencastManager.toggle(),
+     },
+-    {
+-      title: $t('my_immich_title'),
+-      description: $t('my_immich_description'),
+-      onAction: () => copyToClipboard(getMyImmichLink().href),
+-      shortcuts: { ctrl: true, shift: true, key: 'm' },
+-    },
+   ];
+ 
+   return defaultProvider({ name: $t('command'), actions: settings });
+diff --git a/web/src/lib/components/album-page/AlbumViewer.svelte b/web/src/lib/components/album-page/AlbumViewer.svelte
+index 7f294e2c2071981967354c659ad86beec0ccd6bb..10ca0a0eb02dcfe95434ed50c2b77bd4232c5604 100644
+--- a/web/src/lib/components/album-page/AlbumViewer.svelte
++++ b/web/src/lib/components/album-page/AlbumViewer.svelte
+@@ -1,6 +1,7 @@
+ <script lang="ts">
+   import { shortcut } from '$lib/actions/shortcut';
+   import AlbumMap from '$lib/components/album-page/AlbumMap.svelte';
++  import InhouseBrand from '$lib/components/shared-components/InhouseBrand.svelte';
+   import DownloadAction from '$lib/components/timeline/actions/DownloadAction.svelte';
+   import SelectAllAssets from '$lib/components/timeline/actions/SelectAllAction.svelte';
+   import AssetSelectControlBar from '$lib/components/timeline/AssetSelectControlBar.svelte';
+@@ -12,12 +13,11 @@
+   import { handleDownloadAlbum } from '$lib/services/album.service';
+   import { getGlobalActions } from '$lib/services/app.service';
+   import { dragAndDropFilesStore } from '$lib/stores/drag-and-drop-files.store';
+-  import { mediaQueryManager } from '$lib/stores/media-query-manager.svelte';
+   import { SlideshowNavigation, SlideshowState, slideshowStore } from '$lib/stores/slideshow.store';
+   import { handlePromiseError } from '$lib/utils';
+   import { fileUploadHandler, openFileUploadDialog } from '$lib/utils/file-uploader';
+   import type { AlbumResponseDto, SharedLinkResponseDto } from '@immich/sdk';
+-  import { ActionButton, IconButton, Logo } from '@immich/ui';
++  import { ActionButton, IconButton } from '@immich/ui';
+   import { mdiDownload, mdiFileImagePlusOutline, mdiPresentationPlay } from '@mdi/js';
+   import { t } from 'svelte-i18n';
+   import ControlAppBar from '../shared-components/ControlAppBar.svelte';
+@@ -108,7 +108,7 @@
+     <ControlAppBar>
+       {#snippet leading()}
+         <a data-sveltekit-preload-data="hover" class="ms-4" href="/">
+-          <Logo variant={mediaQueryManager.maxMd ? 'icon' : 'inline'} class="min-w-10" />
++          <InhouseBrand />
+         </a>
+       {/snippet}
+ 
+diff --git a/web/src/lib/components/layouts/AuthPageLayout.svelte b/web/src/lib/components/layouts/AuthPageLayout.svelte
+index bdc3c5d9ef666e16e3f59fff2b241c4a97a37171..b17d8fd120df77bb91046b88a14f375c88bca92f 100644
+--- a/web/src/lib/components/layouts/AuthPageLayout.svelte
++++ b/web/src/lib/components/layouts/AuthPageLayout.svelte
+@@ -1,5 +1,6 @@
+ <script lang="ts">
+-  import { Card, CardBody, CardHeader, Heading, immichLogo, Logo, VStack } from '@immich/ui';
++  import InhouseBrand from '$lib/components/shared-components/InhouseBrand.svelte';
++  import { Card, CardBody, CardHeader, Heading, VStack } from '@immich/ui';
+   import type { Snippet } from 'svelte';
+   interface Props {
+     title?: string;
+@@ -11,25 +12,16 @@
+   let { title, children, withHeader = true, withBackdrop = true }: Props = $props();
+ </script>
+ 
+-<section class="relative isolate flex min-h-dvh min-w-dvw items-center justify-center">
++<section class="inhouse-auth relative isolate flex min-h-dvh min-w-dvw items-center justify-center">
+   {#if withBackdrop}
+-    <div class="absolute -z-10 flex size-full place-content-center place-items-center">
+-      <img
+-        src={immichLogo}
+-        class="mx-auto mb-2 h-full max-w-(--breakpoint-md) overflow-hidden antialiased"
+-        alt="Immich logo"
+-      />
+-      <div
+-        class="absolute inset-s-0 top-0 h-[99%] w-full bg-transparent backdrop-blur-[200px] dark:bg-immich-dark-bg/20"
+-      ></div>
+-    </div>
++    <div class="inhouse-auth-backdrop absolute -z-10 size-full" aria-hidden="true"></div>
+   {/if}
+ 
+-  <Card color="secondary" class="m-2 w-full max-w-xl border">
++  <Card color="secondary" class="inhouse-auth-card m-4 w-full max-w-xl border">
+     {#if withHeader}
+       <CardHeader class="mt-6">
+         <VStack>
+-          <Logo variant="icon" size="giant" />
++          <InhouseBrand class="auth-brand" />
+           <Heading size="large" class="font-semibold" color="primary" tag="h1">{title}</Heading>
+         </VStack>
+       </CardHeader>
+@@ -40,3 +32,62 @@
+     </CardBody>
+   </Card>
+ </section>
++
++<style>
++  .inhouse-auth {
++    padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right))
++      max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
++  }
++
++  .inhouse-auth-backdrop {
++    background:
++      radial-gradient(circle at 18% 12%, rgb(217 119 54 / 24%), transparent 32rem),
++      radial-gradient(circle at 88% 86%, rgb(217 119 54 / 12%), transparent 28rem),
++      rgb(var(--immich-bg));
++  }
++
++  :global(.dark) .inhouse-auth-backdrop {
++    background:
++      radial-gradient(circle at 18% 12%, rgb(217 119 54 / 22%), transparent 32rem),
++      radial-gradient(circle at 88% 86%, rgb(217 119 54 / 10%), transparent 28rem),
++      rgb(var(--immich-dark-bg));
++  }
++
++  :global(.inhouse-auth-card) {
++    overflow: hidden;
++    border-color: rgb(255 255 255 / 30%) !important;
++    border-radius: 2rem !important;
++    background: color-mix(in srgb, rgb(var(--immich-bg)) 69%, transparent) !important;
++    box-shadow: 0 24px 80px rgb(33 17 8 / 18%), inset 0 1px 0 rgb(255 255 255 / 45%);
++    -webkit-backdrop-filter: saturate(180%) blur(30px);
++    backdrop-filter: saturate(180%) blur(30px);
++  }
++
++  :global(.dark .inhouse-auth-card) {
++    background: color-mix(in srgb, rgb(var(--immich-dark-bg)) 67%, transparent) !important;
++  }
++
++  :global(.auth-brand) {
++    font-size: clamp(1.8rem, 7vw, 2.6rem);
++  }
++
++  :global(.auth-brand img) {
++    width: clamp(3.25rem, 15vw, 5rem);
++    height: clamp(3.25rem, 15vw, 5rem);
++  }
++
++  :global(.inhouse-auth-card input) {
++    background: color-mix(in srgb, rgb(var(--immich-dark-fg)) 7%, transparent) !important;
++  }
++
++  :global(.inhouse-auth-card div:has(> input)) {
++    background: color-mix(in srgb, rgb(var(--immich-dark-fg)) 7%, transparent) !important;
++    border-color: rgb(255 255 255 / 12%) !important;
++  }
++
++  :global(.inhouse-auth-card button[type='submit']) {
++    background: rgb(var(--immich-primary)) !important;
++    color: white !important;
++    box-shadow: 0 9px 24px rgb(217 119 54 / 24%);
++  }
++</style>
+diff --git a/web/src/lib/components/layouts/UserPageLayout.svelte b/web/src/lib/components/layouts/UserPageLayout.svelte
+index 9e0bb86d4e4a29047dc3a7932231a554aacb7f7d..ef1bd47d59ae2c23b797c9128bcea1ddd82e4d40 100644
+--- a/web/src/lib/components/layouts/UserPageLayout.svelte
++++ b/web/src/lib/components/layouts/UserPageLayout.svelte
+@@ -5,6 +5,7 @@
+ <script lang="ts">
+   import { useActions, type ActionArray } from '$lib/actions/use-actions';
+   import NavigationBar from '$lib/components/shared-components/navigation-bar/NavigationBar.svelte';
++  import MobileGlassNavigation from '$lib/components/shared-components/navigation-bar/MobileGlassNavigation.svelte';
+   import UserSidebar from '$lib/components/shared-components/side-bar/UserSidebar.svelte';
+   import type { HeaderButtonActionItem } from '$lib/types';
+   import { openFileUploadDialog } from '$lib/utils/file-uploader';
+@@ -64,16 +65,16 @@
+     <UserSidebar />
+   {/if}
+ 
+-  <main class="relative">
+-    <div class="{scrollbarClass} absolute {hasTitleClass} w-full overflow-y-auto p-2" use:useActions={use}>
++  <main class="relative col-start-2 min-w-0">
++    <div class="inhouse-page-scroll {scrollbarClass} absolute {hasTitleClass} w-full overflow-y-auto p-2" use:useActions={use}>
+       {@render children?.()}
+     </div>
+ 
+     {#if title || buttons}
+-      <div class="absolute flex h-16 w-full place-items-center justify-between border-b p-2 text-dark">
++      <div class="inhouse-page-titlebar absolute flex h-16 w-full place-items-center justify-between border-b p-2 text-dark">
+         <div class="flex items-center gap-2">
+           {#if title}
+-            <div class="pe-8 outline-none" tabindex="-1" id={headerId}>{title}</div>
++            <div class="inhouse-page-title pe-8 outline-none" tabindex="-1" id={headerId}>{title}</div>
+           {/if}
+           {#if description}
+             <p class="text-sm text-gray-400 dark:text-gray-600">{description}</p>
+@@ -106,3 +107,7 @@
+     {/if}
+   </main>
+ </div>
++
++{#if !hideNavbar}
++  <MobileGlassNavigation />
++{/if}
+diff --git a/web/src/lib/components/pages/SharedLinkErrorPage.svelte b/web/src/lib/components/pages/SharedLinkErrorPage.svelte
+index 9fc8f3be96b729573451714ea5f0be9582228685..776d57e29bcb0bd8800fc8c524b7fa3b0696f6c1 100644
+--- a/web/src/lib/components/pages/SharedLinkErrorPage.svelte
++++ b/web/src/lib/components/pages/SharedLinkErrorPage.svelte
+@@ -4,7 +4,7 @@
+ </script>
+ 
+ <svelte:head>
+-  <title>{$t('error')} - Immich</title>
++  <title>{$t('error')} · Inhouse Photos</title>
+ </svelte:head>
+ 
+ <section class="flex h-dvh w-dvw flex-col place-content-center place-items-center px-4">
+diff --git a/web/src/lib/components/pages/SharedLinkPage.svelte b/web/src/lib/components/pages/SharedLinkPage.svelte
+index 8cb4aadd7bc26e37c8f3bcbc2121776f9e0052e3..978522e9eb80e0ee9c998d35093d180b121eddc5 100644
+--- a/web/src/lib/components/pages/SharedLinkPage.svelte
++++ b/web/src/lib/components/pages/SharedLinkPage.svelte
+@@ -3,13 +3,14 @@
+   import IndividualSharedViewer from '$lib/components/share-page/IndividualSharedViewer.svelte';
+   import ControlAppBar from '$lib/components/shared-components/ControlAppBar.svelte';
+   import ThemeButton from '$lib/components/shared-components/ThemeButton.svelte';
++  import InhouseBrand from '$lib/components/shared-components/InhouseBrand.svelte';
+   import { assetViewerManager } from '$lib/managers/asset-viewer-manager.svelte';
+   import { authManager } from '$lib/managers/auth-manager.svelte';
+   import { setSharedLink } from '$lib/utils';
+   import { handleError } from '$lib/utils/handle-error';
+   import { navigate } from '$lib/utils/navigation';
+   import { sharedLinkLogin, SharedLinkType, type AssetResponseDto, type SharedLinkResponseDto } from '@immich/sdk';
+-  import { Button, Logo, PasswordInput } from '@immich/ui';
++  import { Button, PasswordInput } from '@immich/ui';
+   import { onDestroy, tick } from 'svelte';
+   import { t } from 'svelte-i18n';
+ 
+@@ -45,7 +46,7 @@
+       sharedLink = await sharedLinkLogin({ key, slug, sharedLinkLoginDto: { password } });
+       setSharedLink(sharedLink);
+       passwordRequired = false;
+-      title = (sharedLink.album ? sharedLink.album.albumName : $t('public_share')) + ' - Immich';
++      title = (sharedLink.album ? sharedLink.album.albumName : $t('public_share')) + ' · Inhouse Photos';
+       description =
+         sharedLink.description ||
+         $t('shared_photos_and_videos_count', { values: { assetCount: sharedLink.assets.length } });
+@@ -94,7 +95,7 @@
+     <ControlAppBar>
+       {#snippet leading()}
+         <a data-sveltekit-preload-data="hover" class="ms-4" href="/">
+-          <Logo variant="inline" />
++          <InhouseBrand />
+         </a>
+       {/snippet}
+ 
+diff --git a/web/src/lib/components/share-page/IndividualSharedViewer.svelte b/web/src/lib/components/share-page/IndividualSharedViewer.svelte
+index a119f4ffea1fb9a90a4ebb808ed0cfb58f2dbccc..5f04d9a9a86394c0d4168f7b6dad85124e5e0e10 100644
+--- a/web/src/lib/components/share-page/IndividualSharedViewer.svelte
++++ b/web/src/lib/components/share-page/IndividualSharedViewer.svelte
+@@ -2,6 +2,7 @@
+   import { goto } from '$app/navigation';
+   import type { Action } from '$lib/components/asset-viewer/actions/action';
+   import DownloadAction from '$lib/components/timeline/actions/DownloadAction.svelte';
++  import InhouseBrand from '$lib/components/shared-components/InhouseBrand.svelte';
+   import RemoveFromSharedLink from '$lib/components/timeline/actions/RemoveFromSharedLinkAction.svelte';
+   import AssetSelectControlBar from '$lib/components/timeline/AssetSelectControlBar.svelte';
+   import { AssetAction } from '$lib/constants';
+@@ -10,14 +11,13 @@
+   import type { Viewport } from '$lib/managers/timeline-manager/types';
+   import { Route } from '$lib/route';
+   import { dragAndDropFilesStore } from '$lib/stores/drag-and-drop-files.store';
+-  import { mediaQueryManager } from '$lib/stores/media-query-manager.svelte';
+   import { handlePromiseError } from '$lib/utils';
+   import { downloadArchive } from '$lib/utils/asset-utils';
+   import { fileUploadHandler, openFileUploadDialog } from '$lib/utils/file-uploader';
+   import { handleError } from '$lib/utils/handle-error';
+   import { toTimelineAsset } from '$lib/utils/timeline-util';
+   import { getAssetInfo, type SharedLinkResponseDto } from '@immich/sdk';
+-  import { IconButton, Logo, toastManager } from '@immich/ui';
++  import { IconButton, toastManager } from '@immich/ui';
+   import { mdiDownload, mdiFileImagePlusOutline, mdiSelectAll } from '@mdi/js';
+   import { t } from 'svelte-i18n';
+   import ControlAppBar from '../shared-components/ControlAppBar.svelte';
+@@ -44,7 +44,7 @@
+   });
+ 
+   const downloadAssets = async () => {
+-    await downloadArchive(`immich-shared.zip`, { assetIds: assets.map((asset) => asset.id) });
++    await downloadArchive(`inhouse-photos-shared.zip`, { assetIds: assets.map((asset) => asset.id) });
+   };
+ 
+   const handleUploadAssets = async (files: File[] = []) => {
+@@ -93,7 +93,7 @@
+           onclick={handleSelectAll}
+         />
+         {#if sharedLink?.allowDownload}
+-          <DownloadAction filename="immich-shared.zip" />
++          <DownloadAction filename="inhouse-photos-shared.zip" />
+         {/if}
+         {#if isOwned}
+           <RemoveFromSharedLink bind:sharedLink />
+@@ -103,7 +103,7 @@
+       <ControlAppBar>
+         {#snippet leading()}
+           <a data-sveltekit-preload-data="hover" class="ms-4" href="/">
+-            <Logo variant={mediaQueryManager.maxMd ? 'icon' : 'inline'} class="min-w-10" />
++            <InhouseBrand />
+           </a>
+         {/snippet}
+ 
+diff --git a/web/src/lib/components/shared-components/navigation-bar/AccountInfoPanel.svelte b/web/src/lib/components/shared-components/navigation-bar/AccountInfoPanel.svelte
+index 624230962254e61fd6388f045683b5d1444b2f12..ea0ef7ae88c07d2d229940a4769e3a4e43342de4 100644
+--- a/web/src/lib/components/shared-components/navigation-bar/AccountInfoPanel.svelte
++++ b/web/src/lib/components/shared-components/navigation-bar/AccountInfoPanel.svelte
+@@ -7,8 +7,8 @@
+   import { Route } from '$lib/route';
+   import { userInteraction } from '$lib/stores/user.svelte';
+   import { getAboutInfo, type ServerAboutResponseDto } from '@immich/sdk';
+-  import { Button, Icon, IconButton, modalManager } from '@immich/ui';
+-  import { mdiCog, mdiLogout, mdiPencil, mdiWrench } from '@mdi/js';
++  import { Icon, IconButton, modalManager } from '@immich/ui';
++  import { mdiChevronRight, mdiCog, mdiHelpCircleOutline, mdiLogout, mdiPencil, mdiWrench } from '@mdi/js';
+   import { onMount } from 'svelte';
+   import { t } from 'svelte-i18n';
+   import { fade } from 'svelte/transition';
+@@ -31,15 +31,13 @@
+   in:fade={{ duration: 100 }}
+   out:fade={{ duration: 100 }}
+   id="account-info-panel"
+-  class="absolute inset-e-6 top-19 z-1 w-[min(360px,100vw-50px)] rounded-3xl bg-gray-200 shadow-lg dark:border dark:border-immich-dark-gray dark:bg-immich-dark-gray"
++  class="account-sheet"
+   use:focusTrap
+ >
+-  <div
+-    class="mx-4 mt-4 flex flex-col items-center justify-center gap-4 rounded-t-3xl bg-white p-4 dark:bg-immich-dark-primary/10"
+-  >
+-    <div class="relative">
+-      <UserAvatar user={authManager.user} size="xl" />
+-      <div class="absolute inset-e-0 bottom-0 size-6 rounded-full">
++  <div class="account-profile">
++    <div class="avatar-wrap">
++      <UserAvatar user={authManager.user} size="lg" />
++      <div class="avatar-edit">
+         <IconButton
+           color="primary"
+           icon={mdiPencil}
+@@ -53,68 +51,208 @@
+         />
+       </div>
+     </div>
+-    <div>
+-      <p class="text-center text-lg font-medium text-primary">
+-        {authManager.user.name}
+-      </p>
+-      <p class="text-sm text-gray-500 dark:text-immich-dark-fg">{authManager.user.email}</p>
++    <div class="identity">
++      <p>{authManager.user.name}</p>
++      <span>{authManager.user.email}</span>
+     </div>
++  </div>
++
++  <div class="account-actions">
++    <a class="account-row" href={Route.userSettings()} onclick={onClose}>
++      <span class="row-icon"><Icon icon={mdiCog} size="20" aria-hidden /></span>
++      <span>{$t('account_settings')}</span>
++      <Icon icon={mdiChevronRight} size="20" aria-hidden />
++    </a>
+ 
+-    <div class="flex flex-col gap-1">
+-      <Button
+-        href={Route.userSettings()}
++    {#if authManager.user.isAdmin}
++      <a
++        class="account-row"
++        href={Route.systemSettings()}
+         onclick={onClose}
+-        size="small"
+-        color="secondary"
+-        variant="ghost"
+-        shape="round"
+-        class="border hover:bg-immich-primary/10 dark:border-immich-dark-gray dark:bg-gray-500 dark:text-white dark:hover:bg-immich-dark-primary/50"
++        aria-current={page.url.pathname.includes('/admin') ? 'page' : undefined}
+       >
+-        <div class="flex place-content-center place-items-center gap-2 px-2 text-center">
+-          <Icon icon={mdiCog} size="18" aria-hidden />
+-          {$t('account_settings')}
+-        </div>
+-      </Button>
+-      {#if authManager.user.isAdmin}
+-        <Button
+-          href={Route.systemSettings()}
+-          onclick={onClose}
+-          shape="round"
+-          variant="ghost"
+-          size="small"
+-          color="secondary"
+-          aria-current={page.url.pathname.includes('/admin') ? 'page' : undefined}
+-          class="border hover:bg-immich-primary/10 dark:border-immich-dark-gray dark:bg-gray-500 dark:text-white dark:hover:bg-immich-dark-primary/50"
+-        >
+-          <div class="flex place-content-center place-items-center gap-2 px-2 text-center">
+-            <Icon icon={mdiWrench} size="18" aria-hidden />
+-            {$t('administration')}
+-          </div>
+-        </Button>
+-      {/if}
+-    </div>
+-  </div>
+-
+-  <div class="mb-4 flex flex-col">
+-    <Button
+-      class="m-1 mx-4 rounded-none rounded-b-3xl bg-white p-3 dark:bg-immich-dark-primary/10"
+-      href={Route.logout()}
+-      leadingIcon={mdiLogout}
+-      variant="ghost"
+-      color="secondary">{$t('sign_out')}</Button
+-    >
++        <span class="row-icon"><Icon icon={mdiWrench} size="20" aria-hidden /></span>
++        <span>{$t('administration')}</span>
++        <Icon icon={mdiChevronRight} size="20" aria-hidden />
++      </a>
++    {/if}
+ 
+     <button
++      class="account-row"
+       type="button"
+-      class="mt-4 text-center text-xs text-primary underline"
+       onclick={async () => {
+         onClose?.();
+-        if (info) {
+-          await modalManager.show(HelpAndFeedbackModal, { info });
+-        }
++        await modalManager.show(HelpAndFeedbackModal);
+       }}
+     >
+-      {$t('support_and_feedback')}
++      <span class="row-icon"><Icon icon={mdiHelpCircleOutline} size="20" aria-hidden /></span>
++      <span>{$t('support_and_feedback')}</span>
++      <Icon icon={mdiChevronRight} size="20" aria-hidden />
+     </button>
++
++    <a class="account-row sign-out" href={Route.logout()}>
++      <span class="row-icon"><Icon icon={mdiLogout} size="20" aria-hidden /></span>
++      <span>{$t('sign_out')}</span>
++    </a>
+   </div>
++
++  <p class="account-version">Inhouse Photos{info?.version ? ` · v${info.version}` : ''}</p>
+ </div>
++
++<style>
++  .account-sheet {
++    position: absolute;
++    z-index: 70;
++    top: 4.65rem;
++    right: 1.25rem;
++    width: min(21rem, calc(100vw - 2rem));
++    overflow: hidden;
++    border: 1px solid rgb(var(--immich-fg) / 9%);
++    border-radius: 1.4rem;
++    background: rgb(250 248 245 / 88%);
++    color: rgb(var(--immich-fg));
++    box-shadow: 0 20px 56px rgb(31 17 8 / 22%);
++    -webkit-backdrop-filter: saturate(170%) blur(28px);
++    backdrop-filter: saturate(170%) blur(28px);
++  }
++
++  :global(.dark) .account-sheet {
++    border-color: rgb(255 255 255 / 11%);
++    background: rgb(28 21 17 / 90%);
++    color: rgb(var(--immich-dark-fg));
++    box-shadow: 0 22px 64px rgb(0 0 0 / 42%);
++  }
++
++  .account-profile {
++    display: flex;
++    align-items: center;
++    gap: 0.9rem;
++    padding: 1.15rem 1.1rem 1rem;
++  }
++
++  .avatar-wrap {
++    position: relative;
++    flex: none;
++  }
++
++  .avatar-edit {
++    position: absolute;
++    right: -0.15rem;
++    bottom: -0.15rem;
++  }
++
++  .identity {
++    min-width: 0;
++  }
++
++  .identity p {
++    overflow: hidden;
++    margin: 0;
++    font-size: 1rem;
++    font-weight: 650;
++    letter-spacing: -0.02em;
++    text-overflow: ellipsis;
++    white-space: nowrap;
++  }
++
++  .identity span {
++    display: block;
++    overflow: hidden;
++    margin-top: 0.1rem;
++    color: rgb(var(--immich-fg) / 58%);
++    font-size: 0.78rem;
++    text-overflow: ellipsis;
++    white-space: nowrap;
++  }
++
++  :global(.dark) .identity span {
++    color: rgb(var(--immich-dark-fg) / 58%);
++  }
++
++  .account-actions {
++    border-top: 1px solid rgb(var(--immich-fg) / 8%);
++  }
++
++  :global(.dark) .account-actions {
++    border-top-color: rgb(var(--immich-dark-fg) / 9%);
++  }
++
++  .account-row {
++    display: grid;
++    width: 100%;
++    min-height: 3.25rem;
++    grid-template-columns: 2rem 1fr auto;
++    align-items: center;
++    gap: 0.6rem;
++    padding: 0 1rem;
++    border: 0;
++    border-bottom: 1px solid rgb(var(--immich-fg) / 7%);
++    background: transparent;
++    color: inherit;
++    font: inherit;
++    font-size: 0.9rem;
++    text-align: left;
++    text-decoration: none;
++    transition: background-color 140ms ease;
++  }
++
++  :global(.dark) .account-row {
++    border-bottom-color: rgb(var(--immich-dark-fg) / 8%);
++  }
++
++  .account-row:hover,
++  .account-row:focus-visible {
++    background: rgb(var(--immich-primary) / 10%);
++    outline: none;
++  }
++
++  .row-icon {
++    display: grid;
++    width: 2rem;
++    height: 2rem;
++    place-items: center;
++    border-radius: 0.7rem;
++    background: rgb(var(--immich-primary) / 12%);
++    color: rgb(var(--immich-primary));
++  }
++
++  .sign-out {
++    grid-template-columns: 2rem 1fr;
++    color: #c84537;
++  }
++
++  .account-version {
++    margin: 0;
++    padding: 0.65rem 1rem 0.75rem;
++    color: rgb(var(--immich-fg) / 45%);
++    font-size: 0.68rem;
++    text-align: center;
++  }
++
++  :global(.dark) .account-version {
++    color: rgb(var(--immich-dark-fg) / 42%);
++  }
++
++  @media (max-width: 767px) {
++    .account-sheet {
++      position: fixed;
++      top: calc(var(--navbar-height-md) + 0.45rem);
++      right: 0.75rem;
++      left: 0.75rem;
++      width: auto;
++      border-radius: 1.35rem;
++    }
++  }
++
++  @media (prefers-reduced-transparency: reduce) {
++    .account-sheet {
++      background: rgb(var(--immich-bg));
++      -webkit-backdrop-filter: none;
++      backdrop-filter: none;
++    }
++
++    :global(.dark) .account-sheet {
++      background: rgb(var(--immich-dark-bg));
++    }
++  }
++</style>
+diff --git a/web/src/lib/components/shared-components/navigation-bar/NavigationBar.svelte b/web/src/lib/components/shared-components/navigation-bar/NavigationBar.svelte
+index ac7c30d2ccc164f703cab618f97201eedd662695..856fe2a6c02f13263eb1fd3ee5953dc09c2adc95 100644
+--- a/web/src/lib/components/shared-components/navigation-bar/NavigationBar.svelte
++++ b/web/src/lib/components/shared-components/navigation-bar/NavigationBar.svelte
+@@ -7,16 +7,16 @@
+   import { clickOutside } from '$lib/actions/click-outside';
+   import NotificationPanel from '$lib/components/shared-components/navigation-bar/NotificationPanel.svelte';
+   import SearchBar from '$lib/components/shared-components/search-bar/SearchBar.svelte';
++  import InhouseBrand from '$lib/components/shared-components/InhouseBrand.svelte';
+   import SkipLink from '$lib/elements/SkipLink.svelte';
+   import { authManager } from '$lib/managers/auth-manager.svelte';
+   import { featureFlagsManager } from '$lib/managers/feature-flags-manager.svelte';
+   import { Route } from '$lib/route';
+   import { getGlobalActions } from '$lib/services/app.service';
+-  import { mediaQueryManager } from '$lib/stores/media-query-manager.svelte';
+   import { notificationManager } from '$lib/stores/notification-manager.svelte';
+   import { sidebarStore } from '$lib/stores/sidebar.svelte';
+-  import { ActionButton, Button, IconButton, Logo } from '@immich/ui';
+-  import { mdiBellBadge, mdiBellOutline, mdiMagnify, mdiMenu, mdiTrayArrowUp } from '@mdi/js';
++  import { ActionButton, Button, IconButton } from '@immich/ui';
++  import { mdiBellBadge, mdiBellOutline, mdiMenu, mdiTrayArrowUp } from '@mdi/js';
+   import { onMount } from 'svelte';
+   import { t } from 'svelte-i18n';
+   import ThemeButton from '../ThemeButton.svelte';
+@@ -49,14 +49,14 @@
+ 
+ <svelte:window bind:innerWidth />
+ 
+-<nav id="dashboard-navbar" class="h-(--navbar-height) w-dvw text-sm max-md:h-(--navbar-height-md)">
++<nav id="dashboard-navbar" class="inhouse-topbar h-(--navbar-height) w-full text-sm max-md:h-(--navbar-height-md)">
+   <SkipLink text={$t('skip_to_content')} />
+   <div
+     class="grid h-full grid-cols-[--spacing(32)_auto] items-center py-2 sidebar:grid-cols-[--spacing(64)_auto] {noBorder
+       ? ''
+       : 'border-b'}"
+   >
+-    <div class="mx-4 flex flex-row items-center gap-1">
++    <div class="mx-4 flex flex-row items-center gap-1 max-md:mx-3">
+       <IconButton
+         id={menuButtonId}
+         shape="round"
+@@ -74,10 +74,10 @@
+             event.stopPropagation();
+           }
+         }}
+-        class="sidebar:hidden"
++        class="sidebar:hidden max-md:hidden"
+       />
+-      <a data-sveltekit-preload-data="hover" href={Route.photos()}>
+-        <Logo variant={mediaQueryManager.isFullSidebar ? 'inline' : 'icon'} class="max-md:h-12" />
++      <a data-sveltekit-preload-data="hover" href={Route.photos()} aria-label="Inhouse Photos">
++        <InhouseBrand />
+       </a>
+     </div>
+     <div class="flex justify-between gap-4 pe-6 lg:gap-8">
+@@ -88,20 +88,6 @@
+       </div>
+ 
+       <section class="flex w-full place-items-center justify-end gap-1 sm:w-auto md:gap-2">
+-        {#if featureFlagsManager.value.search}
+-          <IconButton
+-            color="secondary"
+-            shape="round"
+-            variant="ghost"
+-            size="medium"
+-            icon={mdiMagnify}
+-            href={Route.search()}
+-            id="search-button"
+-            class="sm:hidden"
+-            aria-label={$t('go_to_search')}
+-          />
+-        {/if}
+-
+         {#if !page.url.pathname.includes('/admin') && onUploadClick}
+           <Button
+             leadingIcon={mdiTrayArrowUp}
+@@ -125,9 +111,10 @@
+           />
+         {/if}
+ 
+-        <ThemeButton />
++        <div class="max-md:hidden"><ThemeButton /></div>
+ 
+         <div
++          class="max-md:hidden"
+           use:clickOutside={{
+             onOutclick: () => (shouldShowNotificationPanel = false),
+             onEscape: () => (shouldShowNotificationPanel = false),
+@@ -158,7 +145,7 @@
+           {/if}
+         </div>
+ 
+-        <ActionButton action={Cast} />
++        <div class="max-md:hidden"><ActionButton action={Cast} /></div>
+ 
+         <div
+           use:clickOutside={{
+@@ -185,3 +172,24 @@
+     </div>
+   </div>
+ </nav>
++
++<style>
++  :global(.inhouse-topbar) {
++    position: relative;
++    z-index: 30;
++    background: color-mix(in srgb, rgb(var(--immich-bg)) 86%, transparent);
++    -webkit-backdrop-filter: saturate(160%) blur(18px);
++    backdrop-filter: saturate(160%) blur(18px);
++  }
++
++  :global(.dark .inhouse-topbar) {
++    background: color-mix(in srgb, rgb(var(--immich-dark-bg)) 84%, transparent);
++  }
++
++  @media (max-width: 767px) {
++    :global(.inhouse-topbar > div) {
++      grid-template-columns: minmax(0, 1fr) auto;
++      padding-top: env(safe-area-inset-top);
++    }
++  }
++</style>
+diff --git a/web/src/lib/components/shared-components/search-bar/SearchBar.svelte b/web/src/lib/components/shared-components/search-bar/SearchBar.svelte
+index b099020e77da3d0d73ece3e3b56e4a32e73355b9..8d6747fae27359a4c53c7f538a6a022399326772 100644
+--- a/web/src/lib/components/shared-components/search-bar/SearchBar.svelte
++++ b/web/src/lib/components/shared-components/search-bar/SearchBar.svelte
+@@ -320,8 +320,7 @@
+ 
+     <div
+       id={searchTypeId}
+-      class="absolute inset-y-0 inset-e-16 flex items-center"
+-      class:max-md:hidden={value}
++      class="absolute inset-y-0 inset-e-16 flex items-center max-md:hidden"
+       class:inset-e-28={value.length > 0}
+     >
+       <div class="relative" use:focusOutside={{ onFocusOut: closeSearchTypeDropdown }}>
+diff --git a/web/src/lib/components/shared-components/side-bar/BottomInfo.svelte b/web/src/lib/components/shared-components/side-bar/BottomInfo.svelte
+index 6d966e21a68ae1efb4567e42c82ab72e5ece1fc8..39720995541d48f4727d7a98f8fc8dcdff3ee8aa 100644
+--- a/web/src/lib/components/shared-components/side-bar/BottomInfo.svelte
++++ b/web/src/lib/components/shared-components/side-bar/BottomInfo.svelte
+@@ -1,5 +1,4 @@
+ <script lang="ts">
+-  import PurchaseInfo from './PurchaseInfo.svelte';
+   import ServerStatus from './ServerStatus.svelte';
+   import StorageSpace from './StorageSpace.svelte';
+ </script>
+@@ -8,8 +7,6 @@
+   <StorageSpace />
+ </div>
+ 
+-<PurchaseInfo />
+-
+ <div class="mt-2 mb-6">
+   <ServerStatus />
+ </div>
+diff --git a/web/src/lib/components/shared-components/side-bar/ServerStatus.svelte b/web/src/lib/components/shared-components/side-bar/ServerStatus.svelte
+index 3b77048af993133b794ce09cde0719bdd0259cb6..bf44a6d473a2a98c108d61bc6f27debe4d339198 100644
+--- a/web/src/lib/components/shared-components/side-bar/ServerStatus.svelte
++++ b/web/src/lib/components/shared-components/side-bar/ServerStatus.svelte
+@@ -1,6 +1,4 @@
+ <script lang="ts">
+-  import { authManager } from '$lib/managers/auth-manager.svelte';
+-  import { releaseManager } from '$lib/managers/release-manager.svelte';
+   import ServerAboutModal from '$lib/modals/ServerAboutModal.svelte';
+   import { userInteraction } from '$lib/stores/user.svelte';
+   import { websocketStore } from '$lib/stores/websocket';
+@@ -9,12 +7,10 @@
+   import {
+     getAboutInfo,
+     getVersionHistory,
+-    type ReleaseEventV1,
+     type ServerAboutResponseDto,
+     type ServerVersionHistoryResponseDto,
+   } from '@immich/sdk';
+-  import { Icon, modalManager, Text } from '@immich/ui';
+-  import { mdiAlert, mdiNewBox } from '@mdi/js';
++  import { modalManager } from '@immich/ui';
+   import { onMount } from 'svelte';
+   import { t } from 'svelte-i18n';
+ 
+@@ -34,25 +30,7 @@
+     userInteraction.aboutInfo = info;
+     userInteraction.versions = versions;
+   });
+-  let isMain = $derived(info?.sourceRef === 'main' && info.repository === 'immich-app/immich');
+   let version = $derived($serverVersion ? semverToName($serverVersion) : null);
+-
+-  const getReleaseInfo = (release?: ReleaseEventV1) => {
+-    if (!release || !release?.isAvailable || !authManager.user.isAdmin) {
+-      return;
+-    }
+-
+-    const availableVersion = semverToName(release.releaseVersion);
+-    const serverVersion = semverToName(release.serverVersion);
+-
+-    if (serverVersion === availableVersion) {
+-      return;
+-    }
+-
+-    return { availableVersion, releaseUrl: `https://github.com/immich-app/immich/releases/tag/${availableVersion}` };
+-  };
+-
+-  const releaseInfo = $derived(getReleaseInfo(releaseManager.value));
+ </script>
+ 
+ <div
+@@ -77,37 +55,10 @@
+         onclick={() => info && modalManager.show(ServerAboutModal, { versions, info })}
+         class="flex place-content-center place-items-center gap-1 dark:text-immich-gray"
+       >
+-        {#if isMain}
+-          <Icon icon={mdiAlert} size="1.5em" color="#ffcc4d" /> {info?.sourceRef}
+-        {:else}
+-          {version}
+-        {/if}
++        {version}
+       </button>
+     {:else}
+       <p class="text-red-500">{$t('unknown')}</p>
+     {/if}
+   </div>
+ </div>
+-
+-{#if releaseInfo}
+-  <a
+-    href={releaseInfo.releaseUrl}
+-    target="_blank"
+-    rel="noopener noreferrer"
+-    class="group ms-4 mt-3 block min-w-52 rounded-lg border border-gray-200/50 bg-white/50 p-2.5 text-sm transition-all duration-200 hover:border-immich-primary/40 hover:bg-immich-primary/5 dark:border-gray-700/50 dark:bg-gray-800/50 dark:hover:border-immich-dark-primary/40 dark:hover:bg-immich-dark-primary/5"
+-  >
+-    <div class="flex items-center justify-between gap-2">
+-      <div class="flex items-center gap-2">
+-        <Icon icon={mdiNewBox} size="16" class="text-immich-primary opacity-80 dark:text-immich-dark-primary" />
+-        <Text size="tiny" fontWeight="medium" class="text-gray-700 dark:text-gray-300">
+-          {releaseInfo.availableVersion}
+-        </Text>
+-      </div>
+-      <span
+-        class="text-[11px] text-gray-500 opacity-70 transition-colors group-hover:text-immich-primary group-hover:opacity-100 dark:text-gray-400 dark:group-hover:text-immich-dark-primary"
+-      >
+-        {$t('new_update')}!
+-      </span>
+-    </div>
+-  </a>
+-{/if}
+diff --git a/web/src/lib/components/sidebar/Sidebar.svelte b/web/src/lib/components/sidebar/Sidebar.svelte
+index 54f96a5c0933891f92b0fa6817a078221c7383d7..7967cc26ff0a4d2f5bd9ad9240ba57a087b2f414 100644
+--- a/web/src/lib/components/sidebar/Sidebar.svelte
++++ b/web/src/lib/components/sidebar/Sidebar.svelte
+@@ -31,11 +31,22 @@
+   };
+ </script>
+ 
++{#if isExpanded}
++  <button
++    type="button"
++    class="inhouse-sidebar-scrim hidden max-md:block"
++    aria-label="Close library"
++    onclick={closeSidebar}
++  ></button>
++{/if}
++
+ <nav
+   id="sidebar"
+   aria-label={ariaLabel}
+   tabindex="-1"
+-  class="relative z-1 w-0 immich-scrollbar overflow-x-hidden overflow-y-auto bg-light pt-8 transition-all duration-200 sidebar:w-64"
++  class="inhouse-sidebar relative z-1 w-0 immich-scrollbar overflow-x-hidden overflow-y-auto bg-light pt-8 transition-all duration-200 sidebar:w-64"
++  class:inhouse-sidebar-open={sidebarStore.isOpen}
++  class:inhouse-sidebar-closed={!sidebarStore.isOpen}
+   class:shadow-2xl={isExpanded}
+   class:dark:border-e-immich-dark-gray={isExpanded}
+   class:border-r={isExpanded}
+diff --git a/web/src/lib/components/timeline/actions/DownloadAction.svelte b/web/src/lib/components/timeline/actions/DownloadAction.svelte
+index 43916c2165ce4662fda355c1d49cf42b5a81e18d..51b21438e4bd9a8871ee1b8757da97c00eeda774 100644
+--- a/web/src/lib/components/timeline/actions/DownloadAction.svelte
++++ b/web/src/lib/components/timeline/actions/DownloadAction.svelte
+@@ -16,7 +16,7 @@
+     menuItem?: boolean;
+   }
+ 
+-  let { filename = 'immich.zip', menuItem = false }: Props = $props();
++  let { filename = 'inhouse-photos.zip', menuItem = false }: Props = $props();
+ 
+   const handleDownloadFiles = async () => {
+     const assets = assetMultiSelectManager.assets;
+diff --git a/web/src/lib/modals/AppDownloadModal.svelte b/web/src/lib/modals/AppDownloadModal.svelte
+index 84d7630909a1d0ca359b31c70921b73919e6092c..c417993a8480f0c28c89c2497d646c4831d55ada 100644
+--- a/web/src/lib/modals/AppDownloadModal.svelte
++++ b/web/src/lib/modals/AppDownloadModal.svelte
+@@ -1,24 +1,35 @@
+ <script lang="ts">
+-  import { appStoreBadge, BasicModal, fdroidBadge, playStoreBadge } from '@immich/ui';
++  import { BasicModal } from '@immich/ui';
++  import { locale } from '$lib/stores/preferences.store';
+   import { t } from 'svelte-i18n';
+   interface Props {
+     onClose: () => void;
+   }
+   let { onClose }: Props = $props();
++  const downloadsUrl = 'https://fotos.miguelcoxcaballero.com/descargas/';
++  const spanish = $derived($locale?.startsWith('es'));
+ </script>
+ 
+-<BasicModal title={$t('app_download_links')} size="tiny" {onClose}>
+-  <div class="mx-auto flex max-w-50 flex-col gap-4">
+-    <a href="https://play.google.com/store/apps/details?id=app.alextran.immich" target="_blank" id="play-store-link">
+-      <img class="mt-2 w-full" alt="Get it on Google Play" src={playStoreBadge} />
+-    </a>
+-
+-    <a href="https://apps.apple.com/us/app/immich/id1613945652" target="_blank" id="app-store-link">
+-      <img class="mt-2 w-full" alt="Download on the App Store" src={appStoreBadge} />
+-    </a>
+-
+-    <a href="https://f-droid.org/packages/app.alextran.immich/" target="_blank" id="fdroid-link">
+-      <img class="mt-2 w-full" alt="Get it on F-Droid" src={fdroidBadge} />
+-    </a>
++<BasicModal title={$t('app_download_links')} size="small" {onClose}>
++  <div class="space-y-5 px-2 pb-3 text-sm">
++    <div>
++      <h2 class="font-semibold">Inhouse Photos · Android</h2>
++      <p class="mt-1 text-gray-600 dark:text-gray-300">
++        {spanish
++          ? 'Descarga la aplicación de Inhouse Photos para Android desde nuestra página.'
++          : 'Download the Inhouse Photos Android app from our download page.'}
++      </p>
++      <a class="mt-2 inline-block font-semibold text-primary underline" href={downloadsUrl} target="_blank" rel="noreferrer">
++        {spanish ? 'Abrir descargas' : 'Open downloads'}
++      </a>
++    </div>
++    <div class="border-t border-gray-200 pt-4 dark:border-gray-700">
++      <h2 class="font-semibold">Inhouse Photos · iPhone</h2>
++      <p class="mt-1 text-gray-600 dark:text-gray-300">
++        {spanish
++          ? 'Abre esta biblioteca en Safari y usa Compartir → Añadir a pantalla de inicio. La web de iOS no puede hacer copias automáticas continuas en segundo plano.'
++          : 'Open this library in Safari and choose Share → Add to Home Screen. The iOS web app cannot perform continuous automatic background backup.'}
++      </p>
++    </div>
+   </div>
+ </BasicModal>
+diff --git a/web/src/lib/modals/HelpAndFeedbackModal.svelte b/web/src/lib/modals/HelpAndFeedbackModal.svelte
+index 29ec65fd9a2dd33de4038bc33ce92eba62487646..f68d77e611bebf607c7d58093818e14be8165dc2 100644
+--- a/web/src/lib/modals/HelpAndFeedbackModal.svelte
++++ b/web/src/lib/modals/HelpAndFeedbackModal.svelte
+@@ -1,19 +1,16 @@
+ <script lang="ts">
+-  import { type ServerAboutResponseDto } from '@immich/sdk';
+   import { Icon, Modal, ModalBody } from '@immich/ui';
+-  import { mdiBugOutline, mdiFaceAgent, mdiGit, mdiGithub, mdiInformationOutline } from '@mdi/js';
+-  import { type SimpleIcon, siDiscord } from 'simple-icons';
++  import { mdiBugOutline, mdiGithub, mdiInformationOutline } from '@mdi/js';
+   import { t } from 'svelte-i18n';
+ 
+   interface Props {
+     onClose: () => void;
+-    info: ServerAboutResponseDto;
+   }
+ 
+-  let { onClose, info }: Props = $props();
++  let { onClose }: Props = $props();
+ </script>
+ 
+-{#snippet link(url: string, icon: string | SimpleIcon, text: string)}
++{#snippet link(url: string, icon: string, text: string)}
+   <div>
+     <a href={url} target="_blank" rel="noreferrer">
+       <Icon {icon} size="1.5em" class="inline-block" />
+@@ -26,46 +23,11 @@
+ 
+ <Modal title={$t('support_and_feedback')} {onClose} size="small">
+   <ModalBody>
+-    <p>{$t('official_immich_resources')}</p>
++    <p>Inhouse Photos</p>
+     <div class="mt-5 flex flex-col gap-2">
+-      {@render link(
+-        `https://docs.${info.version}.archive.immich.app/overview/introduction`,
+-        mdiInformationOutline,
+-        $t('documentation'),
+-      )}
+-
+-      {@render link('https://github.com/immich-app/immich/', mdiGithub, $t('source'))}
+-
+-      {@render link('https://discord.immich.app', siDiscord, $t('discord'))}
+-
+-      {@render link(
+-        'https://github.com/immich-app/immich/issues/new/choose',
+-        mdiBugOutline,
+-        $t('bugs_and_feature_requests'),
+-      )}
++      {@render link('https://fotos.miguelcoxcaballero.com/descargas/', mdiInformationOutline, $t('documentation'))}
++      {@render link('https://github.com/miguelcoxcaballero/Inhouse-Photos', mdiGithub, $t('source'))}
++      {@render link('https://github.com/miguelcoxcaballero/Inhouse-Photos/issues', mdiBugOutline, $t('bugs_and_feature_requests'))}
+     </div>
+-    {#if info.thirdPartyBugFeatureUrl || info.thirdPartySourceUrl || info.thirdPartyDocumentationUrl || info.thirdPartySupportUrl}
+-      <p class="mt-5">{$t('third_party_resources')}</p>
+-      <p class="mt-1 text-sm">
+-        {$t('support_third_party_description')}
+-      </p>
+-      <div class="mt-5 flex flex-col gap-2">
+-        {#if info.thirdPartyDocumentationUrl}
+-          {@render link(info.thirdPartyDocumentationUrl, mdiInformationOutline, $t('documentation'))}
+-        {/if}
+-
+-        {#if info.thirdPartySourceUrl}
+-          {@render link(info.thirdPartySourceUrl, mdiGit, $t('source'))}
+-        {/if}
+-
+-        {#if info.thirdPartySupportUrl}
+-          {@render link(info.thirdPartySupportUrl, mdiFaceAgent, $t('support'))}
+-        {/if}
+-
+-        {#if info.thirdPartyBugFeatureUrl}
+-          {@render link(info.thirdPartyBugFeatureUrl, mdiBugOutline, $t('bugs_and_feature_requests'))}
+-        {/if}
+-      </div>
+-    {/if}
+   </ModalBody>
+ </Modal>
+diff --git a/web/src/lib/modals/ServerAboutModal.svelte b/web/src/lib/modals/ServerAboutModal.svelte
+index 6fc3ff99bc061b1581e8ed834f9cd4e19cb1f133..a5afa3c734cb579bbcb5b80665646e23b5708302 100644
+--- a/web/src/lib/modals/ServerAboutModal.svelte
++++ b/web/src/lib/modals/ServerAboutModal.svelte
+@@ -22,7 +22,7 @@
+         <Alert color="warning" title={$t('main_branch_warning')} class="col-span-full" size="small" />
+       {/if}
+ 
+-      <ServerAboutItem id="immich" title="Immich" version={info.version} versionHref={info.versionUrl} />
++      <ServerAboutItem id="inhouse-photos" title="Inhouse Photos server" version={info.version} />
+       <ServerAboutItem id="exif" title="ExifTool" version={info.exiftool} />
+       <ServerAboutItem id="nodejs" title="Node.js" version={info.nodejs} />
+       <ServerAboutItem id="libvips" title="Libvips" version={info.libvips} />
+@@ -39,36 +39,19 @@
+         class={(info.ffmpeg?.length || 0) > 10 ? 'col-span-2' : ''}
+       />
+ 
+-      {#if info.repository && info.repositoryUrl}
+-        <ServerAboutItem
+-          id="repository"
+-          title={$t('repository')}
+-          version={info.repository}
+-          versionHref={info.repositoryUrl}
+-        />
+-      {/if}
+-
+-      {#if info.sourceRef && info.sourceCommit && info.sourceUrl}
+-        <ServerAboutItem
+-          id="source"
+-          title={$t('source')}
+-          version="{info.sourceRef}@{info.sourceCommit.slice(0, 9)}"
+-          versionHref={info.sourceUrl}
+-        />
+-      {/if}
+-
+-      {#if info.build && info.buildUrl}
+-        <ServerAboutItem id="build" title={$t('build')} version={info.build} versionHref={info.buildUrl} />
+-      {/if}
++      <ServerAboutItem
++        id="repository"
++        title={$t('repository')}
++        version="miguelcoxcaballero/Inhouse-Photos"
++        versionHref="https://github.com/miguelcoxcaballero/Inhouse-Photos"
++      />
+ 
+-      {#if info.buildImage && info.buildImageUrl}
+-        <ServerAboutItem
+-          id="build-image"
+-          title={$t('build_image')}
+-          version={info.buildImage}
+-          versionHref={info.buildImageUrl}
+-        />
+-      {/if}
++      <ServerAboutItem
++        id="open-source-foundation"
++        title="Open-source foundation"
++        version="Immich (AGPL-3.0)"
++        versionHref="https://github.com/immich-app/immich"
++      />
+ 
+       <div class="col-span-full">
+         <Label size="small" color="primary" for="version-history">{$t('version_history')}</Label>
+diff --git a/web/src/lib/services/system-config.service.ts b/web/src/lib/services/system-config.service.ts
+index b8d7a0f1a7bfb69c1a2aa87eb79237c28a0ab47e..0f581dea8a6176a341b7ad759a8088e482ae883f 100644
+--- a/web/src/lib/services/system-config.service.ts
++++ b/web/src/lib/services/system-config.service.ts
+@@ -25,7 +25,7 @@ export const getSystemConfigActions = (
+     title: $t('export_as_json'),
+     description: $t('admin.export_config_as_json_description'),
+     icon: mdiDownload,
+-    onAction: () => downloadJson(config, 'immich-config.json'),
++    onAction: () => downloadJson(config, 'inhouse-photos-config.json'),
+     shortcuts: [
+       { shift: true, key: 's' },
+       { shift: true, key: 'd' },
+diff --git a/web/src/lib/utils/file-uploader.ts b/web/src/lib/utils/file-uploader.ts
+index 10ed7b08d3e6be9480cdb0a5b71e87c51f98e3a1..9ccf16f131405f433dfe8900eb18d82db111e286 100644
+--- a/web/src/lib/utils/file-uploader.ts
++++ b/web/src/lib/utils/file-uploader.ts
+@@ -41,10 +41,10 @@ export const addDummyItems = () => {
+ 
+ // addDummyItems();
+ 
+-export const uploadExecutionQueue = new ExecutorQueue({ concurrency: 2 });
++export const uploadExecutionQueue = new ExecutorQueue({ concurrency: 3 });
+ 
+ type FilePickerParam = { multiple?: boolean; extensions?: string[] };
+-type FileUploadParam = { multiple?: boolean; albumId?: string };
++type FileUploadParam = { multiple?: boolean; albumId?: string; mediaOnly?: boolean };
+ 
+ export const openFilePicker = async (options: FilePickerParam = {}) => {
+   const { multiple = true, extensions } = options;
+@@ -90,11 +90,11 @@ export const openFilePicker = async (options: FilePickerParam = {}) => {
+ };
+ 
+ export const openFileUploadDialog = async (options: FileUploadParam = {}) => {
+-  const { albumId, multiple = true } = options;
++  const { albumId, multiple = true, mediaOnly = false } = options;
+   const extensions = uploadManager.getExtensions();
+   const files = await openFilePicker({
+     multiple,
+-    extensions,
++    extensions: mediaOnly ? ['image/*', 'video/*'] : extensions,
+   });
+ 
+   return fileUploadHandler({ files, albumId });
+diff --git a/web/src/lib/utils/handle-error.ts b/web/src/lib/utils/handle-error.ts
+index fe1f7a6a0ca791dd03119979c53841a8eea31d5d..39ab15d94514a8ff23400fe72b29d4d67332edbc 100644
+--- a/web/src/lib/utils/handle-error.ts
++++ b/web/src/lib/utils/handle-error.ts
+@@ -47,7 +47,7 @@ export function handleError(error: unknown, localizedMessage: string, options?:
+   try {
+     let serverMessage = getServerErrorMessage(error);
+     if (serverMessage) {
+-      serverMessage = `${serverMessage.slice(0, 75)}\n(Immich Server Error)`;
++      serverMessage = `${serverMessage.slice(0, 75)}\n(Inhouse Photos server error)`;
+     }
+ 
+     const errorMessage = serverMessage || localizedMessage;
+diff --git a/web/src/lib/utils/shared-links.ts b/web/src/lib/utils/shared-links.ts
+index be47df1dbacb979b15c593e8a18833518e6d8d99..8c401da44031c855d43f4e69b6cf3ba977c11ed2 100644
+--- a/web/src/lib/utils/shared-links.ts
++++ b/web/src/lib/utils/shared-links.ts
+@@ -41,7 +41,7 @@ export const loadSharedLink = async ({
+     setSharedLink(sharedLink);
+     const assetCount = sharedLink.assets.length;
+     const assetId = sharedLink.album?.albumThumbnailAssetId || sharedLink.assets[0]?.id;
+-    const assetPath = assetId ? getAssetMediaUrl({ id: assetId }) : '/feature-panel.png';
++    const assetPath = assetId ? getAssetMediaUrl({ id: assetId }) : '/inhouse-pwa-512.png';
+ 
+     return {
+       ...common,
+diff --git a/web/src/routes/(user)/DragAndDropUploadOverlay.svelte b/web/src/routes/(user)/DragAndDropUploadOverlay.svelte
+index aced32dfe5ce47570f4057cd9433c1e25889912e..c96c7a5d71dee8f67ee050521c30037b95ce26b0 100644
+--- a/web/src/routes/(user)/DragAndDropUploadOverlay.svelte
++++ b/web/src/routes/(user)/DragAndDropUploadOverlay.svelte
+@@ -1,11 +1,11 @@
+ <script lang="ts">
+   import { page } from '$app/state';
++  import InhouseBrand from '$lib/components/shared-components/InhouseBrand.svelte';
+   import { shouldIgnoreEvent } from '$lib/actions/shortcut';
+   import { authManager } from '$lib/managers/auth-manager.svelte';
+   import { dragAndDropFilesStore } from '$lib/stores/drag-and-drop-files.store';
+   import { fileUploadHandler } from '$lib/utils/file-uploader';
+   import { isAlbumsRoute, isLockedFolderRoute } from '$lib/utils/navigation';
+-  import { Logo } from '@immich/ui';
+   import { t } from 'svelte-i18n';
+   import { fade } from 'svelte/transition';
+ 
+@@ -185,7 +185,7 @@
+     transition:fade={{ duration: 250 }}
+     ondragover={onDragOver}
+   >
+-    <Logo variant="icon" size="giant" class="m-16 animate-bounce" />
++    <InhouseBrand class="m-16" />
+     <div class="text-2xl">{$t('drop_files_to_upload')}</div>
+   </div>
+ {/if}
+diff --git a/web/src/routes/(user)/buy/+page.svelte b/web/src/routes/(user)/buy/+page.svelte
+index 712d4b3f30375f026958f9f9ffd831e22547d0b5..43861f561fc067d1ab7b8fd2fafdd0b6723e50e6 100644
+--- a/web/src/routes/(user)/buy/+page.svelte
++++ b/web/src/routes/(user)/buy/+page.svelte
+@@ -1,44 +1 @@
+-<script lang="ts">
+-  import { goto } from '$app/navigation';
+-  import UserPageLayout from '$lib/components/layouts/UserPageLayout.svelte';
+-  import LicenseActivationSuccess from '$lib/components/shared-components/purchasing/PurchaseActivationSuccess.svelte';
+-  import LicenseContent from '$lib/components/shared-components/purchasing/PurchaseContent.svelte';
+-  import SupporterBadge from './SupporterBadge.svelte';
+-  import { authManager } from '$lib/managers/auth-manager.svelte';
+-  import { Route } from '$lib/route';
+-  import { Alert, Container, Stack } from '@immich/ui';
+-  import { mdiAlertCircleOutline } from '@mdi/js';
+-  import { t } from 'svelte-i18n';
+-  import type { PageData } from './$types';
+-
+-  interface Props {
+-    data: PageData;
+-  }
+-
+-  let { data }: Props = $props();
+-  let showLicenseActivated = $state(false);
+-</script>
+-
+-<UserPageLayout title={data.meta.title}>
+-  <Container size="medium" center>
+-    <Stack gap={4} class="mt-4">
+-      {#if data.isActivated === false}
+-        <Alert icon={mdiAlertCircleOutline} color="danger" title={$t('purchase_failed_activation')} />
+-      {/if}
+-
+-      {#if authManager.isPurchased}
+-        <SupporterBadge logoSize="lg" centered />
+-      {/if}
+-
+-      {#if showLicenseActivated || data.isActivated === true}
+-        <LicenseActivationSuccess onDone={() => goto(Route.photos(), { replaceState: false })} />
+-      {:else}
+-        <LicenseContent
+-          onActivate={() => {
+-            showLicenseActivated = true;
+-          }}
+-        />
+-      {/if}
+-    </Stack>
+-  </Container>
+-</UserPageLayout>
++<!-- The legacy upstream purchase URL redirects to the gallery in +page.ts. -->
+diff --git a/web/src/routes/(user)/buy/+page.ts b/web/src/routes/(user)/buy/+page.ts
+index 5f937c396e875a207a0015920c0dfef76e5ec89c..a1ff7ac3576849a05f1b735de880749f3fadcb84 100644
+--- a/web/src/routes/(user)/buy/+page.ts
++++ b/web/src/routes/(user)/buy/+page.ts
+@@ -1,38 +1,9 @@
+-import { authManager } from '$lib/managers/auth-manager.svelte';
++import { redirect } from '@sveltejs/kit';
+ import { authenticate } from '$lib/utils/auth';
+-import { getFormatter } from '$lib/utils/i18n';
+-import { activateProduct, getActivationKey } from '$lib/utils/license-utils';
++import { Route } from '$lib/route';
+ import type { PageLoad } from './$types';
+ 
+ export const load = (async ({ url }) => {
+   await authenticate(url);
+-
+-  const $t = await getFormatter();
+-  const licenseKey = url.searchParams.get('licenseKey');
+-  let activationKey = url.searchParams.get('activationKey');
+-  let isActivated: boolean | undefined = undefined;
+-
+-  try {
+-    if (licenseKey && !activationKey) {
+-      activationKey = await getActivationKey(licenseKey);
+-    }
+-
+-    if (licenseKey && activationKey) {
+-      const response = await activateProduct(licenseKey, activationKey);
+-      if (response.activatedAt !== '') {
+-        isActivated = true;
+-        authManager.isPurchased = true;
+-      }
+-    }
+-  } catch (error) {
+-    isActivated = false;
+-    console.log('error navigating to /buy', error);
+-  }
+-
+-  return {
+-    meta: {
+-      title: $t('buy'),
+-    },
+-    isActivated,
+-  };
++  redirect(302, Route.photos());
+ }) satisfies PageLoad;
+diff --git a/web/src/routes/(user)/people/[personId]/[[photos=photos]]/[[assetId=id]]/+page.svelte b/web/src/routes/(user)/people/[personId]/[[photos=photos]]/[[assetId=id]]/+page.svelte
+index 3fe707c6df63ef9a03c05e362591977971815da8..869dde183eb4e0d865dbb73f233ff27974b13d1f 100644
+--- a/web/src/routes/(user)/people/[personId]/[[photos=photos]]/[[assetId=id]]/+page.svelte
++++ b/web/src/routes/(user)/people/[personId]/[[photos=photos]]/[[assetId=id]]/+page.svelte
+@@ -472,7 +472,7 @@
+         onFavorite={(ids, isFavorite) => timelineManager.update(ids, (asset) => (asset.isFavorite = isFavorite))}
+       />
+       <ButtonContextMenu icon={mdiDotsVertical} title={$t('menu')}>
+-        <DownloadAction menuItem filename="{person.name || 'immich'}.zip" />
++        <DownloadAction menuItem filename="{person.name || 'inhouse-photos'}.zip" />
+         <MenuOption
+           icon={mdiAccountMultipleCheckOutline}
+           text={$t('fix_incorrect_match')}
+diff --git a/web/src/routes/(user)/search/[[photos=photos]]/[[assetId=id]]/+page.svelte b/web/src/routes/(user)/search/[[photos=photos]]/[[assetId=id]]/+page.svelte
+index e7a18f1d0ffb51931eaff7a24d0f0221c3ba57ff..7691ed3983ac7c32fc326deb1c0238ef68dc6762 100644
+--- a/web/src/routes/(user)/search/[[photos=photos]]/[[assetId=id]]/+page.svelte
++++ b/web/src/routes/(user)/search/[[photos=photos]]/[[assetId=id]]/+page.svelte
+@@ -7,6 +7,7 @@
+   import ControlAppBar from '$lib/components/shared-components/ControlAppBar.svelte';
+   import GalleryViewer from '$lib/components/shared-components/gallery-viewer/GalleryViewer.svelte';
+   import SearchBar from '$lib/components/shared-components/search-bar/SearchBar.svelte';
++  import MobileGlassNavigation from '$lib/components/shared-components/navigation-bar/MobileGlassNavigation.svelte';
+   import ArchiveAction from '$lib/components/timeline/actions/ArchiveAction.svelte';
+   import ChangeDate from '$lib/components/timeline/actions/ChangeDateAction.svelte';
+   import ChangeDescription from '$lib/components/timeline/actions/ChangeDescriptionAction.svelte';
+@@ -399,3 +400,5 @@
+     {/if}
+   </section>
+ </section>
++
++<MobileGlassNavigation />
+diff --git a/web/src/routes/(user)/user-settings/UserSettingsList.svelte b/web/src/routes/(user)/user-settings/UserSettingsList.svelte
+index 91c32560d8479cafa096c60966eff3e2ee1aced1..3e55b280e75d82af344334368a4ab7802ddabf7b 100644
+--- a/web/src/routes/(user)/user-settings/UserSettingsList.svelte
++++ b/web/src/routes/(user)/user-settings/UserSettingsList.svelte
+@@ -4,7 +4,6 @@
+   import DownloadSettings from './DownloadSettings.svelte';
+   import FeatureSettings from './FeatureSettings.svelte';
+   import NotificationsSettings from './NotificationsSettings.svelte';
+-  import UserPurchaseSettings from './UserPurchaseSettings.svelte';
+   import UserUsageStatistic from './UserUsageStatistic.svelte';
+   import { OpenQueryParam, QueryParameter } from '$lib/constants';
+   import { featureFlagsManager } from '$lib/managers/feature-flags-manager.svelte';
+@@ -20,7 +19,6 @@
+     mdiDownload,
+     mdiFeatureSearchOutline,
+     mdiFormTextboxPassword,
+-    mdiKeyOutline,
+     mdiLockSmart,
+     mdiServerOutline,
+     mdiTwoFactorAuthentication,
+@@ -147,13 +145,3 @@
+ >
+   <ChangePinCodeSettings />
+ </SettingAccordion>
+-
+-<SettingAccordion
+-  icon={mdiKeyOutline}
+-  key={OpenQueryParam.PURCHASE_SETTINGS}
+-  title={$t('user_purchase_settings')}
+-  subtitle={$t('user_purchase_settings_description')}
+-  autoScrollTo={true}
+->
+-  <UserPurchaseSettings />
+-</SettingAccordion>
+diff --git a/web/src/routes/(user)/utilities/UtilitiesMenu.svelte b/web/src/routes/(user)/utilities/UtilitiesMenu.svelte
+index af44a3caa8106d5591aed2987bbf2a0f019f4639..2b00f04a95e4831c436fdb268b861eddcc3d7457 100644
+--- a/web/src/routes/(user)/utilities/UtilitiesMenu.svelte
++++ b/web/src/routes/(user)/utilities/UtilitiesMenu.svelte
+@@ -1,6 +1,5 @@
+ <script lang="ts">
+   import AppDownloadModal from '$lib/modals/AppDownloadModal.svelte';
+-  import ObtainiumConfigModal from '$lib/modals/ObtainiumConfigModal.svelte';
+   import { Route } from '$lib/route';
+   import { Icon, modalManager, Text } from '@immich/ui';
+   import {
+@@ -8,7 +7,6 @@
+     mdiContentDuplicate,
+     mdiCrosshairsGps,
+     mdiImageSizeSelectLarge,
+-    mdiLinkEdit,
+     mdiStateMachine,
+   } from '@mdi/js';
+   import { t } from 'svelte-i18n';
+@@ -35,16 +33,6 @@
+ <div class="rounded-3xl border border-gray-300 pt-1 pb-6 dark:border-immich-dark-gray dark:text-white">
+   <Text size="tiny" color="muted" fontWeight="medium" class="p-4">{$t('download')}</Text>
+ 
+-  <button
+-    type="button"
+-    onclick={() => modalManager.show(ObtainiumConfigModal, {})}
+-    class="flex w-full items-center gap-4 p-4 hover:bg-gray-100 dark:hover:bg-immich-dark-gray"
+-  >
+-    <span>
+-      <Icon icon={mdiLinkEdit} class="text-immich-primary dark:text-immich-dark-primary" size="24" />
+-    </span>
+-    {$t('obtainium_configurator')}
+-  </button>
+   <button
+     type="button"
+     onclick={() => modalManager.show(AppDownloadModal, {})}
+diff --git a/web/src/routes/+layout.svelte b/web/src/routes/+layout.svelte
+index f07b2774a5398d80f84c3a86d0a19346b6f9325a..7db7daae26bb22f4b94748c739171660f3e3203a 100644
+--- a/web/src/routes/+layout.svelte
++++ b/web/src/routes/+layout.svelte
+@@ -235,10 +235,13 @@
+ <VersionAnnouncement />
+ 
+ <svelte:head>
+-  <title>{page.data.meta?.title || 'Web'} - Immich</title>
+-  <link rel="manifest" href="/manifest.json" crossorigin="use-credentials" />
+-  <meta name="theme-color" content="white" media="(prefers-color-scheme: light)" />
+-  <meta name="theme-color" content="black" media="(prefers-color-scheme: dark)" />
++  <title>{page.data.meta?.title || 'Photos'} · Inhouse Photos</title>
++  <link rel="manifest" href="/manifest.json?v=8" crossorigin="use-credentials" />
++  <meta name="theme-color" content="#faf8f5" media="(prefers-color-scheme: light)" />
++  <meta name="theme-color" content="#120c08" media="(prefers-color-scheme: dark)" />
++  <meta name="apple-mobile-web-app-capable" content="yes" />
++  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
++  <meta name="apple-mobile-web-app-title" content="Inhouse Photos" />
+ 
+   {#if page.data.meta}
+     <meta name="description" content={page.data.meta.description} />
+diff --git a/web/src/routes/+layout.ts b/web/src/routes/+layout.ts
+index 6dacfe7b423a576ee61676fa2ef46897909b459e..08665b31935d2308719cd28bf8e5af04119d9958 100644
+--- a/web/src/routes/+layout.ts
++++ b/web/src/routes/+layout.ts
+@@ -29,7 +29,7 @@ export const load = (async ({ fetch, url }) => {
+   return {
+     error,
+     meta: {
+-      title: 'Immich',
++      title: 'Photos',
+     },
+   };
+ }) satisfies LayoutLoad;
+diff --git a/web/src/routes/ErrorLayout.svelte b/web/src/routes/ErrorLayout.svelte
+index 8976e88feedb34ea1d7fb451563e44769eb3d3f1..5378f4487739d72ca1a367fb99469818f5f8212c 100644
+--- a/web/src/routes/ErrorLayout.svelte
++++ b/web/src/routes/ErrorLayout.svelte
+@@ -1,5 +1,6 @@
+ <script lang="ts">
+   import { copyToClipboard } from '$lib/utils';
++  import InhouseBrand from '$lib/components/shared-components/InhouseBrand.svelte';
+   import {
+     Card,
+     CardBody,
+@@ -9,11 +10,10 @@
+     Icon,
+     IconButton,
+     Link,
+-    Logo,
+     Text,
+     VStack,
+   } from '@immich/ui';
+-  import { mdiAlarmLight, mdiCodeTags, mdiContentCopy, mdiMessage, mdiPartyPopper } from '@mdi/js';
++  import { mdiAlarmLight, mdiContentCopy, mdiMessage, mdiPartyPopper } from '@mdi/js';
+   import { t } from 'svelte-i18n';
+ 
+   interface Props {
+@@ -35,7 +35,7 @@
+   <section>
+     <div class="flex place-items-center border-b px-6 py-4 dark:border-b-immich-dark-gray">
+       <Link href="/photos">
+-        <Logo variant="inline" />
++        <InhouseBrand />
+       </Link>
+     </div>
+   </section>
+@@ -66,24 +66,18 @@
+         </CardBody>
+ 
+         <CardFooter class="items-start">
+-          <Link href="https://discord.immich.app" class="flex grow basis-0 justify-center">
++          <Link href="https://github.com/miguelcoxcaballero/Inhouse-Photos/issues" class="flex grow basis-0 justify-center">
+             <VStack>
+               <Icon icon={mdiMessage} size="24" />
+               <Text size="small" class="text-center">{$t('get_help')}</Text>
+             </VStack>
+           </Link>
+-          <Link href="https://github.com/immich-app/immich/releases" class="flex grow basis-0 justify-center">
++          <Link href="https://github.com/miguelcoxcaballero/Inhouse-Photos/releases" class="flex grow basis-0 justify-center">
+             <VStack>
+               <Icon icon={mdiPartyPopper} size="24" />
+               <Text size="small" class="text-center">{$t('read_changelog')}</Text>
+             </VStack>
+           </Link>
+-          <Link href="https://docs.immich.app/guides/docker-help" class="flex grow basis-0 justify-center">
+-            <VStack>
+-              <Icon icon={mdiCodeTags} size="24" />
+-              <Text size="small" class="text-center">{$t('check_logs')}</Text>
+-            </VStack>
+-          </Link>
+         </CardFooter>
+       </Card>
+     </div>
+diff --git a/web/src/routes/admin/system-settings/+page.svelte b/web/src/routes/admin/system-settings/+page.svelte
+index fb0b14bf23c08d3e6decc544f161da4d6fca674c..1f744e467f4f33f75f006e243aa8384bb0c77240 100644
+--- a/web/src/routes/admin/system-settings/+page.svelte
++++ b/web/src/routes/admin/system-settings/+page.svelte
+@@ -9,7 +9,6 @@
+   import MachineLearningSettings from './MachineLearningSettings.svelte';
+   import MapSettings from './MapSettings.svelte';
+   import MetadataSettings from './MetadataSettings.svelte';
+-  import NewVersionCheckSettings from './NewVersionCheckSettings.svelte';
+   import NightlyTasksSettings from './NightlyTasksSettings.svelte';
+   import NotificationSettings from './NotificationSettings.svelte';
+   import ServerSettings from './ServerSettings.svelte';
+@@ -42,7 +41,6 @@
+     mdiServerOutline,
+     mdiSync,
+     mdiTrashCanOutline,
+-    mdiUpdate,
+     mdiVideoOutline,
+   } from '@mdi/js';
+   import type { Component } from 'svelte';
+@@ -182,13 +180,6 @@
+       key: 'user-settings',
+       icon: mdiAccountOutline,
+     },
+-    {
+-      component: NewVersionCheckSettings,
+-      title: $t('admin.version_check_settings'),
+-      subtitle: $t('admin.version_check_settings_description'),
+-      key: 'version-check',
+-      icon: mdiUpdate,
+-    },
+     {
+       component: FFmpegSettings,
+       title: $t('admin.transcoding_settings'),
+diff --git a/web/src/routes/auth/onboarding/OnboardingHello.svelte b/web/src/routes/auth/onboarding/OnboardingHello.svelte
+index 533de49f810d9e52316a10bdf50164cf5d5e96cd..3aa2d25945a6291d56b2f4cb5c00dfca9562f026 100644
+--- a/web/src/routes/auth/onboarding/OnboardingHello.svelte
++++ b/web/src/routes/auth/onboarding/OnboardingHello.svelte
+@@ -1,8 +1,8 @@
+ <script lang="ts">
+   import { authManager } from '$lib/managers/auth-manager.svelte';
++  import InhouseBrand from '$lib/components/shared-components/InhouseBrand.svelte';
+   import { serverConfigManager } from '$lib/managers/server-config-manager.svelte';
+   import { OnboardingRole } from '$lib/types';
+-  import { Logo } from '@immich/ui';
+   import { t } from 'svelte-i18n';
+ 
+   let userRole = $derived(
+@@ -11,7 +11,7 @@
+ </script>
+ 
+ <div class="gap-4">
+-  <Logo variant="icon" size="giant" class="mb-2" />
++  <InhouseBrand class="mb-2" />
+   <p class="mb-6 text-6xl font-medium text-primary">
+     {$t('onboarding_welcome_user', { values: { user: authManager.user.name } })}
+   </p>
+diff --git a/web/src/routes/auth/onboarding/OnboardingMobileApp.svelte b/web/src/routes/auth/onboarding/OnboardingMobileApp.svelte
+index 27e24d17e1c423da0d56aecde276b5eebe489816..ea3d5776c3c2219b9cec70d6e10bbe2c45c6bd16 100644
+--- a/web/src/routes/auth/onboarding/OnboardingMobileApp.svelte
++++ b/web/src/routes/auth/onboarding/OnboardingMobileApp.svelte
+@@ -1,8 +1,7 @@
+ <script lang="ts">
+   import AppDownloadModal from '$lib/modals/AppDownloadModal.svelte';
+-  import ObtainiumConfigModal from '$lib/modals/ObtainiumConfigModal.svelte';
+   import { Button, HStack, modalManager } from '@immich/ui';
+-  import { mdiCellphoneArrowDownVariant, mdiLinkEdit } from '@mdi/js';
++  import { mdiCellphoneArrowDownVariant } from '@mdi/js';
+   import { t } from 'svelte-i18n';
+ </script>
+ 
+@@ -19,13 +18,4 @@
+     {$t('app_stores')}
+   </Button>
+ 
+-  <Button
+-    size="medium"
+-    shape="semi-round"
+-    fullWidth
+-    onclick={() => modalManager.show(ObtainiumConfigModal, {})}
+-    leadingIcon={mdiLinkEdit}
+-  >
+-    {$t('obtainium_configurator')}
+-  </Button>
+ </HStack>
+diff --git a/web/src/routes/auth/onboarding/OnboardingServerPrivacy.svelte b/web/src/routes/auth/onboarding/OnboardingServerPrivacy.svelte
+index 3bae79b9a10e5abbbd6a77b317ed564542c90bf7..70b86342bb10e6334097093224738ad96c262a90 100644
+--- a/web/src/routes/auth/onboarding/OnboardingServerPrivacy.svelte
++++ b/web/src/routes/auth/onboarding/OnboardingServerPrivacy.svelte
+@@ -8,7 +8,7 @@
+   const configToEdit = $state(systemConfigManager.cloneValue());
+ 
+   onDestroy(async () => {
+-    await handleSystemConfigSave({ map: configToEdit.map, newVersionCheck: configToEdit.newVersionCheck });
++    await handleSystemConfigSave({ map: configToEdit.map });
+   });
+ </script>
+ 
+@@ -22,9 +22,4 @@
+     subtitle={$t('admin.map_implications')}
+     bind:checked={configToEdit.map.enabled}
+   />
+-  <SettingSwitch
+-    title={$t('admin.version_check_settings')}
+-    subtitle={$t('admin.version_check_implications', { values: { server: 'version.immich.cloud' } })}
+-    bind:checked={configToEdit.newVersionCheck.enabled}
+-  />
+ </div>
+diff --git a/web/static/.well-known/security.txt b/web/static/.well-known/security.txt
+index 6115773152a57f403370ee95de6a3798f3485a40..7de354ef35bf236c8cad5bf2a4daa3357e709356 100644
+--- a/web/static/.well-known/security.txt
++++ b/web/static/.well-known/security.txt
+@@ -1,8 +1,5 @@
+-# This site is running an Immich instance.
+-# Immich-related security problems should be reported to the Immich security team.
+-# Security problems related to this instance should be reported to its administration.
+-Policy: https://github.com/immich-app/immich?tab=security-ov-file
+-Contact: https://github.com/immich-app/immich/security/advisories/new
+-Contact: mailto:security@immich.app
++# This site runs Inhouse Photos.
++# Please report security issues privately to the Inhouse Photos project.
++Contact: https://github.com/miguelcoxcaballero/Inhouse-Photos/security/advisories/new
+ Preferred-Languages: en
+ Expires: 2027-05-01T23:59:00.000Z
+diff --git a/web/static/manifest.json b/web/static/manifest.json
+index bde00b3c5f9ed3d71425f4445fd668934441da79..71356ad60f559e27c8b8a1d549a55d183cae154a 100644
+--- a/web/static/manifest.json
++++ b/web/static/manifest.json
+@@ -1,31 +1,34 @@
+ {
+-  "background_color": "#ffffff",
+-  "description": "Self-hosted photo and video backup solution directly from your mobile phone.",
++  "background_color": "#120c08",
++  "description": "Your private Inhouse photo and video library.",
+   "dir": "auto",
+   "display": "standalone",
++  "display_override": ["standalone", "minimal-ui"],
+   "icons": [
+     {
+       "purpose": "any",
+       "sizes": "192x192",
+-      "src": "manifest-icon-192.maskable.png",
++      "src": "/inhouse-pwa-192.png?v=8",
+       "type": "image/png"
+     },
+     {
+       "purpose": "any",
+       "sizes": "512x512",
+-      "src": "manifest-icon-512.maskable.png",
++      "src": "/inhouse-pwa-512.png?v=8",
+       "type": "image/png"
+     },
+     {
+       "purpose": "maskable",
+       "sizes": "512x512",
+-      "src": "manifest-icon-512.maskable.png",
++      "src": "/inhouse-pwa-maskable-512.png?v=8",
+       "type": "image/png"
+     }
+   ],
++  "id": "/photos",
+   "lang": "en",
+-  "name": "Immich",
+-  "short_name": "Immich",
++  "name": "Inhouse Photos",
++  "scope": "/",
++  "short_name": "Inhouse",
+   "shortcuts": [
+     {
+       "name": "Photos",
+@@ -36,9 +39,10 @@
+       "url": "/albums"
+     },
+     {
+-      "name": "Map",
+-      "url": "/map"
++      "name": "Search",
++      "url": "/search"
+     }
+   ],
+-  "start_url": "/"
++  "start_url": "/photos",
++  "theme_color": "#120c08"
+ }

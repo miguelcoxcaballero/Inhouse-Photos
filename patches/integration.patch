@@ -1,0 +1,39 @@
+diff --git a/.dockerignore b/.dockerignore
+index 4d8e2160c28eecad947186afe6f59faf1b1e7003..3c5cc8b87f5cc02a7153cbe33427fc8b5e842d84 100644
+--- a/.dockerignore
++++ b/.dockerignore
+@@ -10,8 +10,12 @@
+ **/node_modules/
+ **/.pnpm-store/
+ **/dist/
++!server/dist/
++!server/dist/**
+ **/coverage/
+ **/build/
++!web/build/
++!web/build/**
+ 
+ design/
+ docker/
+diff --git a/.gitattributes b/.gitattributes
+index f1d1336935632f97d35b8924a525b5d94b35fdea..4db829156cf78fc2642665a770279b52acf8d374 100644
+--- a/.gitattributes
++++ b/.gitattributes
+@@ -28,3 +28,6 @@ packages/sdk/fetch-client.ts -diff -merge
+ packages/sdk/fetch-client.ts linguist-generated=true
+ 
+ *.sh text eol=lf
++
++# The canonical OAuth lock covers the original LF bytes on Windows too.
++vendor/inhouse-services-updater/auth/** text eol=lf
+diff --git a/.gitignore b/.gitignore
+index 8beeeedfe3c8a21bedb1a36d2cf9926cb7c9bbc0..d0c74504177f45edb9f0285d7c997117de2a9807 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -1,4 +1,6 @@
+ **/node_modules/**
++**/__pycache__/
++*.pyc
+ 
+ .DS_Store
+ .vscode/*

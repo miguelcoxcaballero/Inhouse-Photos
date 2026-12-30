@@ -1,0 +1,147 @@
+{
+  "name": "Inhouse Photos",
+  "identifier": "com.inhousesoftware.photos.source",
+  "sourceURL": "https://raw.githubusercontent.com/miguelcoxcaballero/Inhouse-Photos/main/altstore-source.json",
+  "subtitle": "Private, self-hosted photo backup",
+  "description": "The Inhouse Photos iOS client for a private, self-hosted photo library.",
+  "iconURL": "https://raw.githubusercontent.com/miguelcoxcaballero/Inhouse-Photos/main/mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/1024.png",
+  "website": "https://github.com/miguelcoxcaballero/Inhouse-Photos",
+  "apps": [
+    {
+      "name": "Inhouse Photos",
+      "bundleIdentifier": "com.inhousesoftware.photos",
+      "developerName": "Inhouse Software",
+      "subtitle": "Private photo and video backup",
+      "localizedDescription": "Connects to the existing Inhouse Photos server without migration or downtime. Includes the Inhouse design, adaptive uploads, smooth timeline, upload status, required updates, and optional server-side Storage saver compression for new photos and videos.",
+      "iconURL": "https://raw.githubusercontent.com/miguelcoxcaballero/Inhouse-Photos/main/mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/1024.png",
+      "tintColor": "#D97736",
+      "category": "utilities",
+      "version": "3.1.93",
+      "versionDate": "2026-10-02T15:09:37Z",
+      "versionDescription": "Adds verified USB upload routing with local Wi-Fi and Internet fallback, resilient transfers, and measured connection speed.",
+      "downloadURL": "https://github.com/miguelcoxcaballero/Inhouse-Photos/releases/download/v3.1.93-inhouse-ios.1/Inhouse-Photos.ipa",
+      "size": 32503084,
+      "minOSVersion": "15.0",
+      "versions": [
+        {
+          "version": "3.1.93",
+          "buildVersion": "5151",
+          "date": "2026-10-02T15:09:37Z",
+          "localizedDescription": "Adds verified USB upload routing with local Wi-Fi and Internet fallback, resilient transfers, and measured connection speed.",
+          "downloadURL": "https://github.com/miguelcoxcaballero/Inhouse-Photos/releases/download/v3.1.93-inhouse-ios.1/Inhouse-Photos.ipa",
+          "size": 32503084,
+          "minOSVersion": "15.0"
+        },
+        {
+          "version": "3.1.92",
+          "buildVersion": "5150",
+          "date": "2026-09-29T22:31:18Z",
+          "localizedDescription": "Fixes Windows server management availability and shows clear connection errors with automatic reconnection.",
+          "downloadURL": "https://github.com/miguelcoxcaballero/Inhouse-Photos/releases/download/v3.1.92-inhouse-ios.1/Inhouse-Photos.ipa",
+          "size": 32487568,
+          "minOSVersion": "15.0"
+        },
+        {
+          "version": "3.1.91",
+          "buildVersion": "5149",
+          "date": "2026-09-29T20:35:05Z",
+          "localizedDescription": "Shows the active local or Internet upload route with live measured transfer speed in Upload Details.",
+          "downloadURL": "https://github.com/miguelcoxcaballero/Inhouse-Photos/releases/download/v3.1.91-inhouse-ios.1/Inhouse-Photos.ipa",
+          "size": 32481097,
+          "minOSVersion": "15.0"
+        },
+        {
+          "version": "3.1.90",
+          "buildVersion": "5148",
+          "date": "2026-09-29T19:54:17Z",
+          "localizedDescription": "Uploads videos one at a time so each transfer can finish, while photos keep adaptive parallel backups. Waiting files are shown separately in Upload Details.",
+          "downloadURL": "https://github.com/miguelcoxcaballero/Inhouse-Photos/releases/download/v3.1.90-inhouse-ios.1/Inhouse-Photos.ipa",
+          "size": 32482431,
+          "minOSVersion": "15.0"
+        },
+        {
+          "version": "3.1.89",
+          "buildVersion": "5147",
+          "date": "2026-09-29T19:07:40Z",
+          "localizedDescription": "Adds secure remote controls for Windows backups, storage and startup, plus a local-network upload indicator.",
+          "downloadURL": "https://github.com/miguelcoxcaballero/Inhouse-Photos/releases/download/v3.1.89-inhouse-ios.1/Inhouse-Photos.ipa",
+          "size": 32479559,
+          "minOSVersion": "15.0"
+        },
+        {
+          "version": "3.1.88",
+          "buildVersion": "5146",
+          "date": "2026-09-29T17:35:21Z",
+          "localizedDescription": "Allows administrators to monitor and install Windows server manager updates from the app without stopping photo access.",
+          "downloadURL": "https://github.com/miguelcoxcaballero/Inhouse-Photos/releases/download/v3.1.88-inhouse-ios.1/Inhouse-Photos.ipa",
+          "size": 32459509,
+          "minOSVersion": "15.0"
+        },
+        {
+          "version": "3.1.87",
+          "buildVersion": "5145",
+          "date": "2026-09-29T16:07:56Z",
+          "localizedDescription": "Speeds up foreground backups over the local Wi-Fi network with secure HTTPS routing and automatic Internet fallback.",
+          "downloadURL": "https://github.com/miguelcoxcaballero/Inhouse-Photos/releases/download/v3.1.87-inhouse-ios.1/Inhouse-Photos.ipa",
+          "size": 32454964,
+          "minOSVersion": "15.0"
+        },
+        {
+          "version": "3.1.85",
+          "buildVersion": "5143",
+          "date": "2026-09-29T11:08:31Z",
+          "localizedDescription": "Fixes QR pairing sign-in so the new session works immediately.",
+          "downloadURL": "https://github.com/miguelcoxcaballero/Inhouse-Photos/releases/download/v3.1.85-inhouse-ios.1/Inhouse-Photos.ipa",
+          "size": 32447272,
+          "minOSVersion": "15.0"
+        },
+        {
+          "version": "3.1.84",
+          "buildVersion": "5142",
+          "date": "2026-09-29T09:53:06Z",
+          "localizedDescription": "Adds QR-first pairing with matching-code approval on iPhone and PC.",
+          "downloadURL": "https://github.com/miguelcoxcaballero/Inhouse-Photos/releases/download/v3.1.84-inhouse-ios.1/Inhouse-Photos.ipa",
+          "size": 32447163,
+          "minOSVersion": "15.0"
+        },
+        {
+          "version": "3.1.83",
+          "buildVersion": "5141",
+          "date": "2026-09-29T00:51:59Z",
+          "localizedDescription": "Refreshes Inhouse Photos branding, with adaptive uploads and optional server-side Storage saver compression.",
+          "downloadURL": "https://github.com/miguelcoxcaballero/Inhouse-Photos/releases/download/v3.1.83-inhouse-ios.1/Inhouse-Photos.ipa",
+          "size": 32336156,
+          "minOSVersion": "15.0"
+        },
+        {
+          "version": "3.1.36",
+          "buildVersion": "3095",
+          "date": "2026-08-17T03:44:03Z",
+          "localizedDescription": "Adds the native floating Liquid Glass navigation island on iPhone.",
+          "downloadURL": "https://github.com/miguelcoxcaballero/Inhouse-Photos/releases/download/v3.1.36-inhouse-ios.3/Inhouse-Photos.ipa",
+          "size": 32633551,
+          "minOSVersion": "15.0"
+        },
+        {
+          "version": "3.1.35",
+          "buildVersion": "3094",
+          "date": "2026-08-17T02:45:22Z",
+          "localizedDescription": "Fixes stalled iOS backups and sends future updates directly to SideStore.",
+          "downloadURL": "https://github.com/miguelcoxcaballero/Inhouse-Photos/releases/download/v3.1.35-inhouse-ios.1/Inhouse-Photos.ipa",
+          "size": 32610702,
+          "minOSVersion": "15.0"
+        },
+        {
+          "version": "3.1.34",
+          "buildVersion": "3093",
+          "date": "2026-08-17T02:03:52Z",
+          "localizedDescription": "Previous Inhouse Photos release.",
+          "downloadURL": "https://github.com/miguelcoxcaballero/Inhouse-Photos/releases/download/v3.1.34-inhouse-ios.1/Inhouse-Photos.ipa",
+          "size": 32608773,
+          "minOSVersion": "15.0"
+        }
+      ]
+    }
+  ],
+  "news": []
+}
