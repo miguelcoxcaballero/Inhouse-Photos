@@ -16,6 +16,7 @@ import 'package:immich_mobile/presentation/widgets/asset_viewer/asset_stack.prov
 import 'package:immich_mobile/presentation/widgets/asset_viewer/asset_stack.widget.dart';
 import 'package:immich_mobile/presentation/widgets/asset_viewer/ocr_overlay.widget.dart';
 import 'package:immich_mobile/presentation/widgets/asset_viewer/video_viewer.widget.dart';
+import 'package:immich_mobile/presentation/widgets/asset_viewer/viewer_asset_slot.dart';
 import 'package:immich_mobile/presentation/widgets/images/image_provider.dart';
 import 'package:immich_mobile/presentation/widgets/images/thumbnail.widget.dart';
 import 'package:immich_mobile/providers/asset_viewer/asset_viewer.provider.dart';
@@ -31,9 +32,10 @@ enum _DragIntent { none, scroll, dismiss }
 class AssetPage extends ConsumerStatefulWidget {
   final int index;
   final int heroOffset;
+  final BaseAsset? tapped;
   final void Function(int direction)? onTapNavigate;
 
-  const AssetPage({super.key, required this.index, required this.heroOffset, this.onTapNavigate});
+  const AssetPage({super.key, required this.index, required this.heroOffset, this.tapped, this.onTapNavigate});
 
   @override
   ConsumerState createState() => _AssetPageState();
@@ -58,13 +60,32 @@ class _AssetPageState extends ConsumerState<AssetPage> {
   _DragIntent _dragIntent = _DragIntent.none;
   Drag? _drag;
 
-  BaseAsset? _asset;
+  late final _slot = ViewerAssetSlot(ref.read(timelineServiceProvider), () {
+    if (mounted) {
+      setState(() {});
+    }
+  });
+  BaseAsset? get _asset => _slot.asset;
+  int _attempt = 0;
+
+  Widget _retry() => Center(
+    child: IconButton.filledTonal(
+      tooltip: MaterialLocalizations.of(context).refreshIndicatorSemanticLabel,
+      icon: const Icon(Icons.refresh_rounded),
+      onPressed: () => setState(() {
+        _attempt++;
+        if (_asset == null) {
+          _slot.select(widget.index);
+        }
+      }),
+    ),
+  );
 
   @override
   void initState() {
     super.initState();
     _eventSubscription = EventStream.shared.listen(_onEvent);
-    _asset = ref.read(timelineServiceProvider).getAssetSafe(widget.index);
+    _slot.select(widget.index, tapped: widget.tapped);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_scrollController.hasClients) {
         return;
@@ -80,12 +101,13 @@ class _AssetPageState extends ConsumerState<AssetPage> {
   void didUpdateWidget(AssetPage oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.index != widget.index) {
-      _asset = ref.read(timelineServiceProvider).getAssetSafe(widget.index);
+      _slot.select(widget.index, tapped: widget.tapped);
     }
   }
 
   @override
   void dispose() {
+    _slot.dispose();
     _scrollController.dispose();
     _scaleBoundarySub?.cancel();
     _eventSubscription?.cancel();
@@ -98,10 +120,10 @@ class _AssetPageState extends ConsumerState<AssetPage> {
         _showDetails();
       case TimelineReloadEvent():
         final asset = ref.read(timelineServiceProvider).getAssetSafe(widget.index);
-        if (asset != _asset) {
+        if (asset == null || asset != _asset) {
           _isZoomed = false;
           _viewer.setZoomed(false);
-          setState(() => _asset = asset);
+          setState(() => _slot.select(widget.index));
         }
       default:
     }
@@ -339,7 +361,7 @@ class _AssetPageState extends ConsumerState<AssetPage> {
 
     if (asset.isImage && !isPlayingMotionVideo) {
       return PhotoView(
-        key: Key(asset.heroTag),
+        key: ValueKey((asset.heroTag, _attempt)),
         index: widget.index,
         imageProvider: imageProvider,
         heroAttributes: heroAttributes,
@@ -360,7 +382,13 @@ class _AssetPageState extends ConsumerState<AssetPage> {
         errorBuilder: (_, __, ___) => SizedBox(
           width: size.width,
           height: size.height,
-          child: Thumbnail.fromAsset(asset: asset, fit: BoxFit.contain),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              Thumbnail.fromAsset(asset: asset, fit: BoxFit.contain),
+              _retry(),
+            ],
+          ),
         ),
       );
     }
@@ -406,7 +434,7 @@ class _AssetPageState extends ConsumerState<AssetPage> {
 
     final asset = _asset;
     if (asset == null) {
-      return const Center(child: ImmichLoadingIndicator());
+      return _slot.failed ? _retry() : const Center(child: ImmichLoadingIndicator());
     }
 
     BaseAsset displayAsset = asset;

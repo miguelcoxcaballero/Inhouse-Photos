@@ -33,8 +33,8 @@ void main() {
     final timeline = File('lib/presentation/pages/dev/main_timeline.page.dart').readAsStringSync();
     final login = File('lib/widgets/forms/login/login_form.dart').readAsStringSync();
 
-    expect(splash, contains('Scaffold(body: SizedBox.expand())'));
-    expect(timeline, contains('loadingWidget: const SizedBox.expand()'));
+    expect(splash, contains('Scaffold(body: TimelinePlaceholder())'));
+    expect(timeline, contains('loadingWidget: const TimelinePlaceholder()'));
     expect(login, isNot(contains('logoAnimationController')));
   });
 

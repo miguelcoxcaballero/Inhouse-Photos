@@ -13,6 +13,7 @@ import 'package:immich_mobile/generated/codegen_loader.g.dart';
 import 'package:immich_mobile/generated/translations.g.dart';
 import 'package:immich_mobile/infrastructure/repositories/db.repository.dart';
 import 'package:immich_mobile/infrastructure/repositories/settings.repository.dart';
+import 'package:immich_mobile/presentation/widgets/timeline/timeline_placeholder.dart';
 import 'package:immich_mobile/providers/auth.provider.dart';
 import 'package:immich_mobile/providers/background_sync.provider.dart';
 import 'package:immich_mobile/providers/backup/drift_backup.provider.dart';
@@ -373,8 +374,6 @@ class SplashScreenPageState extends ConsumerState<SplashScreenPage> {
 
   @override
   Widget build(BuildContext context) {
-    // The native splash remains visible until Flutter draws its first frame.
-    // Keep this handoff blank so startup never flashes a second brand mark.
-    return const Scaffold(body: SizedBox.expand());
+    return const Scaffold(body: TimelinePlaceholder());
   }
 }

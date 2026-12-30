@@ -734,10 +734,9 @@ class _SliverTimelineState extends ConsumerState<_SliverTimeline>
                 final grid = CustomScrollView(
                   primary: true,
                   physics: _scrollPhysics,
-                  // One viewport is enough to keep the next rows ready without
-                  // decoding and compositing several screens of thumbnails while
-                  // the user is actively scrolling.
-                  scrollCacheExtent: .pixels(maxHeight),
+                  // At 48 columns one screen can contain nearly 5,000 assets.
+                  // Keep half a screen warm on each side at the densest zooms.
+                  scrollCacheExtent: .pixels(_perRow >= 24 ? maxHeight / 2 : maxHeight),
                   slivers: [
                     if (isSelectionMode) const SelectionSliverAppBar() else if (widget.appBar != null) widget.appBar!,
                     if (widget.topSliverWidget != null) widget.topSliverWidget!,

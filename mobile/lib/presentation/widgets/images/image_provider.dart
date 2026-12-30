@@ -1,7 +1,7 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 
-import 'package:async/async.dart';
 import 'package:flutter/widgets.dart';
 import 'package:immich_mobile/domain/models/asset/base_asset.model.dart';
 import 'package:immich_mobile/infrastructure/loaders/image_request.dart';
@@ -21,34 +21,63 @@ mixin CancellableImageProviderMixin<T extends Object> on CancellableImageProvide
   bool isCancelled = false;
   bool isFinished = false;
   ImageRequest? request;
-  CancelableOperation<ImageInfo?>? cachedOperation;
-
+  // A zoomed-out grid uses an atlas, not individual cached 320px
+  // thumbnails. Do not start (or wait for) another thumbnail request before
+  // the user-requested image. Reuse only an already decoded frame.
   ImageInfo? getInitialImage(CancellableImageProvider provider) {
-    final completer = CancelableCompleter<ImageInfo?>(onCancel: provider.cancel);
-    final cachedStream = provider.resolve(const ImageConfiguration());
-    ImageInfo? cachedImage;
-    final listener = ImageStreamListener((image, synchronousCall) {
-      if (synchronousCall) {
-        cachedImage = image;
-      }
-
-      if (!completer.isCompleted) {
-        completer.complete(image);
-      }
-    }, onError: completer.completeError);
-
-    cachedStream.addListener(listener);
-    if (cachedImage != null) {
-      cachedStream.removeListener(listener);
-      return cachedImage;
+    final status = PaintingBinding.instance.imageCache.statusForKey(provider);
+    if (status.pending || (!status.keepAlive && !status.live)) {
+      return null;
     }
+    final stream = provider.resolve(ImageConfiguration.empty);
+    ImageInfo? frame;
+    final listener = ImageStreamListener((image, synchronous) {
+      if (synchronous) {
+        frame = image;
+      } else {
+        image.dispose();
+      }
+    }, onError: (_, _) {});
+    stream.addListener(listener);
+    stream.removeListener(listener);
+    return frame;
+  }
 
-    completer.operation.valueOrCancellation().whenComplete(() {
-      cachedStream.removeListener(listener);
-      cachedOperation = null;
+  void Function()? _stopWaiting;
+
+  // Future.timeout leaves a timer behind if a native request is cancelled
+  // without sending a reply. Settle the wait on detach and release late frames.
+  Future<R?> _bounded<R>(ImageRequest request, Future<R?> future, bool isFinal, void Function(R) dispose) {
+    final result = Completer<R?>();
+    final timer = Timer(Duration(seconds: isFinal ? 30 : 8), () {
+      result.completeError(TimeoutException('Image request timed out'));
+      request.cancel();
     });
-    cachedOperation = completer.operation;
-    return null;
+    _stopWaiting = () {
+      timer.cancel();
+      if (!result.isCompleted) {
+        result.complete(null);
+      }
+    };
+    unawaited(
+      future.then<void>(
+        (frame) {
+          timer.cancel();
+          if (!result.isCompleted) {
+            result.complete(frame);
+          } else if (frame != null) {
+            dispose(frame);
+          }
+        },
+        onError: (Object error, StackTrace stack) {
+          timer.cancel();
+          if (!result.isCompleted) {
+            result.completeError(error, stack);
+          }
+        },
+      ),
+    );
+    return result.future.whenComplete(() => _stopWaiting = null);
   }
 
   Stream<ImageInfo> loadRequest(ImageRequest request, ImageDecoderCallback decode, {required bool isFinal}) async* {
@@ -58,7 +87,10 @@ mixin CancellableImageProviderMixin<T extends Object> on CancellableImageProvide
     }
 
     try {
-      final image = await request.load(decode);
+      final image = await _bounded(request, request.load(decode), isFinal, (image) => image.dispose());
+      if (!isCancelled && isFinal && image == null) {
+        throw StateError('Image request completed without a frame');
+      }
       if (isCancelled || image == null) {
         image?.dispose();
         return;
@@ -87,7 +119,10 @@ mixin CancellableImageProviderMixin<T extends Object> on CancellableImageProvide
     }
 
     try {
-      final codec = await request.loadCodec();
+      final codec = await _bounded(request, request.loadCodec(), isFinal, (codec) => codec.dispose());
+      if (!isCancelled && isFinal && codec == null) {
+        throw StateError('Image request completed without a codec');
+      }
       if (isCancelled || codec == null) {
         codec?.dispose();
         return null;
@@ -106,39 +141,16 @@ mixin CancellableImageProviderMixin<T extends Object> on CancellableImageProvide
     }
   }
 
-  Stream<ImageInfo> initialImageStream() async* {
-    final cachedOperation = this.cachedOperation;
-    if (cachedOperation == null) {
-      return;
-    }
-
-    try {
-      final cachedImage = await cachedOperation.valueOrCancellation();
-      if (cachedImage != null && !isCancelled) {
-        yield cachedImage;
-      }
-    } catch (e, stack) {
-      _log.severe('Error loading initial image', e, stack);
-    } finally {
-      this.cachedOperation = null;
-    }
-  }
-
   @override
   void cancel() {
     isCancelled = true;
+    _stopWaiting?.call();
     final hasActiveWork = !isFinished;
 
     final request = this.request;
     if (request != null) {
       this.request = null;
       request.cancel();
-    }
-
-    final operation = cachedOperation;
-    if (operation != null) {
-      cachedOperation = null;
-      operation.cancel();
     }
 
     if (hasActiveWork) {

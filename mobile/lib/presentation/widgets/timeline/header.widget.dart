@@ -1,7 +1,6 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:immich_mobile/domain/models/asset/base_asset.model.dart';
 import 'package:immich_mobile/domain/models/timeline.model.dart';
 import 'package:immich_mobile/extensions/build_context_extensions.dart';
 import 'package:immich_mobile/extensions/theme_extensions.dart';
@@ -36,8 +35,15 @@ class TimelineHeader extends HookConsumerWidget {
   }
 
   String _formatDay(BuildContext context, DateTime date) {
-    final formatter = DateFormat.yMMMEd(context.locale.toLanguageTag());
-    return formatter.format(date);
+    final today = DateTime.now();
+    if (DateUtils.isSameDay(date, today)) {
+      return 'inhouse_today'.tr();
+    }
+    if (DateUtils.isSameDay(date, DateTime(today.year, today.month, today.day - 1))) {
+      return 'inhouse_yesterday'.tr();
+    }
+    final locale = context.locale.toLanguageTag();
+    return (date.year == today.year ? DateFormat.MMMEd(locale) : DateFormat.yMMMEd(locale)).format(date);
   }
 
   @override
@@ -80,7 +86,7 @@ class TimelineHeader extends HookConsumerWidget {
                 children: [
                   Text(
                     toBeginningOfSentenceCase(_formatDay(context, date)),
-                    style: context.textTheme.labelLarge?.copyWith(fontSize: 15),
+                    style: context.textTheme.labelLarge?.copyWith(fontSize: 16, fontWeight: FontWeight.w600),
                   ),
                   const Spacer(),
                   _BulkSelectIconButton(bucket: bucket, assetOffset: assetOffset),
@@ -101,26 +107,30 @@ class _BulkSelectIconButton extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    List<BaseAsset> bucketAssets;
-    try {
-      bucketAssets = ref.watch(timelineServiceProvider).getAssets(assetOffset, bucket.assetCount);
-    } catch (e) {
-      bucketAssets = <BaseAsset>[];
+    if (ref.watch(readonlyModeProvider)) {
+      return const SizedBox.shrink();
     }
-
-    final isReadonlyModeEnabled = ref.watch(readonlyModeProvider);
-    final isAllSelected = ref.watch(bucketSelectionProvider(bucketAssets));
-
-    return isReadonlyModeEnabled
-        ? const SizedBox.shrink()
-        : IconButton(
-            onPressed: () {
-              ref.read(multiSelectProvider.notifier).toggleBucketSelection(assetOffset, bucket.assetCount);
-              ref.read(hapticFeedbackProvider.notifier).heavyImpact();
-            },
-            icon: isAllSelected
-                ? Icon(Icons.check_circle_rounded, size: 26, color: context.primaryColor)
-                : Icon(Icons.check_circle_outline_rounded, size: 26, color: context.colorScheme.onSurfaceSecondary),
-          );
+    // No exceptions or retained per-bucket lists while browsing a large
+    // library. Only read a range when selection can actually cover it.
+    final timeline = ref.watch(timelineServiceProvider);
+    final isAllSelected = ref.watch(
+      multiSelectProvider.select((state) {
+        final count = bucket.assetCount;
+        return count > 0 &&
+            state.selectedAssets.length >= count &&
+            timeline.hasRange(assetOffset, count) &&
+            timeline.getAssets(assetOffset, count).every(state.selectedAssets.contains);
+      }),
+    );
+    return IconButton(
+      tooltip: 'select_all'.tr(),
+      onPressed: () {
+        ref.read(multiSelectProvider.notifier).toggleBucketSelection(assetOffset, bucket.assetCount);
+        ref.read(hapticFeedbackProvider.notifier).heavyImpact();
+      },
+      icon: isAllSelected
+          ? Icon(Icons.check_circle_rounded, size: 26, color: context.primaryColor)
+          : Icon(Icons.circle_outlined, size: 21, color: context.colorScheme.onSurfaceSecondary),
+    );
   }
 }

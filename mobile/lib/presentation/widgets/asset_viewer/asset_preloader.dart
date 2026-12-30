@@ -12,23 +12,25 @@ class AssetPreloader {
   final bool Function() mounted;
 
   Timer? _timer;
+  int _request = 0;
   ImageStream? _prevStream;
   ImageStream? _nextStream;
 
   AssetPreloader({required this.timelineService, required this.mounted});
 
   void preload(int index, Size size) {
-    unawaited(timelineService.preloadAssets(index));
+    final request = ++_request;
+    // Let the selected image start before queuing speculative neighbours.
     _timer?.cancel();
     _timer = Timer(Durations.medium4, () async {
-      if (!mounted()) {
+      if (!mounted() || request != _request) {
         return;
       }
       final (prev, next) = await (
         timelineService.getAssetAsync(index - 1),
         timelineService.getAssetAsync(index + 1),
       ).wait;
-      if (!mounted()) {
+      if (!mounted() || request != _request) {
         return;
       }
       _prevStream?.removeListener(_dummyListener);
@@ -43,6 +45,7 @@ class AssetPreloader {
   }
 
   void dispose() {
+    _request++;
     _timer?.cancel();
     _prevStream?.removeListener(_dummyListener);
     _nextStream?.removeListener(_dummyListener);

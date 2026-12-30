@@ -62,9 +62,11 @@ void main() async {
     unawaited(BackgroundWorkerLockService(BackgroundWorkerLockApi()).lock());
     await EasyLocalization.ensureInitialized();
     final (drift, _) = await Bootstrap.initDomain();
-    await initApp();
-    // Warm-up isolate pool for worker manager
-    await workerManagerPatch.init(dynamicSpawning: true, isolatesCount: max(Platform.numberOfProcessors - 1, 5));
+    // Worker setup has no dependency on the palette or download manager.
+    await Future.wait([
+      initApp(),
+      workerManagerPatch.init(dynamicSpawning: true, isolatesCount: max(Platform.numberOfProcessors - 1, 5)),
+    ]);
     await migrateDatabaseIfNeeded(drift);
 
     runApp(ProviderScope(overrides: [driftProvider.overrideWith(driftOverride(drift))], child: const MainWidget()));
@@ -74,20 +76,18 @@ void main() async {
 }
 
 Future<void> initApp() async {
-  await initializeDateFormatting();
-
   applyImageCacheMode(PaintingBinding.instance.imageCache, SettingsRepository.instance.appConfig.image.cacheMode);
 
+  // The display mode does not gate authentication, migration or the first frame.
   if (Platform.isAndroid) {
-    try {
-      await FlutterDisplayMode.setHighRefreshRate();
-      dPrint(() => "Enabled high refresh mode");
-    } catch (e) {
-      dPrint(() => "Error setting high refresh rate: $e");
-    }
+    unawaited(
+      FlutterDisplayMode.setHighRefreshRate().catchError((Object error) {
+        dPrint(() => "Error setting high refresh rate: $error");
+      }),
+    );
   }
 
-  await DynamicTheme.fetchSystemPalette();
+  await Future.wait([initializeDateFormatting(), DynamicTheme.fetchSystemPalette()]);
 
   final log = Logger("ImmichErrorLogger");
 

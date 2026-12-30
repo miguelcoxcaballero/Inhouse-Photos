@@ -19,6 +19,9 @@ jobs:
         shell: powershell
         run: |
           & .\desktop\build.ps1
+      - name: Render Windows UI with Unicode page names
+        shell: pwsh
+        run: |
           $app = Resolve-Path desktop/dist/Inhouse-Photos-Server.exe
           $setup = Resolve-Path desktop/dist/Inhouse-Photos-Server-Setup.exe
           function Check-Window($exe, $arguments) {

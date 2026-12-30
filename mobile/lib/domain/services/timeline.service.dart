@@ -317,7 +317,10 @@ class TimelineService {
       // normal navigation window and let demand-loading fetch another range.
       if (_bufferOffset >= totalAssets || _buffer.isEmpty) {
         offset = 0;
-        count = math.min(kTimelineAssetLoadBatchSize, totalAssets);
+        // Paint the first phone viewport without hydrating 1,024 database
+        // rows. Dense grids request their own viewport-sized chunks.
+        final firstPaint = origin == TimelineOrigin.main && published == null;
+        count = math.min(firstPaint ? 128 : kTimelineAssetLoadBatchSize, totalAssets);
       } else {
         offset = _bufferOffset;
         count = math.min(kTimelineAssetLoadBatchSize, totalAssets - _bufferOffset);

@@ -35,6 +35,7 @@ import 'package:immich_mobile/providers/infrastructure/timeline.provider.dart';
 import 'package:immich_mobile/providers/timeline/multiselect.provider.dart';
 import 'package:immich_mobile/routing/router.dart';
 import 'package:immich_mobile/presentation/widgets/timeline/fixed/thumbhash_cell.dart';
+import 'package:immich_mobile/presentation/widgets/timeline/fixed/thumbnail_window.dart';
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
 
@@ -1246,7 +1247,9 @@ class _FixedSegmentRow extends ConsumerWidget {
           : denseStore.loadRow(timelineService, index: assetIndex, count: assetCount),
       builder: (context, snapshot) => _DenseAssetRow(
         key: ValueKey(Object.hash(cacheSlot, timelineService.hashCode)),
-        assets: snapshot.data,
+        // FutureBuilder retains old data when switching to a new future
+        // (or to null). Never let it override a freshly resident panel.
+        assets: resident ?? (snapshot.connectionState == ConnectionState.done ? snapshot.data : null),
         itemCount: assetCount,
         firstAssetIndex: assetIndex,
         tileExtent: tileHeight,
@@ -1983,6 +1986,9 @@ class _DenseAssetRowState extends State<_DenseAssetRow> {
   int _generation = 0;
   bool _didReportVisualReady = false;
   final Set<int> _upgradeIndexes = {};
+  final _window = ThumbnailWindow();
+  bool _refillScheduled = false;
+  int _readyCount = 0;
   final Set<int> _pendingIndexes = {};
   final Set<int> _mergedIndexes = {};
   final Set<DenseThumbnailHandle> _thumbnailHandles = {};
@@ -2031,6 +2037,7 @@ class _DenseAssetRowState extends State<_DenseAssetRow> {
         (widget.assets != null && !_sameAssets(_assets, widget.assets))) {
       _resetPanel();
     } else if (oldWidget.deferHighResolution && !widget.deferHighResolution) {
+      _window.restart();
       _queueVisibleOverviewWork();
     }
   }
@@ -2044,6 +2051,9 @@ class _DenseAssetRowState extends State<_DenseAssetRow> {
   }
 
   bool _sameAssets(List<BaseAsset>? previous, List<BaseAsset>? next) {
+    if (identical(previous, next)) {
+      return true;
+    }
     if (previous == null || next == null) {
       return previous == null && next == null;
     }
@@ -2403,8 +2413,9 @@ class _DenseAssetRowState extends State<_DenseAssetRow> {
     // painting its placeholder, with nothing left that would ever try again.
     // Whatever goes wrong for one cell, the panel still gets another go.
     try {
-      for (final index in _upgradeIndexes) {
-        if (_mergedIndexes.contains(index) ||
+      for (final index in _window.take(assets.length, _pendingIndexes.length)) {
+        if (!_upgradeIndexes.contains(index) ||
+            _mergedIndexes.contains(index) ||
             _images[index] != null ||
             (_sharpPreviews?.cells[index]?.pixels ?? 0) >= _targetPixels) {
           continue;
@@ -2412,8 +2423,26 @@ class _DenseAssetRowState extends State<_DenseAssetRow> {
         _requestActualThumbnail(index, targetGeneration, priority: panelPriority + (index ~/ widget.columnCount));
       }
     } finally {
+      _scheduleRefill(targetGeneration);
       _scheduleUpgradeRetry();
     }
+  }
+
+  void _scheduleRefill(int generation) {
+    if (_refillScheduled ||
+        widget.deferHighResolution ||
+        !_window.needsRefill(_images.length, _pendingIndexes.length)) {
+      return;
+    }
+    _refillScheduled = true;
+    final work = _actualWorkGeneration;
+    SchedulerBinding.instance.scheduleFrameCallback((_) {
+      if (!mounted || generation != _generation || work != _actualWorkGeneration) {
+        return;
+      }
+      _refillScheduled = false;
+      _queueMissingActualThumbnails(generation: generation);
+    });
   }
 
   void _requestActualThumbnail(int index, int generation, {required int priority}) {
@@ -2443,7 +2472,10 @@ class _DenseAssetRowState extends State<_DenseAssetRow> {
         return;
       }
       _pendingIndexes.remove(index);
-      _scheduleCompositeAtlas(generation);
+      if (!widget.deferHighResolution) {
+        _scheduleRefill(generation);
+        _scheduleCompositeAtlas(generation);
+      }
     }
 
     handle = _denseThumbnailQueue.schedule(
@@ -2508,6 +2540,8 @@ class _DenseAssetRowState extends State<_DenseAssetRow> {
     // Bumping the work generation makes any request still in flight drop its
     // result instead of clearing an index the retry pass has just re-queued.
     _actualWorkGeneration++;
+    _window.restart();
+    _refillScheduled = false;
     _pendingIndexes.clear();
     for (final handle in _thumbnailHandles) {
       handle.cancel();
@@ -2685,6 +2719,7 @@ class _DenseAssetRowState extends State<_DenseAssetRow> {
   Future<void> _loadAssetImage(int index, int generation, int actualWorkGeneration) async {
     final assets = _assets;
     if (!mounted ||
+        widget.deferHighResolution ||
         generation != _generation ||
         actualWorkGeneration != _actualWorkGeneration ||
         _persistentExact ||
@@ -2719,6 +2754,9 @@ class _DenseAssetRowState extends State<_DenseAssetRow> {
       image.dispose();
       return;
     }
+    if (_images[index] == null) {
+      _readyCount++;
+    }
     _images[index]?.dispose();
     _images[index] = image;
     _reportVisualReady();
@@ -2734,12 +2772,9 @@ class _DenseAssetRowState extends State<_DenseAssetRow> {
     if (!mounted || generation != _generation || _persistentExact) {
       return;
     }
-    var ready = 0;
-    for (final image in _images) {
-      if (image != null) {
-        ready++;
-      }
-    }
+    // This runs once per completion. Scanning the entire panel each time
+    // made work quadratic in the number of cells.
+    final ready = _readyCount;
     if (ready == 0) {
       if (_pendingIndexes.isEmpty) {
         _finalizeAtlas(generation);
@@ -2750,7 +2785,7 @@ class _DenseAssetRowState extends State<_DenseAssetRow> {
     // Until a cell is composited the painter draws it individually, so collapse
     // them as soon as a meaningful batch exists. Thumbnails normally arrive far
     // slower than this, but a warm disk cache can deliver a whole panel at once.
-    if (_pendingIndexes.isEmpty || ready >= widget.columnCount * 2) {
+    if ((_pendingIndexes.isEmpty && !_refillScheduled) || ready >= widget.columnCount * 2) {
       _compositeTimer?.cancel();
       _compositeTimer = null;
       _compositeTier = 0;
@@ -2874,6 +2909,9 @@ class _DenseAssetRowState extends State<_DenseAssetRow> {
     // that resolved while `toImage` was running stay queued for the next
     // merge; discarding them used to leave those photos permanently blurry.
     for (final index in merged) {
+      if (_images[index] != null) {
+        _readyCount--;
+      }
       _images[index]?.dispose();
       _images[index] = null;
     }
@@ -3074,6 +3112,7 @@ class _DenseAssetRowState extends State<_DenseAssetRow> {
       _images[index]?.dispose();
     }
     final length = _images.length;
+    _readyCount = 0;
     _images = List<ImageInfo?>.filled(length, null);
     _streams = List<ImageStream?>.filled(length, null);
     _listeners = List<ImageStreamListener?>.filled(length, null);

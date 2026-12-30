@@ -4,6 +4,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:immich_mobile/presentation/widgets/memory/memory_lane.widget.dart';
 import 'package:immich_mobile/presentation/widgets/timeline/timeline.widget.dart';
 import 'package:immich_mobile/presentation/widgets/feature_message/feature_message_dialog.widget.dart';
+import 'package:immich_mobile/presentation/widgets/timeline/timeline_placeholder.dart';
 import 'package:immich_mobile/providers/feature_message.provider.dart';
 import 'package:immich_mobile/providers/infrastructure/memory.provider.dart';
 import 'package:immich_mobile/widgets/common/immich_sliver_app_bar.dart';
@@ -50,7 +51,7 @@ class _MainTimelinePageState extends ConsumerState<MainTimelinePage> {
       roundTopGridCorners: true,
       showStorageIndicator: true,
       // Avoid showing the animated logo between the native splash and the grid.
-      loadingWidget: const SizedBox.expand(),
+      loadingWidget: const TimelinePlaceholder(),
     );
   }
 }

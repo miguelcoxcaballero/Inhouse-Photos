@@ -6,6 +6,23 @@ import 'package:immich_mobile/domain/models/timeline.model.dart';
 import 'package:immich_mobile/domain/services/timeline.service.dart';
 
 void main() {
+  test('cold main timeline publishes 100k items after one bounded first read', () async {
+    final reads = <(int, int)>[];
+    final service = TimelineService((
+      assetSource: (index, count) async {
+        reads.add((index, count));
+        return const <BaseAsset>[];
+      },
+      bucketSource: () => Stream.value(const [Bucket(assetCount: 100000)]),
+      assetSourceAfter: null,
+      origin: TimelineOrigin.main,
+    ));
+    addTearDown(service.dispose);
+    await service.watchBuckets().first;
+    expect(reads, [(0, 128)]);
+    expect(service.totalAssets, 100000);
+  });
+
   test('bucket storms retain only the newest pending database refresh', () async {
     final source = StreamController<List<Bucket>>.broadcast(sync: true);
     final firstReadStarted = Completer<void>();

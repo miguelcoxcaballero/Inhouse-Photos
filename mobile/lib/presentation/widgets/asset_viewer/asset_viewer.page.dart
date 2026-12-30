@@ -86,6 +86,8 @@ class _AssetViewerState extends ConsumerState<AssetViewer> {
   late final _pageController = PageController(initialPage: widget.initialIndex);
   late final _preloader = AssetPreloader(timelineService: ref.read(timelineServiceProvider), mounted: () => mounted);
 
+  BaseAsset? _openingAsset;
+  int _pageRequest = 0;
   late int _currentPage = widget.initialIndex;
   late int _totalAssets = ref.read(timelineServiceProvider).totalAssets;
 
@@ -110,6 +112,7 @@ class _AssetViewerState extends ConsumerState<AssetViewer> {
     super.initState();
 
     final asset = ref.read(assetViewerProvider).currentAsset;
+    _openingAsset = asset;
     assert(asset != null, "Current asset should not be null when opening the AssetViewer");
     if (asset != null) {
       _stackChildrenKeepAlive = ref.read(stackChildrenNotifier(asset).notifier).ref.keepAlive();
@@ -157,15 +160,20 @@ class _AssetViewerState extends ConsumerState<AssetViewer> {
   }
 
   void _onAssetInit(Duration timeStamp) {
+    if (!mounted) {
+      return;
+    }
     _preloader.preload(widget.initialIndex, context.sizeData);
     _handleCasting();
   }
 
   void _onAssetChanged(int index) async {
+    _openingAsset = null;
+    final request = ++_pageRequest;
     _currentPage = index;
 
     final asset = await ref.read(timelineServiceProvider).getAssetAsync(index);
-    if (asset == null) {
+    if (asset == null || request != _pageRequest) {
       return;
     }
 
@@ -261,6 +269,8 @@ class _AssetViewerState extends ConsumerState<AssetViewer> {
   }
 
   void _onTimelineReloadEvent() {
+    _openingAsset = null;
+    _pageRequest++;
     final timelineService = ref.read(timelineServiceProvider);
     final totalAssets = timelineService.totalAssets;
 
@@ -359,8 +369,12 @@ class _AssetViewerState extends ConsumerState<AssetViewer> {
                       ? const FastScrollPhysics()
                       : const FastClampingScrollPhysics(),
                   itemCount: _totalAssets,
-                  itemBuilder: (context, index) =>
-                      AssetPage(index: index, heroOffset: _heroOffset, onTapNavigate: _onTapNavigate),
+                  itemBuilder: (context, index) => AssetPage(
+                    index: index,
+                    tapped: index == widget.initialIndex ? _openingAsset : null,
+                    heroOffset: _heroOffset,
+                    onTapNavigate: _onTapNavigate,
+                  ),
                 ),
               ),
             ),
