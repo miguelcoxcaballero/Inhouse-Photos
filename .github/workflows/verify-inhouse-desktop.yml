@@ -1,0 +1,54 @@
+name: Inhouse Windows verification
+on:
+  workflow_dispatch:
+  push:
+    paths: ['desktop/**', 'portal/**', '.github/workflows/verify-inhouse-desktop.yml']
+    branches: [main, feat/photos-casa]
+permissions:
+  contents: read
+concurrency:
+  group: desktop-verify-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  desktop:
+    runs-on: windows-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Build and verify the two Windows executables
+        shell: powershell
+        run: |
+          & .\desktop\build.ps1
+          $app = Resolve-Path desktop/dist/Inhouse-Photos-Server.exe
+          $setup = Resolve-Path desktop/dist/Inhouse-Photos-Server-Setup.exe
+          function Check-Window($exe, $arguments) {
+            $process = Start-Process -FilePath $exe -ArgumentList $arguments -PassThru
+            if (!$process.WaitForExit(60000) -or $process.ExitCode -ne 0) { throw "Failed $arguments ($($process.ExitCode))" }
+          }
+          Check-Window $app '--self-test'
+          Check-Window $setup '--verify-payload'
+          New-Item -ItemType Directory -Path previews | Out-Null
+          Check-Window $app '--render-installer-preview previews/installer.png'
+          Check-Window $app '--render-setup-preview previews/setup.png 0'
+          Check-Window $app '--render-preview previews/start.png'
+          foreach ($page in @('Inicio','Migracion','Conectar','Discos','Configuración','Protección')) {
+            Check-Window $app "--render-preview previews/$page.png $page 1080 760"
+          }
+          Check-Window $app '--render-preview previews/small.png Inicio 800 600'
+      - name: Verify the download portal and updater
+        shell: pwsh
+        run: |
+          node --test portal/downloads.test.mjs
+          if ($LASTEXITCODE) { throw 'Download links failed' }
+          & .\desktop\public-downloads.tests.ps1
+          if ($LASTEXITCODE) { throw 'Public files failed' }
+          & .\desktop\manager-update.tests.ps1
+          if ($LASTEXITCODE) { throw 'Manager updates failed' }
+          & .\desktop\system-update.tests.ps1
+          if ($LASTEXITCODE) { throw 'System updates failed' }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: windows-ui
+          path: previews/*.png
+          retention-days: 7
