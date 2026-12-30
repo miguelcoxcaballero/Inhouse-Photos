@@ -2,7 +2,7 @@ name: Inhouse Windows verification
 on:
   workflow_dispatch:
   push:
-    paths: ['desktop/**', 'portal/**', '.github/workflows/verify-inhouse-desktop.yml']
+    paths: ['desktop/**', 'portal/**', 'inhouse-oauth.lock.json', 'vendor/inhouse-services-updater/auth/**', '.github/workflows/verify-inhouse-desktop.yml']
     branches: [main, feat/photos-casa]
 permissions:
   contents: read
@@ -45,16 +45,6 @@ jobs:
             Check-Window $app "--render-preview previews/$page.png $page 1080 760"
           }
           Check-Window $app '--render-preview previews/small.png Inicio 800 600'
-      - name: Export small synthetic previews for visual review
-        if: github.ref == 'refs/heads/feat/photos-casa'
-        shell: pwsh
-        run: |
-          foreach ($name in @('start','Inicio','small','import','update')) {
-            $data = [Convert]::ToBase64String([IO.File]::ReadAllBytes("previews/$name.png"))
-            for ($i=0; $i -lt $data.Length; $i+=3000) {
-              Write-Output ("UI:" + $name + ":" + $data.Substring($i, [Math]::Min(3000, $data.Length-$i)))
-            }
-          }
       - name: Verify the download portal and updater
         shell: pwsh
         run: |
