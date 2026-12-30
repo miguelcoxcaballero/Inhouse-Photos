@@ -23,14 +23,14 @@ namespace InhousePhotos {
     // text-safe brand orange (5.3:1 on paper); "Brand" is the logo orange and
     // is used only for non-text graphics such as the backup ring.
     static readonly Dictionary<string,string> Tokens=new Dictionary<string,string> {
-      {"paper","F6F3EE"},{"surface","FFFCF8"},{"sidebar","EFEAE3"},
-      {"ink","201C18"},{"ink2","5F574E"},{"ink3","6E655B"},
+      {"paper","FFFCF8"},{"surface","FFFFFF"},{"sidebar","F6F3ED"},
+      {"ink","292824"},{"ink2","5B5954"},{"ink3","6E655B"},
       {"hairline","E4DCD1"},{"stroke","D6CDC0"},{"strokeStrong","8F7F6E"},
-      {"accent","A94712"},{"accentHover","963F10"},{"accentPressed","82370E"},
-      {"brand","D97736"},{"accentTint","F5E6D9"},
+      {"accent","B2460F"},{"accentHover","963F10"},{"accentPressed","82370E"},
+      {"brand","EF7A2F"},{"accentTint","FFEAD7"},
       {"good","2C724D"},{"goodTint","E2EEE5"},{"critical","B13E2D"},{"criticalTint","F7E2DD"},
       {"controlHover","F9F5EF"},{"controlPressed","F1EBE3"},
-      {"hover","0C201C18"},{"pressed","16201C18"},{"selected","12201C18"},{"neutralTint","ECE6DD"}
+      {"hover","0C292824"},{"pressed","16292824"},{"selected","FFE3CB"},{"neutralTint","ECE6DD"}
     };
     static SolidColorBrush Token(string key) {
       var brush=new SolidColorBrush((Color)ColorConverter.ConvertFromString("#"+Tokens[key]));brush.Freeze();return brush;
@@ -360,7 +360,7 @@ namespace InhousePhotos {
   </Style>
 
   <ControlTemplate x:Key='SecondaryTemplate' TargetType='Button'>
-    <Border x:Name='bd' Background='{TemplateBinding Background}' BorderBrush='{TemplateBinding BorderBrush}' BorderThickness='{TemplateBinding BorderThickness}' CornerRadius='6' SnapsToDevicePixels='True'>
+    <Border x:Name='bd' Background='{TemplateBinding Background}' BorderBrush='{TemplateBinding BorderBrush}' BorderThickness='{TemplateBinding BorderThickness}' CornerRadius='19' SnapsToDevicePixels='True'>
       <ContentPresenter x:Name='cp' Margin='{TemplateBinding Padding}' HorizontalAlignment='{TemplateBinding HorizontalContentAlignment}' VerticalAlignment='{TemplateBinding VerticalContentAlignment}' RecognizesAccessKey='False'/>
     </Border>
     <ControlTemplate.Triggers>
@@ -376,7 +376,7 @@ namespace InhousePhotos {
     <Setter Property='BorderBrush' Value='$stroke'/>
     <Setter Property='BorderThickness' Value='1'/>
     <Setter Property='Padding' Value='16,0'/>
-    <Setter Property='MinHeight' Value='34'/>
+    <Setter Property='MinHeight' Value='38'/>
     <Setter Property='MinWidth' Value='88'/>
     <Setter Property='Margin' Value='0,0,8,0'/>
     <Setter Property='FontSize' Value='14'/>
@@ -395,7 +395,7 @@ namespace InhousePhotos {
     <Setter Property='FontWeight' Value='SemiBold'/>
     <Setter Property='Template'><Setter.Value>
       <ControlTemplate TargetType='Button'>
-        <Border x:Name='bd' Background='{TemplateBinding Background}' BorderBrush='{TemplateBinding BorderBrush}' BorderThickness='{TemplateBinding BorderThickness}' CornerRadius='6' SnapsToDevicePixels='True'>
+        <Border x:Name='bd' Background='{TemplateBinding Background}' BorderBrush='{TemplateBinding BorderBrush}' BorderThickness='{TemplateBinding BorderThickness}' CornerRadius='19' SnapsToDevicePixels='True'>
           <ContentPresenter x:Name='cp' Margin='{TemplateBinding Padding}' HorizontalAlignment='{TemplateBinding HorizontalContentAlignment}' VerticalAlignment='{TemplateBinding VerticalContentAlignment}' RecognizesAccessKey='False'/>
         </Border>
         <ControlTemplate.Triggers>
@@ -430,7 +430,7 @@ namespace InhousePhotos {
     </Setter.Value></Setter>
   </Style>
   <ControlTemplate x:Key='RowTemplate' TargetType='Button'>
-    <Border x:Name='bd' Background='Transparent' CornerRadius='6' Padding='{TemplateBinding Padding}' SnapsToDevicePixels='True'>
+    <Border x:Name='bd' Background='Transparent' CornerRadius='18' Padding='{TemplateBinding Padding}' SnapsToDevicePixels='True'>
       <ContentPresenter HorizontalAlignment='Stretch' VerticalAlignment='Center' RecognizesAccessKey='False'/>
     </Border>
     <ControlTemplate.Triggers>
@@ -454,7 +454,7 @@ namespace InhousePhotos {
   <Style x:Key='Nav' TargetType='Button' BasedOn='{StaticResource Row}'>
     <Setter Property='Padding' Value='0'/>
     <Setter Property='Margin' Value='0,1'/>
-    <Setter Property='MinHeight' Value='36'/>
+    <Setter Property='MinHeight' Value='40'/>
   </Style>
 
   <Style TargetType='TextBox'>
@@ -465,7 +465,7 @@ namespace InhousePhotos {
     <Setter Property='CaretBrush' Value='$ink'/>
     <Setter Property='SelectionBrush' Value='$accent'/>
     <Setter Property='Padding' Value='10,0'/>
-    <Setter Property='MinHeight' Value='34'/>
+    <Setter Property='MinHeight' Value='38'/>
     <Setter Property='FontSize' Value='14'/>
     <Setter Property='VerticalContentAlignment' Value='Center'/>
     <Setter Property='Template'><Setter.Value>
@@ -492,7 +492,7 @@ namespace InhousePhotos {
     <Setter Property='CaretBrush' Value='$ink'/>
     <Setter Property='SelectionBrush' Value='$accent'/>
     <Setter Property='Padding' Value='10,0'/>
-    <Setter Property='MinHeight' Value='34'/>
+    <Setter Property='MinHeight' Value='38'/>
     <Setter Property='FontSize' Value='14'/>
     <Setter Property='VerticalContentAlignment' Value='Center'/>
     <Setter Property='Template'><Setter.Value>
@@ -603,14 +603,14 @@ namespace InhousePhotos {
   <Style TargetType='ComboBox'>
     <Setter Property='FocusVisualStyle' Value='{StaticResource FocusRing}'/>
     <Setter Property='Foreground' Value='$ink'/>
-    <Setter Property='MinHeight' Value='34'/>
+    <Setter Property='MinHeight' Value='38'/>
     <Setter Property='FontSize' Value='14'/>
     <Setter Property='Template'><Setter.Value>
       <ControlTemplate TargetType='ComboBox'>
         <Grid>
           <ToggleButton Focusable='False' ClickMode='Press' IsChecked='{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}'>
             <ToggleButton.Template><ControlTemplate TargetType='ToggleButton'>
-              <Border x:Name='bd' Background='$surface' BorderBrush='$stroke' BorderThickness='1' CornerRadius='6' SnapsToDevicePixels='True'>
+              <Border x:Name='bd' Background='$surface' BorderBrush='$stroke' BorderThickness='1' CornerRadius='19' SnapsToDevicePixels='True'>
                 <Path HorizontalAlignment='Right' VerticalAlignment='Center' Margin='0,0,12,0' Data='M0,0 L5,5 L10,0' Stroke='$ink2' StrokeThickness='1.5' StrokeStartLineCap='Round' StrokeEndLineCap='Round' StrokeLineJoin='Round'/>
               </Border>
               <ControlTemplate.Triggers>

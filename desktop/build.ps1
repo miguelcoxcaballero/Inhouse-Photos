@@ -73,7 +73,7 @@ $publicDownloads = Join-Path $outDir 'public-downloads.zip'
 & (Join-Path $desktopRoot 'package-public-downloads.ps1') -OutFile $publicDownloads | Out-Null
 & $compilerExe /nologo /target:winexe /platform:x64 /optimize+ /utf8output /langversion:latest /deterministic /main:InhousePhotos.Program `
   "/out:$outDir\Inhouse-Photos-Server.exe" `
-  "/win32icon:$iconPath" "/resource:$brandPath,InhousePhotos.brand.xaml" `
+  "/win32icon:$iconPath" "/resource:$brandPath,InhousePhotos.brand.xaml" "/resource:$desktopRoot\Recuerdos.jpg,InhousePhotos.Recuerdos.jpg" `
   "/resource:$qrDll,InhousePhotos.QRCoder.dll" "/reference:$qrDll" `
   "/resource:$qrLicense,InhousePhotos.QRCoder-LICENSE.txt" `
   "/resource:$desktopRoot\storage.ps1,InhousePhotos.storage.ps1" `
@@ -91,7 +91,7 @@ $payloadHash = Join-Path $outDir 'payload.sha256'
 [IO.File]::WriteAllText($payloadHash,(Get-FileHash (Join-Path $outDir 'Inhouse-Photos-Server.exe') -Algorithm SHA256).Hash.ToLowerInvariant())
 & $compilerExe /nologo /target:winexe /platform:x64 /optimize+ /utf8output /langversion:latest /deterministic /main:InhousePhotos.SetupProgram `
   "/out:$outDir\Inhouse-Photos-Server-Setup.exe" "/win32icon:$iconPath" `
-  "/resource:$brandPath,InhousePhotos.brand.xaml" "/resource:$outDir\Inhouse-Photos-Server.exe,InhousePhotos.payload.exe" "/resource:$payloadHash,InhousePhotos.payload.sha256" `
+  "/resource:$brandPath,InhousePhotos.brand.xaml" "/resource:$desktopRoot\Recuerdos.jpg,InhousePhotos.Recuerdos.jpg" "/resource:$outDir\Inhouse-Photos-Server.exe,InhousePhotos.payload.exe" "/resource:$payloadHash,InhousePhotos.payload.sha256" `
   "/resource:$qrDll,InhousePhotos.QRCoder.dll" "/reference:$qrDll" `
   "/resource:$qrLicense,InhousePhotos.QRCoder-LICENSE.txt" `
   "/resource:$desktopRoot\storage.ps1,InhousePhotos.storage.ps1" `

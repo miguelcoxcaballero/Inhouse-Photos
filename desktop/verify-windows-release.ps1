@@ -184,7 +184,7 @@ if($FullInstallerPath){$hashLines+="$($manifest.FullInstallerSha256)  Inhouse-Ph
 [IO.File]::WriteAllText((Join-Path $BuildDirectory 'SHA256SUMS.txt'), ($hashLines -join "`n") + "`n", $utf8)
 $sourceHashes = [ordered]@{}
 $sourceFiles = @((Get-ChildItem -LiteralPath $PSScriptRoot -Filter '*.cs' -File).FullName)
-$sourceFiles += @('build.ps1', 'brand.xaml', 'storage.ps1', 'server-runtime-update.ps1', 'server-runtime-queue-handoff.cjs', 'package-public-downloads.ps1') | ForEach-Object { Join-Path $PSScriptRoot $_ }
+$sourceFiles += @('build.ps1', 'brand.xaml', 'Recuerdos.jpg', 'storage.ps1', 'server-runtime-update.ps1', 'server-runtime-queue-handoff.cjs', 'package-public-downloads.ps1') | ForEach-Object { Join-Path $PSScriptRoot $_ }
 foreach ($source in ($sourceFiles | Sort-Object)) { $sourceHashes[[IO.Path]::GetFileName($source)] = Get-LowerSha256 $source }
 $report = [ordered]@{
   version = $Version

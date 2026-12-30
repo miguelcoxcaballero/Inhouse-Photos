@@ -29,6 +29,8 @@ namespace InhousePhotos {
       var menu=new Forms.ContextMenuStrip();menu.Items.Add("Abrir Inhouse Photos",null,(s,e)=>Dispatcher.Invoke(BringToFront));
       menu.Items.Add("Salir del gestor",null,(s,e)=>Dispatcher.Invoke(()=>{if(busy||SystemUpdates.IsBusy){notice.Text="Espera a que termine la operación antes de salir.";return;}exitRequested=true;Close();}));
       tray.ContextMenuStrip=menu;tray.DoubleClick+=(s,e)=>Dispatcher.Invoke(BringToFront);
+      tray.BalloonTipClicked+=(s,e)=>Dispatcher.Invoke(BringToFront);
+      Activated+=(s,e)=>Dispatcher.BeginInvoke(new Action(OfferUpdate));
       Closing+=(s,e)=>{if((busy||monitorBusy||SystemUpdates.IsBusy)&&!updateClose){e.Cancel=true;notice.Text="Espera a que termine la operación antes de salir.";return;}if(!exitRequested){e.Cancel=true;Hide();}};
       Closed+=(s,e)=>{
         if(monitor!=null)monitor.Stop();lanMonitor?.Stop();lanDebounce?.Stop();
@@ -92,6 +94,7 @@ namespace InhousePhotos {
     }
     internal void BringToFront(){Show();WindowState=WindowState.Normal;Activate();}
     async Task Supervise() {
+      if(offeringUpdate)return;
       // Resume first: a durable intent deliberately blocks ordinary automatic
       // restarts and backups, but must never block its own continuation.
       if(!busy&&!monitorBusy&&!updatingManager&&backupCancellation==null&&prefs.Managed) {
@@ -115,8 +118,7 @@ namespace InhousePhotos {
           }catch(Exception ex){notice.Text="Actualizaciones remotas no disponibles: "+ex.Message;}
           try {await LanRoute.Publish(prefs);} catch { /* Public HTTPS remains available if LAN discovery cannot be published. */ }
           try {
-            var update=await SystemUpdates.Check(prefs);
-            if(update.Available&&String.IsNullOrWhiteSpace(notice.Text))notice.Text="Inhouse Photos "+update.LatestVersion+" disponible. Abre Ajustes para actualizar.";
+            await SystemUpdates.Check(prefs);
           }catch{ /* A GitHub outage never affects photos or backups. */ }
         }
         if(Backend.IsBackupDue()) {
@@ -148,7 +150,7 @@ namespace InhousePhotos {
         }
         retryAfter=DateTime.UtcNow.AddSeconds(45);
       }catch(Exception ex){notice.Text=ex.Message;retryAfter=DateTime.UtcNow.AddMinutes(2);}
-      finally{monitorBusy=false;}
+      finally{monitorBusy=false;if(!exitRequested)_=Dispatcher.BeginInvoke(new Action(OfferUpdate));}
     }
     internal static string OptionalDriveRoot(string path) {
       // .NET Framework throws for an empty path. A missing or malformed
@@ -210,7 +212,7 @@ namespace InhousePhotos {
         if(backupCancellation==null)return false;
         backupCancellation.Cancel();SetBackupProgress("Deteniendo la copia. Se conservarán los archivos ya copiados.");return true;
       }
-      if(busy||monitorBusy||updatingManager||ManagerUpdates.IsApplying||backupCancellation!=null)return false;
+      if(offeringUpdate||busy||monitorBusy||updatingManager||ManagerUpdates.IsApplying||backupCancellation!=null)return false;
       if(action=="system-update"||action=="runtime-update")return BeginSystemUpdate(false,true);
       if(SystemUpdates.BlocksOperations(prefs)||RuntimeUpdates.BlocksOperations(prefs))return false;
       if(action.StartsWith("backup/destination/",StringComparison.Ordinal)) {
@@ -340,7 +342,8 @@ namespace InhousePhotos {
       };
       var timer=new DispatcherTimer{Interval=TimeSpan.FromSeconds(1)};
       timer.Tick+=(sender,e)=>{if(!content.Children.Contains(row)){timer.Stop();return;}Refresh();};timer.Start();
-      _=RefreshInitially();
+      if(sampleLibrary){version.Text="Inhouse Photos "+Backend.Version;detail.Text="Inhouse Photos está actualizado.";}
+      else _=RefreshInitially();
       async Task RefreshInitially(){try{await SystemUpdates.Check(prefs);if(content.Children.Contains(row))Refresh();}catch{if(content.Children.Contains(row))detail.Text="No se pudo comprobar Inhouse Photos. Comprueba el ordenador.";}}
     }
     Task RenderManagement() {
@@ -387,10 +390,8 @@ namespace InhousePhotos {
       };
       // The Windows task query can take seconds; the Settings page stays usable
       // while the switch remains unavailable until its actual state is known.
-      _=RefreshStartupState();
-      RenderUsbConnection();
-      var web=Action("Ver conexión USB en la web",()=>{Open(Backend.CanonicalEndpoint(prefs.Endpoint)+"/descargas/servidor/");return Task.CompletedTask;},false,"external");
-      Ui.SetStyle(web,"Link");web.Margin=new Thickness(40,0,0,0);
+      if(sampleLibrary){startupState.Visibility=Visibility.Collapsed;auto.Visibility=Visibility.Visible;auto.IsChecked=true;}
+      else _=RefreshStartupState();
       Section("Biblioteca");
       if(prefs.Managed&&File.Exists(prefs.ReceiptPath)) {
         var receipt=Backend.Json.Deserialize<AdoptionReceipt>(File.ReadAllText(prefs.ReceiptPath));
@@ -405,6 +406,8 @@ namespace InhousePhotos {
         var detailActions=new StackPanel{Orientation=Orientation.Horizontal,Margin=new Thickness(0,12,0,0)};details.Children.Add(detailActions);
         while(content.Children.Count>detailsStart){var child=content.Children[detailsStart];content.Children.RemoveAt(detailsStart);((FrameworkElement)child).Margin=new Thickness(0,0,8,0);detailActions.Children.Add(child);}
         content.Children.Add(new Expander{Header="Informe y recuperación",Content=details,Margin=new Thickness(0,8,0,0)});
+      } else if(sampleLibrary) {
+        content.Children.Add(Ui.ListRow("photo","Biblioteca vinculada",prefs.Installation).Root);
       } else {
         var pending=Ui.ListRow("photo","Biblioteca pendiente de vincular","Antes de gestionar el arranque, comprobaremos la biblioteca y restauraremos una copia en una base de datos temporal aislada. No se detendrá el servidor original.");
         content.Children.Add(pending.Root);

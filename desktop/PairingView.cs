@@ -29,6 +29,7 @@ namespace InhousePhotos {
         var hint=Ui.Secondary("Guarda la dirección en Ajustes y pruébala desde el móvil con datos móviles para verificar el acceso exterior.");
         hint.Margin=new Thickness(0,12,0,0);hint.MaxWidth=520;hint.HorizontalAlignment=HorizontalAlignment.Left;content.Children.Add(hint);
         Action("Abrir Ajustes",()=>GoTo("Configuración"),true,"arrow").Margin=new Thickness(0,20,0,0);
+        RenderUsbConnection();
         return Task.CompletedTask;
       }
 
@@ -101,6 +102,7 @@ namespace InhousePhotos {
       steps.Children.Insert(0,guide);
       content.Children.Add(Ui.Columns(state,steps,300,48,640));
       RenderUsbConnection();
+      PlaceLink(content,"Ver conexión USB en la web",()=>{Open(address+"/descargas/servidor/");return Task.CompletedTask;},"external");
       RenderManualAddress(address);
       return Task.CompletedTask;
     }

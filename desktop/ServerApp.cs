@@ -269,10 +269,10 @@ namespace InhousePhotos {
       Ui.Apply(this);
       var workWidth=Math.Max(320,SystemParameters.WorkArea.Width-28);
       var workHeight=Math.Max(320,SystemParameters.WorkArea.Height-28);
-      Title="Inhouse Photos Server"; Width=Math.Min(1080,workWidth);Height=Math.Min(760,workHeight);
+      Title="Inhouse Photos"; Width=Math.Min(1080,workWidth);Height=Math.Min(760,workHeight);
       MinWidth=Math.Min(820,workWidth);MinHeight=Math.Min(560,workHeight);
       WindowStartupLocation=WindowStartupLocation.CenterScreen;
-      var root=new Grid{Background=Ui.Paper}; root.ColumnDefinitions.Add(new ColumnDefinition {Width=new GridLength(240)});root.ColumnDefinitions.Add(new ColumnDefinition());Content=root;
+      var root=new Grid{Background=Ui.Paper}; root.ColumnDefinitions.Add(new ColumnDefinition {Width=new GridLength(210)});root.ColumnDefinitions.Add(new ColumnDefinition());Content=root;
       var sidebarShell=new Border{Background=Ui.Sidebar,BorderBrush=Ui.Hairline,BorderThickness=new Thickness(0,0,1,0)};
       root.Children.Add(sidebarShell);
       var sidebar=new Grid{Margin=new Thickness(12,20,12,16)};sidebar.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});sidebar.RowDefinitions.Add(new RowDefinition());sidebar.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});sidebarShell.Child=sidebar;
@@ -282,19 +282,19 @@ namespace InhousePhotos {
       brandBlock.Children.Add(new Image{Source=Icon,Width=32,Height=32,VerticalAlignment=VerticalAlignment.Center});
       var brandWords=new StackPanel{Margin=new Thickness(10,0,0,0),VerticalAlignment=VerticalAlignment.Center};Grid.SetColumn(brandWords,1);
       var wordmark=Ui.Text("Inhouse Photos",15,Ui.Ink,true);wordmark.LineHeight=20;brandWords.Children.Add(wordmark);
-      var product=Ui.Caption("Servidor");product.LineHeight=16;brandWords.Children.Add(product);
+      var product=Ui.Caption("Este ordenador");product.LineHeight=16;brandWords.Children.Add(product);
       brandBlock.Children.Add(brandWords);Grid.SetRow(brandBlock,0);sidebar.Children.Add(brandBlock);
       var navigation=new StackPanel();
       AutomationProperties.SetName(navigation,"Navegación");
       var navScroll=new ScrollViewer{Content=navigation,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,Focusable=false};
       Grid.SetRow(navScroll,1);sidebar.Children.Add(navScroll);
-      var navLabels=new Dictionary<string,string>{{"Inicio","Resumen"},{"Conectar","Conectar móvil"},{"Protección","Copias"},{"Discos","Almacenamiento"},{"Configuración","Ajustes"}};
+      var navLabels=new Dictionary<string,string>{{"Inicio","Inicio"},{"Conectar","Conectar móvil"},{"Protección","Copias"},{"Discos","Almacenamiento"},{"Configuración","Ajustes"}};
       var navGlyphs=new Dictionary<string,string>{{"Inicio","home"},{"Conectar","phone"},{"Protección","shield"},{"Discos","drive"},{"Configuración","sliders"}};
       foreach(var name in new[]{"Inicio","Conectar","Protección","Discos","Configuración"}) {
-        var captured=name;var row=new Grid{MinHeight=36};
+        var captured=name;var row=new Grid{MinHeight=44};
         row.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(3)});row.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});row.ColumnDefinitions.Add(new ColumnDefinition());
         var rail=new Border{Width=3,Height=16,CornerRadius=new CornerRadius(1.5),Background=accent,Visibility=Visibility.Hidden,VerticalAlignment=VerticalAlignment.Center};row.Children.Add(rail);
-        var glyph=Ui.Icon(navGlyphs[name],16,Ui.Ink2);glyph.Margin=new Thickness(11,0,12,0);glyph.VerticalAlignment=VerticalAlignment.Center;Grid.SetColumn(glyph,1);row.Children.Add(glyph);
+        var glyph=Ui.Icon(navGlyphs[name],19,Ui.Ink2);glyph.Margin=new Thickness(11,0,12,0);glyph.VerticalAlignment=VerticalAlignment.Center;Grid.SetColumn(glyph,1);row.Children.Add(glyph);
         var title=new TextBlock{Text=navLabels[name],FontSize=14,VerticalAlignment=VerticalAlignment.Center,TextTrimming=TextTrimming.CharacterEllipsis};Grid.SetColumn(title,2);row.Children.Add(title);
         var button=new Button{Content=row,Style=Ui.StyleOf("Nav")};
         AutomationProperties.SetName(button,navLabels[name]);
@@ -350,17 +350,25 @@ namespace InhousePhotos {
     string PickFolder(){using(var dialog=new System.Windows.Forms.FolderBrowserDialog()){dialog.Description="Selecciona una carpeta";return dialog.ShowDialog()==System.Windows.Forms.DialogResult.OK?dialog.SelectedPath:null;}}
     bool Confirm(string message){return MessageBox.Show(this,message,"Inhouse Photos",MessageBoxButton.OKCancel,MessageBoxImage.Warning)==MessageBoxResult.OK;}
     void Open(string url){Process.Start(new ProcessStartInfo(url){UseShellExecute=true});}
-    internal void PreviewPage(string target) { if(!tabs.ContainsKey(target))throw new ArgumentException("Unknown preview page");page=target; }
+    bool sampleLibrary;
+    internal void PreviewPage(string target) {
+      if(!tabs.ContainsKey(target))throw new ArgumentException("Unknown preview page");
+      sampleLibrary=true;
+      prefs=new Preferences{Installation=@"D:\Inhouse Photos Library",Managed=true,ProjectName="preview",
+        LocalEndpoint="http://127.0.0.1:2283",Endpoint="http://127.0.0.1:2283",BackupDestination=""};
+      lastLocal=true;lastVerified=true;lastEndpoint=false;
+      page=target;
+    }
     // Preview only: shows the Copias page mid-copy without starting a copy.
     internal void PreviewBackupRunning() {prefs=Backend.Load();if(String.IsNullOrWhiteSpace(prefs.BackupDestination))prefs.BackupDestination=@"E:\";busy=true;backupCancellation=new CancellationTokenSource();backupProgressText="2 de 3 · Copiando fotos y vídeos nuevos…";page="Protección";}
     internal void PreviewMigration() {prefs=new Preferences{Installation=@"D:\Immich",Managed=false,Endpoint="",LocalEndpoint="http://127.0.0.1:2283"};busy=true;page="Inicio";}
     public async Task Render(){
       if(refreshing)return;
-      if(!busy)prefs=Backend.Load();
+      if(!busy&&!sampleLibrary)prefs=Backend.Load();
       if(!prefs.Managed)page="Inicio";
       var pageChanged=renderedPage!=null&&!String.Equals(renderedPage,page,StringComparison.Ordinal);
       try{
-        var library=prefs.Managed?Backend.Library(prefs):null;
+        var library=sampleLibrary?prefs.Installation:prefs.Managed?Backend.Library(prefs):null;
         sidebarLocation.Text=prefs.Managed?"Fotos en "+Path.GetPathRoot(library).TrimEnd('\\'):"Aún sin conectar";
         sidebarLocation.ToolTip=library??sidebarLocation.Text;
       }
@@ -375,12 +383,12 @@ namespace InhousePhotos {
       if(pageChanged)pageScroll.ScrollToTop();
       foreach(var item in tabs) {
         item.Value.IsEnabled=false;
-        item.Value.Visibility=prefs.Managed||item.Key=="Inicio"?Visibility.Visible:Visibility.Collapsed;
-        var selected=item.Key==page;
+        item.Value.Visibility=(prefs.Managed&&item.Key!="Discos")||item.Key=="Inicio"?Visibility.Visible:Visibility.Collapsed;
+        var selected=item.Key==page||(page=="Discos"&&item.Key=="Inicio");
         item.Value.Tag=selected?"Selected":null;
         navRails[item.Key].Visibility=selected?Visibility.Visible:Visibility.Hidden;
-        navTitles[item.Key].Foreground=selected?Ui.Ink:Ui.Ink2;
-        Ui.IconPath(navIcons[item.Key]).Stroke=selected?Ui.Ink:Ui.Ink2;
+        navTitles[item.Key].Foreground=selected?Ui.Accent:Ui.Ink2;
+        Ui.IconPath(navIcons[item.Key]).Stroke=selected?Ui.Accent:Ui.Ink2;
         if(selected)AutomationProperties.SetItemStatus(item.Value,"Página actual");else AutomationProperties.SetItemStatus(item.Value,"");
       }
       var pageRendered=false;

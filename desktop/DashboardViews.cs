@@ -78,6 +78,7 @@ namespace InhousePhotos {
       } catch {return false;}
     }
     DiskInfo LibraryDisk() {
+      if(sampleLibrary)return new DiskInfo{Root=@"D:\",Name="Fotos",Total=2000000000000L,Free=1280000000000L};
       var root=Path.GetPathRoot(Backend.Library(prefs));
       return Backend.Disks().FirstOrDefault(d=>String.Equals(d.Root,root,StringComparison.OrdinalIgnoreCase));
     }
@@ -185,24 +186,24 @@ namespace InhousePhotos {
     }
 
     Task RenderOverview() {
-      Heading("Resumen",null);
+      Heading("Mi biblioteca",null);
       var disk=default(DiskInfo);
       string diskIssue=null;
       try {disk=LibraryDisk();if(disk==null)diskIssue="No se encuentra el disco de tu biblioteca.";}
       catch(Exception ex){diskIssue=ex.Message;}
 
       // Status first: one sentence about the library and its one next action.
-      var hero=new Grid{Margin=new Thickness(0,0,0,24)};
+      var hero=new Grid();
       hero.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
       hero.ColumnDefinitions.Add(new ColumnDefinition());
       hero.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
       var mark=new Ui.StatusMark(44);mark.VerticalAlignment=VerticalAlignment.Center;
-      mark.Set(diskIssue!=null?Tone.Attention:lastLocal==true?(lastVerified==false?Tone.Attention:Tone.Good):lastLocal==false?Tone.Attention:Tone.Busy);
+      mark.Set(diskIssue!=null?Tone.Attention:lastLocal==true?(lastVerified==true?Tone.Good:lastVerified==false?Tone.Attention:Tone.Busy):lastLocal==false?Tone.Attention:Tone.Busy);
       hero.Children.Add(mark);
       var words=new StackPanel{Margin=new Thickness(16,0,16,0),VerticalAlignment=VerticalAlignment.Center};Grid.SetColumn(words,1);hero.Children.Add(words);
-      var state=Ui.Title(diskIssue!=null?"No encuentro el disco de tus fotos":lastLocal==true?(lastVerified==false?"Hay que verificar la biblioteca":"Tus fotos están disponibles"):lastLocal==false?"El servidor está detenido":"Comprobando el servidor…");
+      var state=Ui.Title(diskIssue!=null?"No encuentro el disco de tus fotos":lastLocal==true&&lastVerified==true?"Tus fotos están en este PC":lastLocal==false?"Tu biblioteca está en pausa":lastVerified==false?"Hay que verificar la biblioteca":"Comprobando tu biblioteca…");
       words.Children.Add(state);
-      var where=Ui.Secondary(diskIssue??(disk==null?"":"Fotos guardadas en el disco "+disk.Root.TrimEnd('\\')));where.Margin=new Thickness(0,2,0,0);words.Children.Add(where);
+      var where=Ui.Secondary(diskIssue??(disk==null?"":"Biblioteca en el disco "+disk.Root.TrimEnd('\\')));where.Margin=new Thickness(0,2,0,0);words.Children.Add(where);
       var actionHost=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};Grid.SetColumn(actionHost,2);hero.Children.Add(actionHost);
       var mainAction=PlaceAction(actionHost,"Comprobar servidor",async()=>{
         if(diskIssue!=null)await GoTo("Discos");
@@ -213,10 +214,10 @@ namespace InhousePhotos {
       mainAction.Margin=new Thickness(0);
       if(diskIssue!=null)Ui.SetCaption(mainAction,"Ver almacenamiento");
       else if(lastVerified==false)Ui.SetCaption(mainAction,"Volver a verificar");
-      else if(lastLocal==true)Ui.SetCaption(mainAction,"Abrir mis fotos","external");
+      else if(lastLocal==true&&lastVerified==true)Ui.SetCaption(mainAction,"Abrir mis fotos","external");
       else if(lastLocal==false)Ui.SetCaption(mainAction,"Iniciar servidor");
-      content.Children.Add(hero);
-      Divide();
+      content.Children.Add(new Border{Background=Ui.Surface,BorderBrush=Ui.Hairline,BorderThickness=new Thickness(1),
+        CornerRadius=new CornerRadius(24),Padding=new Thickness(22,26,22,26),Margin=new Thickness(0,0,0,12),Child=hero});
 
       var storage=NavigationRow("drive","Almacenamiento",
         disk==null?"Conecta el disco de la biblioteca":"Disco "+disk.Root.TrimEnd('\\')+" · "+Backend.Size(disk.Total)+" en total",
@@ -238,21 +239,19 @@ namespace InhousePhotos {
         backup.HasCompletedRecord&&!backupAtSelectedDestination?
         backup.FilesPresent?"La copia anterior sigue en "+Path.GetDirectoryName(backup.BackupFolder):"La copia anterior no está disponible":
         backup.FilesPresent?"Última: "+DateLabel(backup.CompletedUtc):
-        String.IsNullOrWhiteSpace(prefs.BackupDestination)?"Elige otra unidad, mejor en otro disco":"Todavía no hay una copia completa";
+        String.IsNullOrWhiteSpace(prefs.BackupDestination)?"Guarda otra copia en un segundo disco":"Todavía no hay una copia completa";
       var backupHealthy=backupAtSelectedDestination&&backup.FilesPresent&&!backupOld;
       NavigationRow(backupHealthy?"cloudDone":"cloud","Copia de seguridad",backupDetail,backupValue,backupHealthy?good:accent,"Protección");
       Divide();
 
       var localOnly=LocalOnlyEndpoint(prefs.Endpoint);
       var accessValue=localOnly?"Solo en este PC":String.IsNullOrWhiteSpace(prefs.Endpoint)?"Sin configurar":lastEndpoint==true?"Responde desde este PC":lastEndpoint==false?"No responde desde este PC":"Comprobando…";
-      var access=NavigationRow("phone","Acceso desde el móvil",localOnly?"La dirección actual solo funciona en este PC.":
+      var access=NavigationRow("phone","Acceso desde el móvil",localOnly?"Configura el acceso para conectar un teléfono.":
         String.IsNullOrWhiteSpace(prefs.Endpoint)?"Configura una dirección HTTPS para conectar el móvil.":"Prueba desde el móvil con datos móviles para verificar el acceso exterior.",
         accessValue,!localOnly&&lastEndpoint==true?good:lastEndpoint==null&&!localOnly&&!String.IsNullOrWhiteSpace(prefs.Endpoint)?Ui.Ink2:accent,"Conectar");
       var accessText=(TextBlock)access.Trailing.Children[0];
-      Divide();
-      RenderUsbConnection(true);
       var generation=++overviewGeneration;
-      RefreshOverviewHealth(generation,state,mark,mainAction,accessText,diskIssue==null);
+      if(!sampleLibrary)RefreshOverviewHealth(generation,state,mark,mainAction,accessText,diskIssue==null);
       return Task.FromResult(0);
     }
 
@@ -268,15 +267,15 @@ namespace InhousePhotos {
           var receipt=Backend.Json.Deserialize<AdoptionReceipt>(File.ReadAllText(prefs.ReceiptPath));
           Backend.AssertManagedIdentity(prefs,receipt.Containers,await Backend.InspectServer(prefs));
         }catch {verified=false;}
-        lastLocal=local;lastEndpoint=remote;lastVerified=verified;lastHealthCheck=DateTime.UtcNow;
         if(generation!=overviewGeneration||page!="Inicio")return;
-        state.Text=!diskReady?"No encuentro el disco de tus fotos":local?(verified?"Tus fotos están disponibles":"Hay que verificar la biblioteca"):"El servidor está detenido";
+        lastLocal=local;lastEndpoint=remote;lastVerified=verified;lastHealthCheck=DateTime.UtcNow;
+        state.Text=!diskReady?"No encuentro el disco de tus fotos":local?(verified?"Tus fotos están en este PC":"Hay que verificar la biblioteca"):"Tu biblioteca está en pausa";
         mark.Set(diskReady&&local&&verified?Tone.Good:Tone.Attention);
         if(!diskReady)Ui.SetCaption(action,"Ver almacenamiento");
         else if(local&&verified)Ui.SetCaption(action,"Abrir mis fotos","external");
         else Ui.SetCaption(action,local?"Volver a verificar":"Iniciar servidor");
         access.Text=LocalOnlyEndpoint(prefs.Endpoint)?"Solo en este PC":String.IsNullOrWhiteSpace(prefs.Endpoint)?"Sin configurar":remote?"Responde desde este PC":"No responde desde este PC";
-        access.Foreground=remote?good:accent;
+        access.Foreground=remote?good:LocalOnlyEndpoint(prefs.Endpoint)?Ui.Ink2:accent;
       } catch {if(generation==overviewGeneration&&page=="Inicio"&&diskReady){state.Text="No se pudo comprobar el servidor";mark.Set(Tone.Attention);}}
     }
 
@@ -458,14 +457,16 @@ namespace InhousePhotos {
 
     async Task RenderSettingsPage() {
       Heading("Ajustes",null);
-      var mobileTitle=Section("Dirección para el móvil","La dirección HTTPS de tu biblioteca.");mobileTitle.Margin=new Thickness(0,0,0,2);
+      AccountSettings();
+      var connection=Column();
+      connection.Children.Add(Ui.Secondary("Usa la dirección HTTPS de tu biblioteca."));
       var field=new Grid();
       field.ColumnDefinitions.Add(new ColumnDefinition());field.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
       var endpoint=new TextBox{Text=LocalOnlyEndpoint(prefs.Endpoint)?"":prefs.Endpoint??""};
       AutomationProperties.SetName(endpoint,"Dirección HTTPS para el móvil");
       field.Children.Add(endpoint);
       var saveHost=new StackPanel{Orientation=Orientation.Horizontal,Margin=new Thickness(8,0,0,0)};Grid.SetColumn(saveHost,1);field.Children.Add(saveHost);
-      var fieldMeasure=Ui.Constrain(field,640);fieldMeasure.Margin=new Thickness(0,12,0,0);content.Children.Add(fieldMeasure);
+      var fieldMeasure=Ui.Constrain(field,640);fieldMeasure.Margin=new Thickness(0,12,0,0);connection.Children.Add(fieldMeasure);
       PlaceAction(saveHost,"Comprobar y guardar",async()=>{
         var url=Backend.CanonicalEndpoint(endpoint.Text);
         if(LocalOnlyEndpoint(url))throw new IOException("Esta dirección solo funciona en este PC. Usa tu dominio HTTPS para el móvil.");
@@ -473,7 +474,8 @@ namespace InhousePhotos {
         prefs.Endpoint=url;Backend.Save(prefs);lastHealthCheck=DateTime.MinValue;
         notice.Text="Dirección guardada. Pruébala también desde el móvil con datos móviles.";
       },true).Margin=new Thickness(0);
-      var hint=Ui.Caption("Se comprueba desde este PC. Prueba el acceso exterior con datos móviles.");hint.Margin=new Thickness(0,8,0,0);content.Children.Add(hint);
+      var hint=Ui.Caption("Se comprueba desde este PC. Prueba el acceso exterior con datos móviles.");hint.Margin=new Thickness(0,8,0,0);connection.Children.Add(hint);
+      content.Children.Add(new Expander{Header="Dirección para el móvil",Content=connection,IsExpanded=LocalOnlyEndpoint(prefs.Endpoint)});
       await RenderManagement();
 
       var advanced=Column();

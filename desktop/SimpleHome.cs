@@ -32,9 +32,14 @@ namespace InhousePhotos {
     }
 
     Task RenderSimpleHome() {
-      Heading("Configura tu biblioteca","Tus fotos y cuentas no se mueven al conectar un servidor existente.");
+
       if(String.IsNullOrEmpty(prefs.Installation)) {
-        var existing=SetupCard("photo","Conectar mi servidor","Buscaremos la biblioteca que ya funciona en este ordenador. Podrás confirmar la carpeta antes de conectar nada.",true);
+        QuickStart();
+        if(File.Exists(NewServer.PendingFile)) {
+          PlaceLink(content,"Reanudar configuración manual",OpenAdvancedSetup);
+          return Task.CompletedTask;
+        }
+        var existing=SetupCard("photo","¿Ya tienes una biblioteca?","Conserva tus fotos y cuentas en su ubicación actual.",true);
         var existingActions=SetupActions(existing);
         var matchesPanel=new StackPanel{Margin=new Thickness(0,8,0,0)};
         SetupAction(existingActions,"Buscar mi biblioteca",async()=>{
@@ -44,7 +49,7 @@ namespace InhousePhotos {
           if(matches.Count==0){notice.Text="No hemos podido encontrarla automáticamente. Elige la carpeta donde está tu servidor; no se modificará nada al seleccionarla.";return;}
           notice.Text="Hay varias bibliotecas en este PC. Elige cuál quieres conectar:";
           foreach(var folder in matches){var selected=folder;SetupAction(matchesPanel,"Usar "+selected,async()=>{prefs.Installation=selected;Backend.Save(prefs);await Render();});}
-        },true);
+        });
         SetupAction(existingActions,"Elegir carpeta…",async()=>{
           var folder=PickFolder();if(folder==null)return;
           if(!File.Exists(Path.Combine(folder,"docker-compose.yml"))||!File.Exists(Path.Combine(folder,".env")))throw new IOException("Esa carpeta no contiene la configuración de un servidor compatible. No se ha cambiado nada.");
@@ -52,12 +57,8 @@ namespace InhousePhotos {
         });
         existing.Children.Add(matchesPanel);
 
-        var fresh=SetupCard("folder","Crear una biblioteca nueva","Elige dónde guardar las fotos y prepara un servidor nuevo. No modifica otra biblioteca existente.");
-        SetupAction(SetupActions(fresh),File.Exists(NewServer.PendingFile)?"Continuar configuración":"Crear biblioteca nueva",async()=>{
-          var wizard=new NewServerWindow{Owner=this};
-          if(wizard.ShowDialog()==true){prefs=wizard.Result;notice.Text="Tu biblioteca está preparada.";await Render();}
-        });
       } else {
+        Heading("Conecta tu biblioteca","Comprobaremos el servidor antes de conectar el gestor.");
         var found=SetupCard("folder","Biblioteca encontrada","Esta es la carpeta que vamos a comprobar. Puedes cambiarla antes de continuar.",true);
         var pathRow=new Grid{Margin=new Thickness(0,12,0,0)};
         pathRow.ColumnDefinitions.Add(new ColumnDefinition());pathRow.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
