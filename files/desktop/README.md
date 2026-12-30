@@ -23,7 +23,7 @@ phone. The page supports expiry and cancellation. Manual address-and-password
 connection remains available under a secondary disclosure. New-server setup
 stores its already-verified admin session for this flow when possible.
 
-## Manager 3.1.111
+## Manager 3.1.112
 
 Quick setup uses a fresh child directory and an automatically generated local
 administrator account. A pending choice survives a Docker or WSL restart.

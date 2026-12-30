@@ -51,10 +51,11 @@ namespace InhousePhotos {
       if(FirstProblem==null)FirstProblem=file+" · "+reason;
     }
     internal string Describe() {
-      var summary=Imported+" nuevos · "+Duplicates+" ya estaban en tu biblioteca";
-      if(Albums!=0)summary+=" · "+Albums+" álbumes";
+      var summary=Imported+(Imported==1?" nuevo":" nuevos")+" · "+Duplicates+
+        (Duplicates==1?" ya estaba en tu biblioteca":" ya estaban en tu biblioteca");
+      if(Albums!=0)summary+=" · "+Albums+(Albums==1?" álbum":" álbumes");
       if(Failures!=0)summary+=" · "+Failures+" sin completar";
-      if(Warnings!=0)summary+=" · "+Warnings+" avisos";
+      if(Warnings!=0)summary+=" · "+Warnings+(Warnings==1?" aviso":" avisos");
       return summary+(FirstProblem==null?"":"\n"+FirstProblem);
     }
   }
@@ -159,7 +160,6 @@ namespace InhousePhotos {
         form.Add(new StringContent(Iso(data.Taken??data.Created??item.FileTime)),"fileCreatedAt");
         form.Add(new StringContent(Iso(data.Modified??data.Taken??data.Created??item.FileTime)),"fileModifiedAt");
         form.Add(new StringContent("false"),"storageSaver");
-        form.Add(new StringContent(item.Name,Encoding.UTF8),"filename");
         if(data.Favorite)form.Add(new StringContent("true"),"isFavorite");
         if(data.Archived)form.Add(new StringContent("archive"),"visibility");
         // The explicit UTF-8 filename field carries the original name. The
@@ -171,6 +171,11 @@ namespace InhousePhotos {
           sidecar.Headers.ContentType=new MediaTypeHeaderValue("application/xml");
           form.Add(sidecar,"sidecarData","original"+ext+".xmp");
         }
+        // Immich reads earlier form fields while validating each file part.
+        // An early "filename" overrides even the sidecar's own .xmp extension,
+        // causing a 400 for every upload with metadata. Keep the UTF-8 field
+        // last so the final DTO still has the original name.
+        form.Add(new StringContent(item.Name,Encoding.UTF8),"filename");
         var receipt=await Request<ImportReceipt>(HttpMethod.Post,"/api/assets",form,token).ConfigureAwait(false);
         Guid id;
         if(!Guid.TryParseExact(receipt.id,"D",out id)||(receipt.status!="created"&&receipt.status!="duplicate"))
