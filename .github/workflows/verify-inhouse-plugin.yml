@@ -48,5 +48,8 @@ jobs:
           python3 vendor/inhouse-services-updater/auth/verify.py .
           node --test portal/downloads.test.mjs
           dotnet run --project desktop/tests/PhotoImports
+      - name: Apply the new plugin to three older hosts and compile their original import checks
+        if: runner.os == 'Linux'
+        run: python3 inhouse/tests/check_previous_host.py
       - name: Confirm that assembly left the checkout intact
         run: git diff --exit-code HEAD

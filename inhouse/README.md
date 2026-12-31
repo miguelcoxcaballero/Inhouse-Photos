@@ -23,6 +23,8 @@ La entrega conserva en el repositorio principal los flujos de CI, la documentaci
 
 ## Actualizar solo un componente
 
+Si tu repositorio contiene Inhouse 1.0.5, 1.0.6 o 1.0.7, actualiza primero la herramienta de composición. Desde una rama de trabajo limpia, copia `photos.py` del ZIP de la versión 1.0.8 en `inhouse/photos.py`. Revisa el cambio y confírmalo en Git. La herramienta actualizada usa los enlaces del catálogo de tu rama incluso cuando se añade una página nueva. La versión de Immich permanece fija.
+
 En estos ejemplos reemplaza la versión por una publicación disponible. Cada comando mantiene el otro componente fijado. La opción `--plugin-ref` admite el commit local de una nueva versión todavía en pruebas.
 
 ```sh
@@ -41,6 +43,8 @@ git diff --cached --stat
 ```
 
 Comprueba el código, las migraciones y los límites de los canales antes de confirmar el cambio. Tras confirmarlo ejecuta `python3 inhouse/photos.py verify` y las pruebas de plataforma. `propose` actualiza el archivo de versiones en el parche, conserva los artefactos y catálogos de publicación y no publica nada por sí mismo.
+
+Para repetir las pruebas de compatibilidad con los repositorios 1.0.5 a 1.0.7, ejecuta `python3 inhouse/tests/check_previous_host.py` tras `verify`. Necesitas Node y el SDK de .NET 8. El comando ensaya los parches en índices temporales, compila los proyectos de importación originales y comprueba las descargas. Si los tres commits ya están disponibles, añade `--offline`.
 
 ## Resolver una actualización de Immich
 

@@ -482,7 +482,7 @@ def stamp_only(repo, previous, current):
     return normalised[0][1] == 1 and normalised[0] == normalised[1]
 
 
-def portal_stamps(repo, previous, current):
+def portal_stamps(repo, previous, current, *, render=False):
     """Recognise only version, checksum and URL changes from the host's release receipts.
 
     Regenerate the exact public JS and HTML substitutions. A change to any
@@ -493,11 +493,13 @@ def portal_stamps(repo, previous, current):
         return {}
     locations = ("portal/", "downloads/public-site/")
     names = [root + path for root in locations for path in ("index.html", "servidor/index.html", "vincular.html", "download-catalogue.js")]
-    changed = [n for n in names if n in previous and n in current and current[n] != previous[n]
-               and previous[n].mode == current[n].mode == "100644"]
-    if not changed:
+    # On upgrade, render every incoming template, including newly added pages.
+    # On verify, accept only exact byte-for-byte substitutions in the checkout.
+    templates = [n for n in names if n in previous and previous[n].mode == "100644" and
+                 (render or n in current and current[n].mode == "100644" and previous[n] != current[n])]
+    if not templates:
         return {}
-    data = repo.blobs([current[n].oid for n in receipts] + [files[n].oid for files in (previous, current) for n in changed])
+    data = repo.blobs([current[n].oid for n in receipts] + [previous[n].oid for n in templates])
     try:
         windows, android = (json.loads(data[current[n].oid]) for n in receipts)
         win, apk = checked_version(windows["Version"]), checked_version(android["version"])
@@ -519,7 +521,7 @@ def portal_stamps(repo, previous, current):
     except (ValueError, TypeError, KeyError, AttributeError, Problem):
         return {}
     changes = {}
-    for name in changed:
+    for name in templates:
         if name.endswith(".js"):
             expected = js
         else:
@@ -536,13 +538,18 @@ def portal_stamps(repo, previous, current):
                                   rf'\g<1>{checksum}"', expected)
                 expected = re.sub(rf'(<small\b[^>]*\bdata-download-version="{platform}"[^>]*>)[^<]*</small>',
                                   rf'\g<1>{label}</small>', expected)
-        if expected.encode() == data[current[name].oid]:
+        raw = expected.encode()
+        if raw == data[previous[name].oid]:
+            continue
+        if render:
+            changes[name] = Entry("100644", repo.text("hash-object", "-w", "--stdin", data=raw))
+        elif repo.text("hash-object", "--stdin", data=raw) == current[name].oid:
             changes[name] = current[name]
     return changes
 
 
-def stamps(repo, previous, current):
-    changes = portal_stamps(repo, previous, current)
+def stamps(repo, previous, current, *, render=False):
+    changes = portal_stamps(repo, previous, current, render=render)
     key = "mobile/pubspec.yaml"
     if stamp_only(repo, previous.get(key), current.get(key)):
         changes[key] = current[key]
@@ -566,7 +573,7 @@ def delivery(repo, tree, source):
     projected = repo.files(tree)
     current = repo.files(repo.commit(source))
     metadata = differences(projected, current, lambda key: not application(key) and key not in ARTIFACTS)
-    metadata.update(stamps(repo, projected, current))
+    metadata.update(stamps(repo, projected, current, render=True))
     return repo.projected(tree, metadata)
 
 

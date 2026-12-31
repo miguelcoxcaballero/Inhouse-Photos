@@ -91,11 +91,13 @@ static partial class Tests {
     Check(delivery.Ready(opened.AddMinutes(3),default)==null&&delivery.Ready(opened.AddMinutes(10),default)==null,
       "keep the highest known part across directory changes");
     File.Copy(second,Part(2));
+    Check(!delivery.Unchanged(default),"no previous scan for the legacy diagnostic");
     Check(delivery.Ready(opened.AddMinutes(11),default)==null,"start stable interval");
     File.SetLastWriteTimeUtc(Part(1),opened.AddMinutes(12));
     Check(delivery.Ready(opened.AddMinutes(14),default)==null,"stability resets on write");
     var files=delivery.Ready(opened.AddMinutes(17),default);
     Check(files.SequenceEqual(new[]{Part(1),Part(2)})&&!delivery.MoreParts(default),"select exactly the new complete set");
+    Check(delivery.Unchanged(default),"earlier hosts can verify a completed delivery");
     using(var index=Takeout.Scan(files,default,null,true)) {
       Check(index.Matched==1&&index.Photos.Count==2&&index.Photos[0].Metadata().Favorite,"read a split mounted export");
     }
@@ -103,10 +105,12 @@ static partial class Tests {
     Check(same.Ready(opened.AddMinutes(2),default)==null&&same.Ready(opened.AddMinutes(6),default)==null,
       "do not import an existing recent export as new");
     File.Copy(first,Part(3)+".part");
+    Check(!delivery.Unchanged(default),"legacy diagnostic notices in-flight ZIPs");
     Check(delivery.MoreParts(default),"partial ZIP during upload reopens the waiting loop");
     File.Move(Part(3)+".part",Part(3));
     Check(delivery.MoreParts(default)&&delivery.Ready(opened.AddMinutes(19),default)==null,"late ZIP invalidates index");
     Check(delivery.Ready(opened.AddMinutes(22),default).Length==3&&!delivery.MoreParts(default),"wait for all three ZIPs");
+    Check(delivery.Unchanged(default),"legacy diagnostic sees the newly accepted revision");
     File.Copy(first,Part(4));
     Check(delivery.MoreParts(default),"append after saving");
     File.SetLastWriteTimeUtc(Part(2),opened.AddMinutes(12));

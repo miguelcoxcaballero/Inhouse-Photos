@@ -235,6 +235,24 @@ class Composer(unittest.TestCase):
         fresh = self.commit(receipts("3.1.111"))
         compare(self.repo, old, fresh)
         self.assertEqual(self.repo.files(delivery(self.repo, old, fresh)), self.repo.files(fresh))
+        # The new plugin changes layout and adds a download action. Keep its
+        # templates and use the older host's receipts for BOTH HTML and JS.
+        extension = receipts("3.1.111")
+        extension["portal/index.html"] += b"<main>New layout</main>"
+        extension["portal/servidor/index.html"] = extension["portal/vincular.html"]
+        revised = self.commit(extension)
+        replacement = delivery(self.repo, revised, old)
+        compare(self.repo, revised, self.repo.text("commit-tree", replacement, "-m", "trial"))
+        for path, content in extension.items():
+            self.assertEqual(self.repo.run("show", replacement + ":" + path).stdout,
+                             content.replace(b"3.1.111", b"3.1.105"))
+        # Invalid origins cannot be substituted, even when rendering a new page.
+        invalid = self.commit({"windows-server-update.json":
+                               receipts("3.1.105")["windows-server-update.json"].replace(b"github.com", b"example.org")})
+        safe = self.repo.files(delivery(self.repo, revised, invalid))
+        for path in ("portal/download-catalogue.js", "portal/index.html", "portal/servidor/index.html"):
+            self.assertEqual(safe[path], self.repo.files(revised)[path])
+        self.commit({**receipts("3.1.111"), "portal/servidor/index.html": None})
         bad = self.commit({"portal/index.html": receipts("3.1.111")["portal/index.html"] + b"<i>Another template</i>"})
         with self.assertRaisesRegex(Problem, "index.html"):
             compare(self.repo, old, bad)
