@@ -10,7 +10,7 @@ namespace InhousePhotos {
   public sealed partial class ImportWindow {
     void WholeLibrary() {
       ReleaseFiles();
-      Heading("Toda la biblioteca","Google Takeout prepara una copia con tus fotos y sus datos.");
+      Heading("Toda la biblioteca","Google Takeout conserva las fechas y ubicaciones disponibles.");
       Option("cloud","Conectar con Google","Recibir la copia en Drive",()=>{
         if(config==null)MountedDriveGuide();else DriveGuide();
       });
@@ -25,21 +25,29 @@ namespace InhousePhotos {
       Heading("Google Drive","En Google Takeout, elige «Añadir a Drive» y crea la exportación.");
       Choice(body,"Abrir Google Takeout",()=>SafeOpen(GooglePhotos.TakeoutUrl),"Primary","external");
       body.Children.Add(Ui.Divider(new Thickness(0,22,0,16)));
-      body.Children.Add(Ui.Secondary(error??"Cuando Google te avise, elige la carpeta Takeout de tu Drive."));
+      body.Children.Add(Ui.Secondary(error??"Cuando Google te avise, abre la copia con Drive para ordenadores."));
       var actions=new WrapPanel();body.Children.Add(actions);
-      Choice(actions,"Elegir carpeta",()=>{
-        var path=FolderPicker.Choose(this,"Google Drive → Mi unidad → Takeout",false);
-        if(path!=null)Scan(null,true,path);
-      },"Secondary","folder");
+      Choice(actions,"Buscar en Drive",SearchDrive,"Secondary","folder");
       Choice(actions,"Instalar Drive",()=>SafeOpen("https://www.google.com/drive/download/"),"Link","external");
-      var footer=new WrapPanel{Margin=new Thickness(0,12,0,0)};body.Children.Add(footer);
-      Choice(footer,"Volver",WholeLibrary,"Link");
-      Choice(footer,"Conectar sin instalar Drive",()=>Configure(true),"Link");
+      var footer=new DockPanel{Margin=new Thickness(0,20,0,0),LastChildFill=false};body.Children.Add(footer);
+      DockPanel.SetDock(Choice(footer,"Volver",WholeLibrary,"Link"),Dock.Left);
+      DockPanel.SetDock(Choice(footer,"Conexión directa",()=>Configure(true),"Link"),Dock.Right);
+    }
+
+    async void SearchDrive() {
+      string path=null;
+      await Run("Buscando la carpeta Takeout…",async token=>{
+        try {path=await Task.Run(()=>TakeoutDownloads.MountedDrive(token),token);}
+        catch(IOException){}catch(UnauthorizedAccessException){}
+        token.ThrowIfCancellationRequested();
+        if(path==null)path=FolderPicker.Choose(this,"Google Drive → Mi unidad → Takeout",false);
+        if(path==null)MountedDriveGuide();
+      });
+      if(path!=null)Scan(null,true,path);
     }
 
     void DriveGuide() {
-      Heading("Conectar con Google","Fotos buscará tu copia de Google Takeout en Drive.");
-      body.Children.Add(Ui.Secondary("Google pide permiso para leer todo tu Drive. Fotos solo busca los ZIP de Takeout y no modifica nada."));
+      Heading("Conectar con Google","Google pide permiso para leer todo tu Drive. Fotos solo busca los ZIP de Takeout y no modifica nada.");
       var actions=new WrapPanel{Margin=new Thickness(0,16,0,0)};body.Children.Add(actions);
       Choice(actions,"Continuar con Google",StartDrive,"Primary","external");
       Choice(actions,"Volver",WholeLibrary,"Link");
@@ -93,7 +101,7 @@ namespace InhousePhotos {
       Choice(body,"Ver Google Takeout",()=>SafeOpen(GooglePhotos.TakeoutUrl),"Link","external");
       return await drive.WaitForTakeout(previous,n=>{
         Dispatcher.Invoke(()=>{
-          if(!token.IsCancellationRequested)status.Text=n==0?"Google puede tardar varias horas.":"Comprobando "+ZipCount(n)+"…";
+          if(!token.IsCancellationRequested)status.Text=n<0?"Esperando conexión…":n==0?"Google puede tardar varias horas.":"Comprobando "+ZipCount(n)+"…";
         });
       },token);
     }
@@ -119,6 +127,7 @@ namespace InhousePhotos {
         try {
           using(var library=Client())
           using(var drive=new GooglePhotos(config,folder,wholeLibrary:true)) {
+            await PairingClient.VerifyLibrary(prefs,endpoint);
             await library.VerifyAccount(token);
             try {
               await Task.Run(()=>new GoogleLogin(config,drive,Open).Run(token),token);

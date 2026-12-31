@@ -76,7 +76,7 @@ jobs:
           gh release download server-v3.1.99 --repo $env:GITHUB_REPOSITORY --pattern Inhouse-Photos-Server-Setup.exe --dir $old
           if ($LASTEXITCODE) { throw 'Could not load previous installer' }
           $version=[Reflection.AssemblyName]::GetAssemblyName((Resolve-Path 'desktop/dist/Inhouse-Photos-Server.exe').Path).Version.ToString(3)
-          & .\desktop\verify-windows-release.ps1 -Version $version -PinnedRuntimeVersion 3.1.97 -SourceCommit $env:GITHUB_SHA -CurrentManagerInstallerPath (Join-Path $old 'Inhouse-Photos-Server-Setup.exe') -ManifestPath (Join-Path $env:RUNNER_TEMP 'test-windows-manifest.json')
+          & .\desktop\verify-windows-release.ps1 -Version $version -PinnedRuntimeVersion 3.1.113 -SourceCommit $env:GITHUB_SHA -CurrentManagerInstallerPath (Join-Path $old 'Inhouse-Photos-Server-Setup.exe') -ManifestPath (Join-Path $env:RUNNER_TEMP 'test-windows-manifest.json')
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:

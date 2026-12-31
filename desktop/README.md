@@ -54,7 +54,7 @@ and album memberships. Existing photos keep their metadata. A copy imported
 through the Google selector may lack geographic data. Prefer Takeout first
 for a complete library. The manager never deletes from Google Photos.
 
-Choose **Importar → Toda la biblioteca → Obtener mi copia** to open Google's Takeout export page. After saving the
+Choose **Importar → Toda la biblioteca → Usar archivos ZIP → Obtener mi copia** to open Google's Takeout export page. After saving the
 ZIP files, **Buscar en Descargas** identifies the newest dated Takeout series in
 the Windows Downloads folder. It checks for visible partial downloads and gaps in
 part numbers and reads only the Google Photos product. Compare the file count
@@ -63,9 +63,23 @@ from the files on disk. The manager only searches on request. It waits for
 confirmation before uploading. Manual ZIP and extracted-folder selection also
 work when the browser saves elsewhere or renames the files.
 
-The optional Picker requires a Google Cloud desktop OAuth client with Photos
-Picker API enabled. Import its downloaded JSON in the Windows prompt. The client
-configuration stays in current-user DPAPI. Google grants live only in memory.
+[Full-library import](GOOGLE.md) uses Google's Takeout delivery to Drive.
+On a PC with Drive for desktop, a user-initiated search checks for a single
+mounted Takeout folder or asks for a folder. The optional direct flow requires
+a desktop OAuth client with Google Drive API enabled. Google Photos Picker
+uses the same client with the Picker API enabled. Each flow requests only
+its own read-only permission. The Drive scope allows reading the whole
+Drive. The product limits queries to owned, non-trashed Takeout filenames
+and only downloads the selected archive series. It never follows redirects
+with the bearer grant or edits Drive or Google Photos.
+
+The direct flow can wait up to seven days in the foreground for a new export.
+Takeout does not expose a final part count. The importer checks consecutive
+parts, stability for a new delivery, Drive blob sizes and checksums, and the
+inventory after download and upload. A later partial delivery can safely be
+imported again. Private temporary handles are closed on every exit path.
+The client configuration stays in current-user DPAPI. Google grants live
+only in memory.
 The canonical login module is pinned by the separate inhouse-oauth.lock.json.
 Run the integration checks with Node 22 and .NET 8 using
 `dotnet run --project desktop/tests/PhotoImports`. These tests use a loopback

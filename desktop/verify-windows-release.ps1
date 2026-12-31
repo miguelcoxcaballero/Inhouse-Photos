@@ -191,7 +191,7 @@ if ($fixtures.Count -eq 0 -and -not $SkipInstallationVerification) {
   }
 }
 
-$notes = 'Galería renovada y conexión del móvil más sencilla.'
+$notes = 'Nueva galería e importación completa desde Google Takeout.'
 $notes = [Regex]::Unescape($notes)
 $manifest = [ordered]@{
   Version = $Version

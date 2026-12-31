@@ -6,7 +6,7 @@
 
 - **Abrir Fotos** muestra la galería. En el primer acceso, comprueba los seis dígitos.
 - **[Conectar móvil](https://github.com/miguelcoxcaballero/Inhouse-Photos/blob/main/desktop/CONEXION.md)** muestra el QR. Si no tienes una dirección, puedes usar Tailscale.
-- **Importar → Toda la biblioteca** abre Google Takeout. Guarda todos los ZIP y pulsa **Buscar en Descargas**. Comprueba que el número de archivos coincide con el aviso de Google.
+- **Importar → Toda la biblioteca → [Conectar con Google](https://github.com/miguelcoxcaballero/Inhouse-Photos/blob/main/desktop/GOOGLE.md)** trae la copia de Google Takeout desde Drive. Si ya descargaste los ZIP, elige **Usar archivos ZIP**.
 - **Elegir fotos y vídeos** usa el selector de Google en modo de solo lectura. Necesita configurar un cliente de Google una vez. Google omite la ubicación en esta opción.
 
 La actualización incluye el motor 3.1.113 y conserva el esquema de datos de 3.1.97.

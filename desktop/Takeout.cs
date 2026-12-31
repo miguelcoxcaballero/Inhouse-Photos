@@ -16,6 +16,33 @@ namespace InhousePhotos {
       @"\Atakeout-(?<date>[0-9]{8}T[0-9]{6}Z)(?:-(?<set>[0-9]{1,6}))?-(?<part>[0-9]{3,5})\.zip(?<partial>\.crdownload|\.part|\.download|\.tmp)?\z",
       RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
 
+    // Only consider the standard mounted Google Drive, on demand. Users
+    // with a custom mount or several accounts choose a folder themselves.
+    internal static string MountedDrive(CancellationToken token) {
+      var candidates=new List<string>();
+      foreach(var drive in DriveInfo.GetDrives()) {
+        token.ThrowIfCancellationRequested();
+        try {
+          if(drive.DriveType!=DriveType.Fixed||!drive.IsReady||
+             !drive.VolumeLabel.Equals("Google Drive",StringComparison.OrdinalIgnoreCase))continue;
+          candidates.Add(drive.RootDirectory.FullName);
+        } catch(IOException){}catch(UnauthorizedAccessException){}
+      }
+      return MountedFolder(candidates);
+    }
+    internal static string MountedFolder(IEnumerable<string> roots) {
+      string result=null;
+      foreach(var root in roots)foreach(string label in new[]{"My Drive","Mi unidad"}) {
+        string home=Path.Combine(root,label),takeout=Path.Combine(home,"Takeout");
+        if(!Directory.Exists(home)||!Directory.Exists(takeout))continue;
+        if((File.GetAttributes(home)&FileAttributes.ReparsePoint)!=0||
+           (File.GetAttributes(takeout)&FileAttributes.ReparsePoint)!=0)continue;
+        if(result!=null&&!string.Equals(result,takeout,StringComparison.OrdinalIgnoreCase))return null;
+        result=takeout;
+      }
+      return result;
+    }
+
     internal static string[] Latest(string directory,CancellationToken token) {
       token.ThrowIfCancellationRequested();
       if(!Directory.Exists(directory)||(File.GetAttributes(directory)&FileAttributes.ReparsePoint)!=0)

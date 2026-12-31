@@ -151,9 +151,21 @@ namespace InhousePhotos {
     internal async Task<DriveBatch> WaitForTakeout(DriveBatch previous,Action<int> progress,CancellationToken token) {
       var arrival=new DriveArrival(previous);
       var until=DateTime.UtcNow.AddDays(7);
+      int failures=0;
       while(DateTime.UtcNow<until) {
         token.ThrowIfCancellationRequested();
-        var next=await LatestTakeout(token).ConfigureAwait(false);
+        DriveBatch next;
+        try {
+          next=await LatestTakeout(token).ConfigureAwait(false);
+          failures=0;
+        } catch(Exception ex) when(ex is HttpRequestException||ex is OperationCanceledException) {
+          token.ThrowIfCancellationRequested();
+          if(++failures>40)throw new StopImport("No se puede conectar con Drive. Vuelve a intentarlo cuando tengas conexión.");
+          arrival=new DriveArrival(previous);
+          progress?.Invoke(-1);
+          await Task.Delay(TimeSpan.FromSeconds(45),token).ConfigureAwait(false);
+          continue;
+        }
         if(arrival.Ready(next,DateTime.UtcNow))return next;
         progress?.Invoke(next!=null&&(previous==null||next.Created>previous.Created)?next.Files.Length:0);
         await Task.Delay(TimeSpan.FromSeconds(45),token).ConfigureAwait(false);

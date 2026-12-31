@@ -75,6 +75,14 @@ static partial class Tests {
   }
 
   static async Task DriveChecks(string root,string first,string second) {
+    var mount=Directory.CreateDirectory(Path.Combine(root,"drive-mounted")).FullName;
+    var another=Directory.CreateDirectory(Path.Combine(root,"drive-other")).FullName;
+    Directory.CreateDirectory(Path.Combine(mount,"private","Takeout"));
+    Check(TakeoutDownloads.MountedFolder(new[]{mount})==null,"do not search arbitrary folders");
+    var approved=Directory.CreateDirectory(Path.Combine(mount,"Mi unidad","Takeout")).FullName;
+    Check(TakeoutDownloads.MountedFolder(new[]{mount})==approved,"Drive for desktop, Spanish mount");
+    Directory.CreateDirectory(Path.Combine(another,"My Drive","Takeout"));
+    Check(TakeoutDownloads.MountedFolder(new[]{mount,another})==null,"ask instead of guessing between accounts");
     var folder=Directory.CreateDirectory(Path.Combine(root,"drive-staging")).FullName;
     var bytes=new[]{File.ReadAllBytes(first),File.ReadAllBytes(second)};
     var api=new DriveApi(bytes){Interrupted=true};
