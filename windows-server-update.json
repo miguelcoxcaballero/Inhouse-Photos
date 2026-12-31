@@ -2,7 +2,7 @@
     "Version":  "3.1.113",
     "InstallerUrl":  "https://github.com/miguelcoxcaballero/Inhouse-Photos/releases/download/server-v3.1.113/Inhouse-Photos-Server-Setup.exe",
     "Sha256":  "ad74bf66edc928646f09c6c998fda19f05b5d5d76a257bd6f47929c479d36993",
-    "Notes":  "Nueva galerÃ­a e importaciÃ³n completa desde Google Takeout.",
+    "Notes":  "Importa toda tu biblioteca de Google Fotos.",
     "FullInstallerUrl":  "https://github.com/miguelcoxcaballero/Inhouse-Photos/releases/download/server-v3.1.113/Inhouse-Photos-Server-Full-Setup.exe",
     "FullInstallerSha256":  "6bd80b9a1bc809338399134f88ed26447f92889b292b2806760abe7d37766c9f"
 }
