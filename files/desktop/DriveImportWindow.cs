@@ -38,10 +38,30 @@ namespace InhousePhotos {
       body.Children.Add(Ui.Secondary(error??(home==null?"Usa Drive para ordenadores para abrir la copia.":"Fotos esperará la copia en Drive y la guardará en este PC.")));
       var actions=new WrapPanel();body.Children.Add(actions);
       Choice(actions,home==null?"Buscar en Drive":"Usar una copia anterior",SearchDrive,"Secondary","folder");
-      if(home==null)Choice(actions,"Instalar Drive",()=>SafeOpen("https://www.google.com/drive/download/"),"Link","external");
+      if(home==null)Choice(actions,"Instalar Drive",InstallDrive,"Link","external");
       var footer=new DockPanel{Margin=new Thickness(0,20,0,0),LastChildFill=false};body.Children.Add(footer);
       DockPanel.SetDock(Choice(footer,"Volver",WholeLibrary,"Link"),Dock.Left);
       if(config==null)DockPanel.SetDock(Choice(footer,"Conexión directa",()=>Configure(true),"Link"),Dock.Right);
+    }
+    async void InstallDrive() {
+      if(!SafeOpen("https://www.google.com/drive/download/"))return;
+      await Run("Instala Drive para ordenadores e inicia sesión con la cuenta de Google Fotos.",async token=>{
+        // Look only for a single standard mount. A newly installed Drive is
+        // never an instruction to import anything without another click.
+        status.Text="Esperando a Google Drive…";
+        try {
+          var until=DateTime.UtcNow.AddMinutes(15);
+          while(DateTime.UtcNow<until) {
+            string home=null;
+            try {home=await Task.Run(()=>TakeoutDownloads.MountedHome(token),token);}
+            catch(IOException){}catch(UnauthorizedAccessException){}
+            token.ThrowIfCancellationRequested();
+            if(home!=null){MountedDriveGuide(null,home);return;}
+            await Task.Delay(TimeSpan.FromSeconds(4),token);
+          }
+          MountedDriveGuide("Si ya tienes Drive, pulsa «Buscar en Drive».");
+        } catch(OperationCanceledException) when(token.IsCancellationRequested) {MountedDriveGuide();}
+      });
     }
     async void StartMounted(string home) {
       string endpoint=prefs.LocalEndpoint;

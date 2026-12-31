@@ -16,6 +16,9 @@ namespace InhousePhotos {
     public string id {get;set;}
     public string status {get;set;}
   }
+  public sealed class LibraryStatistics {
+    public long? total {get;set;}
+  }
   public sealed class ImportUser {
     public string id {get;set;}
     public string email {get;set;}
@@ -137,6 +140,12 @@ namespace InhousePhotos {
           throw new StopImport("Se ha interrumpido la conexión con la biblioteca. Puedes reanudar la importación.");
         }
       }
+    }
+    // The home screen only needs aggregate counts, not filenames or images.
+    internal async Task<bool?> HasPhotos(CancellationToken token) {
+      var stats=await Request<LibraryStatistics>(HttpMethod.Get,"/api/assets/statistics?isTrashed=false",null,token).ConfigureAwait(false);
+      if(!stats.total.HasValue||stats.total.Value<0)return null;
+      return stats.total.Value>0;
     }
     internal async Task<string> VerifyAccount(CancellationToken token) {
       var account=await Request<ImportUser>(HttpMethod.Get,"/api/users/me",null,token).ConfigureAwait(false);

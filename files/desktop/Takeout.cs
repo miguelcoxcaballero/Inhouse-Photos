@@ -216,6 +216,42 @@ namespace InhousePhotos {
       } catch {index.Dispose();throw;}
     }
 
+    // A browser download from photos.google.com may be a single original
+    // or a ZIP of the selection. Never enumerate the rest of Downloads.
+    internal static string SelectionFilter {get{
+      return "Fotos, vídeos y archivos ZIP|*.zip;"+string.Join(";",Supported.OrderBy(ext=>ext,StringComparer.Ordinal).Select(ext=>"*."+ext));
+    }}
+    internal static Takeout Selection(IEnumerable<string> paths,CancellationToken token,Action<int> count=null) {
+      var index=new Takeout(token,count,false);
+      try {
+        var singles=new List<PhotoSource>();
+        foreach(var input in paths) {
+          token.ThrowIfCancellationRequested();
+          var path=Path.GetFullPath(input);
+          var info=new FileInfo(path);
+          if(!info.Exists||LinkAt(path))throw new IOException("Elige archivos descargados en este PC.");
+          if(path.EndsWith(".zip",StringComparison.OrdinalIgnoreCase)){index.Archive(path);continue;}
+          var name=CleanName(info.Name);
+          if(name==null||!Media(name)||info.Length<=0)throw new IOException("Elige fotos, vídeos o un archivo ZIP.");
+          if(!index.visited.Add(path))continue;
+          if(++index.entries>MaxEntries)throw new IOException("Elige los archivos en varios grupos.");
+          var length=info.Length;
+          var modified=info.LastWriteTimeUtc;
+          index.Bytes=checked(index.Bytes+length);
+          singles.Add(new PhotoSource{Name=name,Length=length,FileTime=modified,Open=()=>{
+            var file=new FileInfo(path);
+            if(!file.Exists||LinkAt(path)||file.Length!=length||file.LastWriteTimeUtc!=modified)
+              throw new IOException("El archivo ha cambiado. Vuelve a elegirlo.");
+            return new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read,65536,FileOptions.SequentialScan);
+          }});
+        }
+        // Keep a ZIP's sidecars away from unrelated loose files with the same name.
+        index.Link();
+        index.photos.AddRange(singles);
+        return index;
+      } catch {index.Dispose();throw;}
+    }
+
     // The caller retains each private, delete-on-close handle until the
     // upload finishes. Never reopen a path supplied by a cloud response.
     internal static Takeout FromDrive(IEnumerable<Stream> archives,CancellationToken token,Action<int> count=null) {

@@ -31,7 +31,7 @@
     "services": 24,
     "translations": 70,
     "web": 68,
-    "windows": 123
+    "windows": 124
   },
   "files": [
     {
@@ -77,7 +77,7 @@
     {
       "mode": "100644",
       "path": "desktop/DashboardViews.cs",
-      "sha256": "ac0b7d1133fe42863d58e8babc40fb00079c388e28c50b836de66b02f5b0f1d7"
+      "sha256": "852e40a7d4abd49c5881d3a3a95cddbeafce7bd0278841b2406daf6dfc4b1eac"
     },
     {
       "mode": "100644",
@@ -92,7 +92,7 @@
     {
       "mode": "100644",
       "path": "desktop/DriveImportWindow.cs",
-      "sha256": "dc524766fb25b8274f0b4de755d72356696cf3685c21954fef75d9c8b1557fd4"
+      "sha256": "68ae7b61183f096ec8124ece2e37278b7ef87069f923ad4689c54d19424a5d98"
     },
     {
       "mode": "100644",
@@ -112,7 +112,7 @@
     {
       "mode": "100644",
       "path": "desktop/GOOGLE.md",
-      "sha256": "979f144560c2912f3315ed36efc86b185ad6a6e1f92f84f6e48469ff8bd97869"
+      "sha256": "b6b7047956e6599cc93722ef83d6bfc37c13719d02c59eaac372cfeb14261c38"
     },
     {
       "mode": "100644",
@@ -137,12 +137,12 @@
     {
       "mode": "100644",
       "path": "desktop/ImmichImports.cs",
-      "sha256": "f2cfa868a4d8b2c9a84eada0c0da77486448f927df69b84a1af2a43a0fef7f80"
+      "sha256": "e1e0403e0634b5adda4f024325e3c2a220c0787332c3ea81b4e10bc9776f7359"
     },
     {
       "mode": "100644",
       "path": "desktop/ImportWindow.cs",
-      "sha256": "a737333cab600ea9ec45fe6b03a244f292d5e3822c3c057147241b4a3a0c92f2"
+      "sha256": "66435e451968954172f0210d0728aa7a7988e94860de1dd3dbf6ab95e4fa7f83"
     },
     {
       "mode": "100644",
@@ -157,7 +157,7 @@
     {
       "mode": "100644",
       "path": "desktop/ManagedServer.cs",
-      "sha256": "f5dbbf301eb1acf5d743264a565b0b44de5976af5cee6e69bfb48fbb015ec398"
+      "sha256": "0c52d0c8a4cf85806543fbb50486d6c398301ee9e23b9d2bafea97678c3d2a14"
     },
     {
       "mode": "100644",
@@ -222,7 +222,7 @@
     {
       "mode": "100644",
       "path": "desktop/README.md",
-      "sha256": "7e50e990cd9c4dc3ad93564cadee641d8ad37784c59984ba3c66b7ab528c8464"
+      "sha256": "c787307121d4310d7906a8be363e3c222c85087d8fc6636091ea97fe6fa420c6"
     },
     {
       "mode": "100644",
@@ -333,6 +333,11 @@
       "mode": "100644",
       "path": "desktop/RELEASE-3.1.113.md",
       "sha256": "c555f38b77f67e5b3ce8b26ee578adba7af361cb452e3d17429f95ac60ddf5a1"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/RELEASE-3.1.114.md",
+      "sha256": "4fa206a444390257f3b828a690a4fc78ece349a1f0c4597622432a7be720c603"
     },
     {
       "mode": "100644",
@@ -467,7 +472,7 @@
     {
       "mode": "100644",
       "path": "desktop/ServerApp.cs",
-      "sha256": "e7db9d56490c953d51fd76dd7ccc5b91201b89aff98dd88b9f221cdc70508304"
+      "sha256": "1a5ee8e692e00ebc4be9e7717558719cbbdc8f11be43f6b41bc0a502d33fc0be"
     },
     {
       "mode": "100644",
@@ -492,7 +497,7 @@
     {
       "mode": "100644",
       "path": "desktop/Takeout.cs",
-      "sha256": "9263613bcf4742d8bc08bbdb54a1d8fea59f8cd3634ff4b9007463283447b970"
+      "sha256": "095451eeb94b7a032163fc4d822f65681e421ca6d91f230ef2abe3b5c101d1b8"
     },
     {
       "mode": "100644",
@@ -637,12 +642,12 @@
     {
       "mode": "100644",
       "path": "desktop/tests/PhotoImports/Program.cs",
-      "sha256": "96b0313effe4ee3a89a35b21d2e08754f85911ab2dbb9a6edf9a55fc69dc57ef"
+      "sha256": "d7dc10aef8c880a6948241fdc28b77676f843d107627ac9b7e5fe25bbf249e71"
     },
     {
       "mode": "100644",
       "path": "desktop/tests/PhotoImports/TakeoutChecks.cs",
-      "sha256": "a09f8684cca5358b6d247b9d5619341b297fb5060a4682d245da9f2ec059545c"
+      "sha256": "6526c998198cbc0a7ff7c7173d571eb0aa0ca4cfc67c2a877e8ace05440f1970"
     },
     {
       "mode": "100644",
@@ -657,7 +662,7 @@
     {
       "mode": "100644",
       "path": "desktop/verify-windows-release.ps1",
-      "sha256": "9c98de237dd4f1c1a72a9a76d3428e8a92ebbb1f3d7ba6d47fa580e17eb34f45"
+      "sha256": "2e6e77f380a674a4f684721e492391767f6c3bcf794661d3044ad96df018dc89"
     },
     {
       "mode": "100644",
@@ -752,7 +757,7 @@
     {
       "mode": "100644",
       "path": "downloads/public-site/index.html",
-      "sha256": "fcb931114e18329a9b76062b132aad7afc6f7d0f3161c5941bdc8827fac39bda"
+      "sha256": "5d540868235d78ff2a1e98f04b0fe42e918297f09faa681df9eab9500b6ec226"
     },
     {
       "mode": "100644",
@@ -777,7 +782,7 @@
     {
       "mode": "100644",
       "path": "downloads/public-site/privacidad/index.html",
-      "sha256": "91bb8e11c721e59243b6b04b77bbe78af2b55de9fea987535eebdcc36b5f78fb"
+      "sha256": "23375d1a264d03ab93266fee88c054b113d4f85cd10ce6e4563caac0b1eaf366"
     },
     {
       "mode": "100644",
@@ -2137,7 +2142,7 @@
     {
       "mode": "100644",
       "path": "portal/index.html",
-      "sha256": "fcb931114e18329a9b76062b132aad7afc6f7d0f3161c5941bdc8827fac39bda"
+      "sha256": "5d540868235d78ff2a1e98f04b0fe42e918297f09faa681df9eab9500b6ec226"
     },
     {
       "mode": "100644",
@@ -2162,7 +2167,7 @@
     {
       "mode": "100644",
       "path": "portal/privacidad/index.html",
-      "sha256": "91bb8e11c721e59243b6b04b77bbe78af2b55de9fea987535eebdcc36b5f78fb"
+      "sha256": "23375d1a264d03ab93266fee88c054b113d4f85cd10ce6e4563caac0b1eaf366"
     },
     {
       "mode": "100644",
@@ -2561,7 +2566,7 @@
     "web/src/routes/admin/system-settings/NewVersionCheckSettings.svelte",
     "web/static/feature-panel.png"
   ],
-  "source": "8093f0d8de3d147b953c41974d09cfc7d2ce180f",
-  "tree": "00f3c6be20b60f66e9ed990b4d58d4a91092f248",
-  "version": "1.0.5"
+  "source": "51fb8ded8ae0250613a7eca5793c40311002a54c",
+  "tree": "8a7de5bdde51e8a09e3daa80be9523d966dadfee",
+  "version": "1.0.6"
 }
