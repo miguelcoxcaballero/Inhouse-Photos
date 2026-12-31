@@ -167,6 +167,8 @@ try
       "Capture time from selection");
   var remoteCopy = await http.GetByteArrayAsync("api/assets/" + selected.GetProperty("id").GetString() + "/original");
   Check(webp.SequenceEqual(remoteCopy), "Downloaded Picker selection equals fixture bytes");
+  if (Environment.GetEnvironmentVariable("INHOUSE_BATCH_FIXTURES") is string fixtures)
+    await LibraryBatch.Verify(fixtures, temp.FullName, config, http, client);
   Console.WriteLine("Live test passed");
 }
 finally

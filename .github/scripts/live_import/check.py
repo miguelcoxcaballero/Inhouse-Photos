@@ -2,7 +2,9 @@
 
 Docker creates a fresh, random Compose project for the test. There is no
 parameter for connecting to an existing library and no Google credentials.
+Pass --batch to also test a multi-page album and a video (requires FFmpeg).
 """
+import argparse
 import hashlib
 import json
 import os
@@ -111,7 +113,23 @@ def pull_dependencies(compose, directory, environment):
             result.check_returncode()
 
 
+def batch_files(directory):
+    # Generated test patterns, no external media or accounts.
+    media = directory / "fixtures"
+    media.mkdir()
+    ffmpeg = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-f", "lavfi",
+              "-i", "testsrc=size=128x96:rate=10", "-threads", "1"]
+    subprocess.run([*ffmpeg, "-frames:v", "209", "-q:v", "2", "sample-%03d.jpg"],
+                   cwd=media, check=True, timeout=30)
+    subprocess.run([*ffmpeg, "-t", "1", "-pix_fmt", "yuv420p", "-an", "sample.mp4"],
+                   cwd=media, check=True, timeout=30)
+    return media
+
+
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--batch", action="store_true", help="Exercise multiple album batches and video metadata")
+    batch = parser.parse_args().batch
     with tempfile.TemporaryDirectory(prefix="inhouse-import-") as folder:
         directory = Path(folder)
         image = runtime(directory)
@@ -121,6 +139,9 @@ def main():
         compose = ["docker", "compose", "--project-name", project, "--file", str(spec)]
         environment = {k: v for k, v in os.environ.items() if not k.startswith("COMPOSE_") and k != "GH_TOKEN"}
         environment["DB_PASSWORD"] = secrets.token_hex(32)
+        environment.pop("INHOUSE_BATCH_FIXTURES", None)
+        if batch:
+            environment["INHOUSE_BATCH_FIXTURES"] = str(batch_files(directory))
         pull_dependencies(compose, directory, environment)
         try:
             subprocess.run([*compose, "up", "--pull", "never", "-d", "--wait", "--wait-timeout", "300"],
@@ -133,7 +154,7 @@ def main():
             args = ["dotnet", "run", "--project", str(HERE / "Live.csproj"), "--", match[1],
                     str(DESKTOP / "Recuerdos.jpg"), str(ROOT / "portal" / "recuerdos.webp")]
             environment["INHOUSE_ISOLATED_IMPORT"] = "1"
-            subprocess.run(args, cwd=ROOT, env=environment, timeout=300, check=True)
+            subprocess.run(args, cwd=ROOT, env=environment, timeout=720 if batch else 300, check=True)
         finally:
             # Only the project just created above. No external volumes or mounts.
             subprocess.run([*compose, "down", "--volumes", "--timeout", "15"],
