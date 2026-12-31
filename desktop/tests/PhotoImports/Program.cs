@@ -32,7 +32,9 @@ static partial class Tests {
   const string AlbumId="8354598c-57ec-4103-a47a-3440ff1055b7";
 
   sealed class LibraryApi:HttpMessageHandler {
-    public int Uploaded,Created,Added;
+    public int Uploaded,Created,Added,Attempts;
+    public string Fault,Draft,CurrentTitle;
+    public CancellationTokenSource Cancel;
     public string Statistics="{}";
     public bool Shared,SignIn,Redirect,FromGoogle;
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken token) {
@@ -42,21 +44,50 @@ static partial class Tests {
       HttpResponseMessage Response(string json)=>new(HttpStatusCode.OK){Content=new StringContent(json,Encoding.UTF8,"application/json")};
       if(SignIn)return new HttpResponseMessage(HttpStatusCode.Unauthorized);
       if(Redirect)return new HttpResponseMessage(HttpStatusCode.Found);
-      string album="{\"id\":\""+AlbumId+"\",\"albumName\":\"Vacaciones\",\"shared\":"+(Shared?"true":"false")+",\"hasSharedLink\":false}";
+      string Album()=>System.Text.Json.JsonSerializer.Serialize(new {
+        id=AlbumId,albumName=CurrentTitle,assetCount=Added>0?1:0,shared=Shared,hasSharedLink=false
+      });
+      HttpResponseMessage Failed()=>new(HttpStatusCode.InternalServerError);
       if(request.Method==HttpMethod.Get&&path=="/api/assets/statistics") {
         Check(request.RequestUri.Query=="?isTrashed=false","home excludes trash and requests no personal files");
         return Response(Statistics);
       }
       if(request.Method==HttpMethod.Get&&path=="/api/users/me")return Response("{\"id\":\""+UserId+"\",\"email\":\"local@example.test\"}");
-      if(request.Method==HttpMethod.Get&&path=="/api/albums/"+AlbumId)return Response(album);
+      if(request.Method==HttpMethod.Get&&path=="/api/albums/"+AlbumId)return Response(Album());
+      if(request.Method==HttpMethod.Get&&path=="/api/albums") {
+        Check(Draft!=null&&request.RequestUri.Query=="?isOwned=true&name="+Uri.EscapeDataString(Draft),
+          "recover only the exact reserved private album name");
+        if(Fault=="ambiguous")return Response("["+Album()+","+Album()+"]");
+        return Response(CurrentTitle==Draft?"["+Album()+"]":"[]");
+      }
       if(request.Method==HttpMethod.Post&&path=="/api/albums") {
         var body=ImportJson.Read<NewAlbumRequest>(await request.Content.ReadAsByteArrayAsync(token));
-        Check(body.albumName=="Vacaciones"&&body.assetIds.Length==1&&body.assetIds[0]==AssetId,"private album, original ID once");Created++;
-        return Response(album);
+        Check(body.assetIds.Length==0&&body.albumName.StartsWith("Importando · ")&&
+          Guid.TryParseExact(body.albumName["Importando · ".Length..],"D",out _)&&
+          (Draft==null||Draft==body.albumName),"reserve empty album before linking any photos");
+        Draft=body.albumName;
+        Attempts++;
+        if(Fault=="before"&&Attempts==1||Fault=="unavailable")return Failed();
+        if(Fault=="full")return new HttpResponseMessage(HttpStatusCode.InsufficientStorage);
+        Created++;
+        CurrentTitle=Draft;
+        if(Fault=="cancel") {Cancel.Cancel();token.ThrowIfCancellationRequested();}
+        if(Fault=="foreign") {CurrentTitle="Vacaciones";return Response(Album());}
+        if(Fault=="ambiguous"||Fault=="created")return Failed();
+        return Response(Album());
+      }
+      if(request.Method==HttpMethod.Patch&&path=="/api/albums/"+AlbumId) {
+        var name=ImportJson.Read<AlbumTitleRequest>(await request.Content.ReadAsByteArrayAsync(token));
+        Check(!Shared&&CurrentTitle==Draft&&name.albumName=="Vacaciones","only rename our own private pending album");
+        CurrentTitle=name.albumName;
+        if(Fault=="renamed")return Failed();
+        return Response(Album());
       }
       if(request.Method==HttpMethod.Put&&path=="/api/albums/"+AlbumId+"/assets") {
         var body=ImportJson.Read<AlbumItemsRequest>(await request.Content.ReadAsByteArrayAsync(token));
-        Check(body.ids.Single()==AssetId,"append to the same album");Added++;
+        Check(!Shared&&CurrentTitle=="Vacaciones"&&body.ids.Single()==AssetId,"append to the confirmed private album");Added++;
+        if(Fault=="add"&&Added==1)return Failed();
+        if(Fault=="share") {Shared=true;return Failed();}
         return Response("[{\"success\":false,\"error\":\"duplicate\"}]");
       }
       if(request.Method==HttpMethod.Post&&path=="/api/assets") {
@@ -118,6 +149,7 @@ static partial class Tests {
         Check(Tag("description")=="Mar & arena <brisa> 🦀","Unicode and escaped XML");
         Check(Encoding.UTF8.GetString(Convert.FromBase64String(Tag("TakeoutJsonBase64")))==Json,"raw Takeout metadata preserved");
         Check(index.Photos.Last().Metadata().Sidecar()==null,"no metadata leaves EXIF alone");
+        await AlbumChecks(index,root);
         var api=new LibraryApi();
         long available=long.MaxValue;
         using var client=new ImmichImports(Library,"test-session","local",root,()=>available,api);
@@ -134,11 +166,11 @@ static partial class Tests {
         Check(report.Imported==1&&report.Duplicates==1&&report.Albums==1&&api.Created==1,"server dedup and album assignment");
         var next=new ImportReport();
         await client.FromTakeout(index,next,null,default);
-        Check(next.Imported==0&&next.Duplicates==2&&next.Failures==0&&api.Created==1&&api.Added==1,"safe resume");
+        Check(next.Imported==0&&next.Duplicates==2&&next.Failures==0&&api.Created==1&&api.Added==2,"safe resume");
         api.Shared=true;
         var shared=new ImportReport();
         await client.FromTakeout(index,shared,null,default);
-        Check(api.Added==1&&shared.Failures==1,"never append to shared albums");
+        Check(api.Added==2&&shared.Failures==1,"never append to shared albums");
         available=10;
         await Expect<StopImport>(()=>client.Upload(photo,default),"free space");
         api.SignIn=true;

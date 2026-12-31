@@ -23,6 +23,19 @@ phone. The page supports expiry and cancellation. Manual address-and-password
 connection remains available under a secondary disclosure. New-server setup
 stores its already-verified admin session for this flow when possible.
 
+## Manager 3.1.115
+
+The [Google Photos import](GOOGLE.md) can start before the first Takeout
+delivery, including an explicitly chosen Drive account. A later part of the
+same export triggers a new metadata pass. The manager keeps verified ZIP
+streams and local upload receipts for this operation only. Before retrying a
+private album it verifies ownership, sharing status and a per-import identifier.
+The manager retains server runtime 3.1.113.
+
+The existing public download package also updates the mobile pairing page.
+Its code stays in the URL fragment and the OS deep link. The static page
+makes no API call and receives only the verified Android download URL.
+
 ## Manager 3.1.114
 
 The manager keeps the verified server runtime at 3.1.113. Google Drive for desktop
@@ -73,7 +86,8 @@ confirmation before uploading. Manual ZIP and extracted-folder selection also
 work when the browser saves elsewhere or renames the files.
 
 [Full-library import](GOOGLE.md) uses Google's Takeout delivery to Drive.
-For a single standard Drive for desktop mount, **Crear e importar** records
+For a standard Drive for desktop mount or an explicitly chosen account,
+**Crear e importar** records
 the previous delivery, opens Takeout and waits for a new batch in the mounted
 Takeout directory. It handles initial folder creation, gaps and file changes,
 then checks the inventory before and after saving. An existing delivery can
@@ -90,8 +104,10 @@ Both Drive flows can wait up to seven days while the import window stays open.
 Takeout does not expose a final part count. The importer checks consecutive
 parts, stability for a new delivery, Drive blob sizes and checksums, and the
 inventory after download and upload. The direct connection reuses verified
-ZIPs if additional parts arrive mid-download. Later deliveries can safely be
-imported again. Private temporary handles are closed on every exit path.
+ZIPs if additional parts arrive during download or import. The upload pauses
+before originals without metadata to check for new parts. If a sidecar arrives
+after its original was saved, the summary reports a warning. Existing photos
+are never overwritten. Private temporary handles are closed on every exit path.
 The client configuration stays in current-user DPAPI. Google grants live
 only in memory.
 The canonical login module is pinned by the separate inhouse-oauth.lock.json.

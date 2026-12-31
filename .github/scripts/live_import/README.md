@@ -21,7 +21,9 @@ Se necesitan Python 3.10 o posterior, Docker Compose v2 y .NET 8. Con FFmpeg y F
 python3 .github/scripts/live_import/check.py --batch
 ```
 
-La prueba usa la versión de servidor fijada por el gestor de Windows. Crea una biblioteca aislada, accesible por la interfaz local a través de un puerto aleatorio. Importa una selección, una exportación dividida y un álbum de 210 elementos que incluye un vídeo. Interrumpe la copia tras los 12 primeros originales y la repite. Contrasta los originales con los archivos que devuelve el servidor, verifica los metadatos y retira el proyecto temporal. Sin `--batch` se ejecutan los casos pequeños.
+La prueba usa la versión de servidor fijada por el gestor de Windows. Crea una biblioteca aislada, accesible por la interfaz local a través de un puerto aleatorio. Importa una selección, una exportación dividida y un álbum de 210 elementos que incluye un vídeo. Interrumpe la copia tras los 12 primeros originales y la repite. El cuarto ZIP aparece cuando ya se han enviado las primeras 105 fotos con sus datos. Se contrasta cada original con el archivo que devuelve el servidor. Se verifican los JSON completos guardados en los XMP antes de retirar el proyecto temporal.
+
+El cliente de prueba simula además tres respuestas perdidas después de que el servidor haya creado el álbum, asignado su título y añadido sus primeras fotos. Al reanudar debe quedar un álbum privado con los 210 originales. Sin `--batch` se ejecutan los casos pequeños.
 
 ## Actualizar y volver a la versión anterior
 

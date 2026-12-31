@@ -46,7 +46,8 @@ try
   var access = login.GetProperty("accessToken").GetString();
   http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", access);
   Directory.CreateDirectory(Path.Combine(temp.FullName, "albums"));
-  using var client = new ImmichImports(address, access, temp.FullName, Path.Combine(temp.FullName, "albums"), () => long.MaxValue);
+  var interruptions = new AlbumInterruption();
+  using var client = new ImmichImports(address, access, temp.FullName, Path.Combine(temp.FullName, "albums"), () => long.MaxValue, interruptions);
   var status = await client.VerifyAccount(CancellationToken.None);
   Check(status == email, "Local account verified");
   Check(await client.HasPhotos(default) == false, "New empty library never claims to contain photos");
@@ -63,8 +64,10 @@ try
     creationTime = new { timestamp = "1640995200" },
     geoData = new { latitude = 40.4168, longitude = -3.7038, altitude = -7.2 },
     favorited = true,
-    people = new[] { new { name = "A" } }
+    people = new[] { new { name = "A" } },
+    googlePhotosOrigin = new { mobileUpload = new { deviceType = "ANDROID_PHONE" } }
   });
+  var expected = new List<string> { Convert.ToHexString(SHA256.HashData(metadata)) };
   Part(a, (folder + file, original), (folder + "metadata.json", Encoding.UTF8.GetBytes("{\"title\":\"Vacaciones\",\"description\":\"Marzo\"}")),
        ("Takeout/Drive/Google Fotos/privado.jpg", original));
   Part(b, (folder + "Mar y montaña .jpg.supplemental-metadata(1).json", metadata),
@@ -92,6 +95,8 @@ try
     Check(remote.Matched == 1 && remote.Photos.Count == 2, "Drive connects media and metadata across ZIPs");
     var report = new ImportReport();
     await client.FromTakeout(remote, report, null, default);
+    Check(interruptions.Creates == 1 && interruptions.LostResponses == 3,
+      "Recovered missing creation, rename and membership responses without duplicating a private album");
     Check(report.Imported == 1 && report.Duplicates == 1 && report.Failures == 0 && report.Albums == 1,
       "Google Drive delivery created one original and one private album");
     Check(batch.Matches(await drive.LatestTakeout(default)) && source.Reads == 2, "Read-only Drive delivery verified");
@@ -112,12 +117,12 @@ try
   var ready = delivery.Ready(opened.AddMinutes(8), default);
   using (var mounted = Takeout.Scan(ready, default, requirePhotos: true))
   {
-    Check(mounted.Matched == 1 && mounted.Photos.Count == 2 && delivery.Unchanged(default),
+    Check(mounted.Matched == 1 && mounted.Photos.Count == 2 && !delivery.MoreParts(default),
           "Mounted Drive links metadata and ignores files from other products");
     var report = new ImportReport();
     await client.FromTakeout(mounted, report, null, default);
     Check(report.Imported == 0 && report.Duplicates == 2 && report.Failures == 0 && report.Albums == 1 &&
-          delivery.Unchanged(default), "Mounted Drive preserves originals and the album without duplicates");
+          !delivery.MoreParts(default), "Mounted Drive preserves originals and the album without duplicates");
   }
   for (int pass = 1; pass <= 2; pass++)
   {
@@ -175,7 +180,11 @@ try
   var remoteCopy = await http.GetByteArrayAsync("api/assets/" + selected.GetProperty("id").GetString() + "/original");
   Check(webp.SequenceEqual(remoteCopy), "Downloaded Picker selection equals fixture bytes");
   if (Environment.GetEnvironmentVariable("INHOUSE_BATCH_FIXTURES") is string fixtures)
-    await LibraryBatch.Verify(fixtures, temp.FullName, config, http, client);
+    await LibraryBatch.Verify(fixtures, temp.FullName, config, http, client, expected);
+  // The driver compares the source JSON bytes to what the engine retained
+  // after duplicate uploads, indexing and metadata extraction.
+  var combined = string.Concat(expected.Order(StringComparer.Ordinal));
+  Console.WriteLine("TAKEOUT_DIGEST " + Convert.ToHexString(SHA256.HashData(Encoding.ASCII.GetBytes(combined))));
   Console.WriteLine("Live test passed");
 }
 finally
@@ -240,6 +249,7 @@ sealed class TestPicker(byte[] original) : HttpMessageHandler
 sealed class TestDrive(string[] paths) : HttpMessageHandler
 {
   public int Reads { get; private set; }
+  public int Visible { get; set; } = paths.Length;
 
   protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
   {
@@ -255,7 +265,7 @@ sealed class TestDrive(string[] paths) : HttpMessageHandler
       throw new InvalidOperationException("Unexpected Google Drive request");
     if (uri.AbsolutePath == "/drive/v3/files")
     {
-      var files = paths.Select((path, i) => new {
+      var files = paths.Take(Visible).Select((path, i) => new {
         name = Path.GetFileName(path), id = "part_" + i, version = "1",
         size = new FileInfo(path).Length.ToString(), sha256Checksum = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path))),
         ownedByMe = true, capabilities = new { canDownload = true }
@@ -264,7 +274,7 @@ sealed class TestDrive(string[] paths) : HttpMessageHandler
     }
     for (int i = 0; i < paths.Length; i++)
     {
-      if (uri.PathAndQuery != "/drive/v3/files/part_" + i + "?alt=media") continue;
+      if (i >= Visible || uri.PathAndQuery != "/drive/v3/files/part_" + i + "?alt=media") continue;
       Reads++;
       return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new ByteArrayContent(File.ReadAllBytes(paths[i])) });
     }

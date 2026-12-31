@@ -103,7 +103,7 @@ internal static class LibraryScale
           data.Position?.latitude == 36.72 && data.Position?.longitude == -4.42 && data.Position?.altitude == 15 &&
           data.OriginalJson?.Length > 0, $"Wrong sidecar for {id}");
       }
-      Check(watch.Unchanged(default), "The input changed");
+      Check(!watch.MoreParts(default), "The input changed");
       using var process = Process.GetCurrentProcess();
       Console.WriteLine($"OK read back {seen.Count} unique IDs, dates, GPS, album, flags and descriptions in " +
         $"{elapsed.ElapsedMilliseconds} ms, process peak {process.PeakWorkingSet64 / 1048576} MiB");

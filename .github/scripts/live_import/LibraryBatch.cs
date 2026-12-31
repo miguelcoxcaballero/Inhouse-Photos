@@ -22,7 +22,7 @@ internal static class LibraryBatch
     stream.Write(bytes);
   }
 
-  public static async Task Verify(string media, string scratch, DesktopClient config, HttpClient http, ImmichImports library)
+  public static async Task Verify(string media, string scratch, DesktopClient config, HttpClient http, ImmichImports library, List<string> expected)
   {
     var single = Path.Combine(scratch, "Un día.jpg");
     var zipped = Path.Combine(scratch, "Fotos seleccionadas.zip");
@@ -78,6 +78,7 @@ internal static class LibraryBatch
           geoData = new { latitude = 37.379, longitude = -5.98, altitude = 9 },
           favorited = i == 0
         });
+        expected.Add(Convert.ToHexString(SHA256.HashData(sidecar)));
         Entry(i % 2 == 0 ? part3 : part4, Root + filename + ".supplemental-metadata.json", sidecar);
         if (i == 1) Entry(part2, "Takeout/Google Fotos/Fotos de 2020/" + filename, data);
         if (i == 2) Entry(part3, "Takeout/Drive/Privado/" + filename, data);
@@ -85,32 +86,53 @@ internal static class LibraryBatch
     }
     Check(originals.Values.Select(item => Convert.ToHexString(SHA256.HashData(item.bytes))).Distinct().Count() == originals.Count,
       "210 distinct FFmpeg fixtures");
-    using var transport = new TestDrive(partPaths);
+    using var transport = new TestDrive(partPaths) { Visible = 3 };
     using var drive = new GooglePhotos(config, scratch, transport, wholeLibrary: true);
     await drive.Connect("test", new string('t', 43), "http://127.0.0.1:9000/", default);
     var batch = await drive.LatestTakeout(default);
-    Check(batch.Complete && batch.Files.Length == partPaths.Length, "4-part Drive delivery");
+    Check(batch.Complete && batch.Files.Length == 3, "Drive initially shows a contiguous prefix only");
     using (var parts = await drive.DownloadTakeout(batch, () => long.MaxValue, null, default))
-    using (var export = Takeout.FromDrive(parts.Parts, default))
     {
-      Check(export.Photos.Count == 211 && export.Matched == 210, "Cross-part metadata, duplicate and Drive exclusion");
-      var cancelled = new ImportReport();
-      using var stop = new CancellationTokenSource();
-      try
+      var transfer = new ImmichImports.DriveTransfer(library);
+      var partial = new ImportReport();
+      using (var export = Takeout.FromDrive(parts.Parts, default))
       {
-        await library.FromTakeout(export, cancelled, (count, _) => { if (count == 12) stop.Cancel(); }, stop.Token);
-        throw new InvalidOperationException("Cancellation ignored");
+        Check(export.Photos.Count == 211 && export.Matched == 105, "Half the sidecars are still on their way");
+        var cancelled = new ImportReport();
+        using var stop = new CancellationTokenSource();
+        try
+        {
+          await library.FromTakeout(export, cancelled, (count, _) => { if (count == 12) stop.Cancel(); }, stop.Token);
+          throw new InvalidOperationException("Cancellation ignored");
+        }
+        catch (OperationCanceledException) when (stop.IsCancellationRequested)
+        {
+          Check(cancelled.Imported == 12 && cancelled.Failures == 0, "Interrupted after 12 original uploads");
+        }
+        // Google delivers the last ZIP after uploads have started. Re-read
+        // the inventory before the first unpaired original is sent.
+        async Task<bool> More()
+        {
+          if (partial.Completed >= export.Matched) transport.Visible = 4;
+          return !batch.Matches(await drive.LatestTakeout(default));
+        }
+        Check(!await library.FromTakeout(export, partial, null, default, transfer, More)
+          && partial.Completed == 105 && partial.Failures == 0 && partial.Albums == 0,
+          "Fourth ZIP arrived during import. Paused before uploading unpaired originals");
       }
-      catch (OperationCanceledException) when (stop.IsCancellationRequested)
-      {
-        Check(cancelled.Imported == 12 && cancelled.Failures == 0, "Interrupted after 12 original uploads");
-      }
+      var updated = await drive.LatestTakeout(default);
+      Check(updated.Complete && updated.Includes(batch) && updated.Files.Length == partPaths.Length, "Same export, 4 parts");
+      await drive.DownloadTakeout(updated, () => long.MaxValue, null, default, reuse: parts);
+      using var joined = Takeout.FromDrive(parts.Parts, default);
+      Check(joined.Photos.Count == 211 && joined.Matched == 210, "Cross-part metadata, duplicate and Drive exclusion");
       var report = new ImportReport();
-      await library.FromTakeout(export, report, null, default);
+      Check(await library.FromTakeout(joined, report, null, default, transfer,
+        async () => !updated.Matches(await drive.LatestTakeout(default))) && transfer.Saved.Count == 211,
+        "Reused 105 receipts after joining the last 105 sidecars and album");
       Console.WriteLine(report.Describe());
       Check(report.Imported == 198 && report.Duplicates == 13 && report.Failures == 0 && report.Albums == 1,
         "Resume without duplicating files and add album entries beyond the first 200");
-      Check(transport.Reads == 4 && batch.Matches(await drive.LatestTakeout(default)), "Stable Drive archives, one read per part");
+      Check(transport.Reads == 4 && updated.Matches(await drive.LatestTakeout(default)), "Stable Drive archives, one read per part");
     }
     await drive.Finish();
     Check(!Directory.EnumerateFiles(scratch, "*.tmp").Any(), "Large batch released private temp files");

@@ -2,7 +2,7 @@
 
 Guarda las fotos y los vídeos del móvil en tu ordenador.
 
-[Descargar Inhouse Photos](https://inhouse.miguelcoxcaballero.com/fotos/) · [Instalador de Windows](https://github.com/miguelcoxcaballero/Inhouse-Photos/releases/download/server-v3.1.114/Inhouse-Photos-Server-Full-Setup.exe) · [Android 3.1.104 · B](https://github.com/miguelcoxcaballero/Inhouse-Photos/releases/download/v3.1.104-a/Inhouse-Photos.apk) · [Android 3.1.111 · A](https://github.com/miguelcoxcaballero/Inhouse-Photos/releases/download/v3.1.111-a/Inhouse-Photos.apk)
+[Descargar Inhouse Photos](https://inhouse.miguelcoxcaballero.com/fotos/) · [Instalador de Windows](https://github.com/miguelcoxcaballero/Inhouse-Photos/releases/download/server-v3.1.114/Inhouse-Photos-Server-Full-Setup.exe) · [Android 3.1.104 · B](https://github.com/miguelcoxcaballero/Inhouse-Photos/releases/download/v3.1.104-a/Inhouse-Photos.apk) · [Android 3.1.112 · A](https://github.com/miguelcoxcaballero/Inhouse-Photos/releases/download/v3.1.112-a/Inhouse-Photos.apk)
 
 ## Primeros pasos
 
@@ -18,7 +18,7 @@ Para ver tu biblioteca, pulsa **Abrir Fotos**. Para guardar otra copia en un seg
 
 En Windows, pulsa **Importar → Toda la biblioteca**.
 
-- **Conectar con Google** abre la importación desde Drive. En [Takeout](https://takeout.google.com/settings/takeout/custom/photos) elige **Añadir a Drive**. Con [Drive para ordenadores](desktop/GOOGLE.md) pulsa **Crear e importar** y deja Fotos abierto. Si ya tienes la copia, puedes buscarla en Drive.
+- **Conectar con Google**. Inicia sesión en [Drive para ordenadores](desktop/GOOGLE.md) y pulsa **Crear e importar**. En [Takeout](https://takeout.google.com/settings/takeout/custom/photos) incluye todos los álbumes, elige **Añadir a Drive** y confirma la exportación. Deja Fotos abierto hasta que termine.
 - **Usar archivos ZIP** permite importar la copia desde Descargas, otro disco o una carpeta.
 
 Para traer solo algunas fotos, pulsa **Elegir fotos y vídeos → Abrir Google Fotos**. Descarga tu selección y vuelve a **Elegir archivos**. Si usas la conexión directa, puedes elegir las fotos en el selector de Google. Los originales se quedan en Google.

@@ -492,7 +492,7 @@ def portal_stamps(repo, previous, current):
     if not all(name in current for name in receipts):
         return {}
     locations = ("portal/", "downloads/public-site/")
-    names = [root + path for root in locations for path in ("index.html", "servidor/index.html", "download-catalogue.js")]
+    names = [root + path for root in locations for path in ("index.html", "servidor/index.html", "vincular.html", "download-catalogue.js")]
     changed = [n for n in names if n in previous and n in current and current[n] != previous[n]
                and previous[n].mode == current[n].mode == "100644"]
     if not changed:

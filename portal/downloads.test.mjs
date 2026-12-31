@@ -170,3 +170,29 @@ test('static installer links work without scripts and match the verified catalog
   assert.equal(sheet.subarray(8, 12).toString(), 'WEBP');
   assert.ok(sheet.length <= 393216);
 });
+test('pairing opens the chosen HTTPS server only via the app and has no network calls', async () => {
+  const js = await readFile(new URL('vincular.js',import.meta.url),'utf8');
+  const html = await readFile(new URL('vincular.html', import.meta.url),'utf8');
+  assert.match(html,/connect-src 'none'/);
+  assert.match(html,/name="referrer" content="no-referrer"/);
+  assert.match(html,/id="open-app"[^>]+hidden/);
+  assert.doesNotMatch(html,/releases\/latest/);
+  const run = hash => {
+    const ids = {'open-app':{hidden:true}, title:{}, intro:{}};
+    vm.runInNewContext(js, { URL, URLSearchParams, window:{location:{hash}}, document:{getElementById:id=>ids[id]} });
+    return ids;
+  };
+  const origin = encodeURIComponent('https://pc.example.test');
+  const invite = 'Q'.repeat(43);
+  const good = run('#origin='+origin+'&invite='+invite);
+  assert.equal(good['open-app'].hidden,false);
+  assert.equal(good['open-app'].href,'inhousephotos://vincular?origin='+origin+'&invite='+invite);
+  for (const bad of ['', '#invite='+invite, '#origin='+origin+'&invite=short', '#origin='+origin+'&invite='+invite+'&extra=2',
+    '#origin='+encodeURIComponent('http://pc.example.test')+'&invite='+invite,
+    '#origin='+encodeURIComponent('https://pc.example.test/path')+'&invite='+invite]) {
+    const ids=run(bad);
+    assert.equal(ids['open-app'].hidden,true);
+    assert.equal(ids['open-app'].href,undefined);
+    assert.match(ids.title.textContent,/QR/);
+  }
+});

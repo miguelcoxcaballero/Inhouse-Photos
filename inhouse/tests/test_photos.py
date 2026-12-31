@@ -226,7 +226,9 @@ class Composer(unittest.TestCase):
             html = (f'<a data-download="windows" data-version="{version}" href="{windows["FullInstallerUrl"]}">PC</a>'
                     f'<small data-download-version="android">Android 8 o posterior · ARM64 · Versión {version}</small>'
                     f'<a data-download-checksum="android" href="{installer}v{version}-a/android-update.json">Verificar</a>')
+            pairing = f'<a data-download="android" data-version="{version}" href="{android["apkUrl"]}">APK</a>'.encode()
             return {"portal/index.html": html.encode(), "windows-server-update.json": json.dumps(windows).encode(),
+                    "portal/vincular.html": pairing, "downloads/public-site/vincular.html": pairing,
                     "android-update.json": json.dumps(android).encode(),
                     "portal/download-catalogue.js": f"window.InhousePhotosDownloads.applyLatest({catalogue});\n".encode()}
         old = self.commit(receipts("3.1.105"))
@@ -236,6 +238,10 @@ class Composer(unittest.TestCase):
         bad = self.commit({"portal/index.html": receipts("3.1.111")["portal/index.html"] + b"<i>Another template</i>"})
         with self.assertRaisesRegex(Problem, "index.html"):
             compare(self.repo, old, bad)
+        other = self.commit({"portal/index.html": receipts("3.1.111")["portal/index.html"],
+                             "portal/vincular.html": receipts("3.1.111")["portal/vincular.html"] + b"<script></script>"})
+        with self.assertRaisesRegex(Problem, "vincular.html"):
+            compare(self.repo, old, other)
         mismatch = self.commit({"portal/index.html": receipts("3.1.111")["portal/index.html"],
                                 "windows-server-update.json": receipts("3.1.112")["windows-server-update.json"]})
         with self.assertRaisesRegex(Problem, "download-catalogue"):
