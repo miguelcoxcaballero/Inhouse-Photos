@@ -65,12 +65,12 @@ namespace InhousePhotos {
       if(DisableTransitions||!EngineSetup.Installed)return;
       try {
         var matches=await Backend.DiscoverExistingInstallations();
-        if(matches.Count==0||generation!=welcomeGeneration||busy||!host.IsLoaded||!String.IsNullOrEmpty(prefs.Installation)||quickDestination!=null)return;
+        if(matches.Count==0||generation!=welcomeGeneration||busy||host.Parent==null||!String.IsNullOrEmpty(prefs.Installation)||quickDestination!=null)return;
         title.Text=matches.Count==1?"Encontramos tu biblioteca":"Elige tu biblioteca";
         foreach(var match in matches) {
           var folder=match;
           var suggestion=WelcomeAction(host,folder,()=>SelectExisting(folder),matches.Count==1);
-          suggestion.Content=new TextBlock{Text=folder,TextTrimming=TextTrimming.CharacterEllipsis,MaxWidth=360};
+          suggestion.Content=new TextBlock{Text=folder,TextTrimming=TextTrimming.CharacterEllipsis,MaxWidth=360,VerticalAlignment=VerticalAlignment.Center};
           suggestion.ToolTip=folder;
         }
         Ui.SetCaption(newLibrary,"Crear otra biblioteca");Ui.SetStyle(newLibrary,"Link");

@@ -42,13 +42,25 @@ namespace InhousePhotos {
 
     // Built from the same OFL typeface used on mobile. System fallback
     // keeps the manager usable in the recovery and test hosts.
-    static FontFamily InterfaceFont() {
-      try {
-        if(Application.Current!=null)return new FontFamily(new Uri("pack://application:,,,/"),"./fonts/#Google Sans, Segoe UI");
-      } catch (UriFormatException) {}
-      return new FontFamily("Segoe UI");
+    static FontFamily appFont;
+    public static FontFamily Font {
+      get {
+        if(appFont!=null)return appFont;
+        // Some offscreen previews set ReduceMotion before WPF starts. Never
+        // cache an early system fallback for the lifetime of the application.
+        if(Application.Current==null)return SystemFonts.MessageFontFamily;
+        return appFont=new FontFamily(new Uri("pack://application:,,,/"),"./fonts/#Google Sans");
+      }
     }
-    public static readonly FontFamily Font=InterfaceFont();
+    internal static bool CheckFonts() {
+      foreach(var weight in new[]{FontWeights.Normal,FontWeights.Medium}) {
+        GlyphTypeface glyph;
+        if(!new Typeface(Font,FontStyles.Normal,weight,FontStretches.Normal).TryGetGlyphTypeface(out glyph)||
+          !glyph.FamilyNames.Values.Contains("Google Sans")||glyph.Weight!=weight||
+          !glyph.CharacterToGlyphMap.ContainsKey('ñ')||!glyph.CharacterToGlyphMap.ContainsKey('¿'))return false;
+      }
+      return true;
+    }
     public const double DisplaySize=30,TitleSize=22,SubtitleSize=16,BodySize=14,CaptionSize=13;
 
     // Previews and reduced-motion settings both disable decorative motion.

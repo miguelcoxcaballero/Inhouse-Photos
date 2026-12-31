@@ -80,11 +80,25 @@ foreach ($binary in @($manager, $installer)) {
   if ($backendVersion -ne $Version -or $runtimeVersion -ne $PinnedRuntimeVersion) {
     throw 'The Windows product must match its explicitly pinned bill of materials'
   }
-  foreach ($name in @('GoogleLogin.js', 'Recuerdos.jpg', 'storage.ps1', 'server-runtime-update.ps1', 'server-runtime-queue-handoff.cjs')) {
+  foreach ($name in @('GoogleLogin.js', 'storage.ps1', 'server-runtime-update.ps1', 'server-runtime-queue-handoff.cjs')) {
     if ((Get-EmbeddedResourceHash $assembly "InhousePhotos.$name") -ne (Get-LowerSha256 (Join-Path $PSScriptRoot $name))) {
       throw "Embedded $name does not match the verified source"
     }
   }
+  if ((Get-EmbeddedResourceHash $assembly 'InhousePhotos.OFL.txt') -ne (Get-LowerSha256 (Join-Path $PSScriptRoot 'fonts\OFL.txt'))) {
+    throw 'The font license must match the bundled distribution'
+  }
+  $packed = $assembly.GetManifestResourceStream($assembly.GetName().Name + '.g.resources')
+  $fonts = New-Object System.Resources.ResourceReader($packed)
+  try {
+    foreach($face in @('Regular','Medium')) {
+      $key = 'fonts/' + $face.ToLowerInvariant() + '.ttf'
+      $entry = $fonts.GetEnumerator() | Where-Object { $_.Key -ceq $key }
+      if (!$entry -or (Get-FileHash -InputStream $entry.Value -Algorithm SHA256).Hash.ToLowerInvariant() -ne (Get-LowerSha256 (Join-Path $PSScriptRoot "fonts\$face.ttf"))) {
+        throw "The bundled font $face does not match the source"
+      }
+    }
+  } finally { $fonts.Close(); $packed.Dispose() }
   if ((Get-EmbeddedResourceHash $assembly 'InhousePhotos.google-oauth.js') -ne (Get-LowerSha256 (Join-Path $PSScriptRoot '..\vendor\inhouse-services-updater\auth\google-oauth.js'))) {
     throw 'Embedded Google OAuth does not match the Inhouse module'
   }
@@ -202,7 +216,7 @@ if($FullInstallerPath){$hashLines+="$($manifest.FullInstallerSha256)  Inhouse-Ph
 [IO.File]::WriteAllText((Join-Path $BuildDirectory 'SHA256SUMS.txt'), ($hashLines -join "`n") + "`n", $utf8)
 $sourceHashes = [ordered]@{}
 $sourceFiles = @((Get-ChildItem -LiteralPath $PSScriptRoot -Filter '*.cs' -File).FullName)
-$sourceFiles += @('build.ps1', 'brand.xaml', 'Recuerdos.jpg', 'GoogleLogin.js', 'storage.ps1', 'server-runtime-update.ps1', 'server-runtime-queue-handoff.cjs', 'package-public-downloads.ps1') | ForEach-Object { Join-Path $PSScriptRoot $_ }
+$sourceFiles += @('build.ps1', 'brand.xaml', 'fonts\Regular.ttf', 'fonts\Medium.ttf', 'fonts\OFL.txt', 'GoogleLogin.js', 'storage.ps1', 'server-runtime-update.ps1', 'server-runtime-queue-handoff.cjs', 'package-public-downloads.ps1') | ForEach-Object { Join-Path $PSScriptRoot $_ }
 foreach ($source in ($sourceFiles | Sort-Object)) { $sourceHashes[[IO.Path]::GetFileName($source)] = Get-LowerSha256 $source }
 $report = [ordered]@{
   version = $Version

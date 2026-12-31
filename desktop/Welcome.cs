@@ -1,36 +1,11 @@
 using System;
 using System.IO;
-using System.Linq;
 using System.Windows;
-using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Media;
-using System.Windows.Media.Imaging;
 
 namespace InhousePhotos {
-  // Sample artwork only appears before setup, never as the user's library.
   internal static class Welcome {
-    internal static Grid Prints(double height) {
-      var strip=new Grid{Height=height,Margin=new Thickness(0,0,0,24)};
-      AutomationProperties.SetName(strip,"Fotos de ejemplo");
-      BitmapFrame sheet;
-      using(var file=typeof(Welcome).Assembly.GetManifestResourceStream("InhousePhotos.Recuerdos.jpg")) {
-        if(file==null)return strip;
-        sheet=BitmapFrame.Create(file,BitmapCreateOptions.None,BitmapCacheOption.OnLoad);
-      }
-      var side=Math.Min(sheet.PixelWidth,sheet.PixelHeight)/3;
-      foreach(var index in new[]{0,1,4,2}) {
-        var photo=new CroppedBitmap(sheet,new Int32Rect(index%3*side+4,index/3*side+4,side-8,side-8));
-        photo.Freeze();
-        var cell=new Border{CornerRadius=new CornerRadius(20),Background=new ImageBrush(photo){Stretch=Stretch.UniformToFill}};
-        if(strip.ColumnDefinitions.Count>0)cell.Margin=new Thickness(8,0,0,0);
-        Grid.SetColumn(cell,strip.ColumnDefinitions.Count);
-        strip.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(index==4?1.35:1,GridUnitType.Star)});
-        strip.Children.Add(cell);
-      }
-      return strip;
-    }
-
     // Original, scalable library illustrations. The status check is a live
     // control layered on top, and is never baked into the artwork.
     static Brush Paint(string hex) {

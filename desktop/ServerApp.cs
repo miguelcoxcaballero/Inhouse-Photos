@@ -290,7 +290,9 @@ namespace InhousePhotos {
       StackPanel BrandMark() {
         var bar=new StackPanel{Orientation=Orientation.Horizontal};
         bar.Children.Add(new Image{Source=Icon,Width=42,Height=42,VerticalAlignment=VerticalAlignment.Center});
-        var wordmark=Ui.Text("Inhouse Photos",18,Ui.Ink2);
+        var wordmark=Ui.Text("",19,Ui.Ink2);
+        wordmark.Inlines.Add(new System.Windows.Documents.Run("inhouse"){FontWeight=FontWeights.Medium,Foreground=Ui.Ink});
+        wordmark.Inlines.Add(" Photos");
         wordmark.Margin=new Thickness(5,0,0,0);wordmark.VerticalAlignment=VerticalAlignment.Center;
         bar.Children.Add(wordmark);
         return bar;
@@ -375,7 +377,8 @@ namespace InhousePhotos {
       page=target;
     }
     // Preview only: shows the Copias page mid-copy without starting a copy.
-    internal void PreviewBackupRunning() {prefs=Backend.Load();if(String.IsNullOrWhiteSpace(prefs.BackupDestination))prefs.BackupDestination=@"E:\";busy=true;backupCancellation=new CancellationTokenSource();backupProgressText="2 de 3 · Copiando fotos y vídeos nuevos…";page="Protección";}
+    internal void PreviewBackupRunning() {PreviewPage("Protección");prefs.BackupDestination=@"E:\";busy=true;backupCancellation=new CancellationTokenSource();backupProgressText="2 de 3 · Copiando fotos y vídeos nuevos…";page="Protección";}
+    internal void PreviewQr() {PreviewPage("Conectar");prefs.Endpoint="https://photos.example.com";lastEndpoint=true;}
     internal void PreviewMigration() {prefs=new Preferences{Installation=@"D:\Immich",Managed=false,Endpoint="",LocalEndpoint="http://127.0.0.1:2283"};busy=true;page="Inicio";}
     public async Task Render(){
       if(refreshing)return;
@@ -454,6 +457,10 @@ namespace InhousePhotos {
     [STAThread] public static int Main(string[] args){
       PairingClient.RegisterQrAssembly();
       ServicePointManager.SecurityProtocol=SecurityProtocolType.Tls12;
+      if(args.Length==1&&args[0]=="--verify-fonts"){
+        var fontApp=new Application();
+        return Ui.CheckFonts()?0:41;
+      }
       if(args.Length==1&&args[0]=="--complete-product-install")return ProductInstallation.Complete();
       if(args.Length==1&&args[0]==UsbNetworkSafety.HelperArgument)return UsbNetworkSafety.RunElevated();
       // Offscreen previews of the secondary windows. They construct the UI
@@ -699,7 +706,7 @@ namespace InhousePhotos {
         var previewHeight=args.Length>=5?int.Parse(args[4]):760;
         var previewScale=args.Length>=6?PreviewScale(args[5]):1;
         if(previewWidth<760||previewHeight<600||previewWidth>2400||previewHeight>1800)throw new ArgumentOutOfRangeException("preview","Tamaño de vista previa no válido.");
-        if(args.Length>=3){if(args[2]=="Migracion")window.PreviewMigration();else if(args[2]=="CopiaEnCurso")window.PreviewBackupRunning();else window.PreviewPage(args[2]);}
+        if(args.Length>=3){if(args[2]=="Migracion")window.PreviewMigration();else if(args[2]=="CopiaEnCurso")window.PreviewBackupRunning();else if(args[2]=="QR")window.PreviewQr();else window.PreviewPage(args[2]);}
         app.Dispatcher.BeginInvoke(new Action(async()=>{await window.Render();SavePreview((FrameworkElement)window.Content,previewWidth,previewHeight,previewScale,args[1]);app.Shutdown();}));app.Run();return 0;
       }
       app.DispatcherUnhandledException+=(s,e)=>{MessageBox.Show("No se pudo completar la operación. Reinicia la aplicación; no se ha solicitado borrar datos.","Inhouse Photos");e.Handled=true;};

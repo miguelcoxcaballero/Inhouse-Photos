@@ -311,27 +311,31 @@ namespace InhousePhotos {
       finally{updatingManager=false;}
     }
     void RenderSystemUpdate() {
-      Section("Actualizaciones");
-      var parts=Ui.ListRow("refresh","Comprobando la versión instalada…","La actualización continúa en el ordenador aunque cierres el móvil.");
+      var parts=Ui.ListRow("refresh","Inhouse Photos "+Backend.Version,"Buscando actualizaciones…");
       var row=parts.Root;var version=parts.Heading;var detail=parts.Detail;
       var bar=new ProgressBar{Minimum=0,Maximum=100};
       AutomationProperties.SetName(bar,"Progreso de la actualización");
       var barMeasure=Ui.Constrain(bar,320);barMeasure.Margin=new Thickness(0,10,0,2);barMeasure.Visibility=Visibility.Collapsed;parts.Body.Children.Add(barMeasure);
       var update=Ui.Button("Actualizar Inhouse Photos");update.IsEnabled=false;update.Margin=new Thickness(0);parts.Trailing.Children.Add(update);
       content.Children.Add(row);
+      bool checking=!sampleLibrary;
       void Refresh() {
+        if(checking)return;
         var state=SystemUpdates.Status();
         version.Text=String.IsNullOrEmpty(state.CurrentVersion)?"Actualización pendiente":"Inhouse Photos "+state.CurrentVersion;
         barMeasure.Visibility=state.Busy?Visibility.Visible:Visibility.Collapsed;bar.Value=state.Progress;
-        update.IsEnabled=state.Available&&!state.Busy&&!busy&&!monitorBusy&&!updatingManager&&backupCancellation==null;
-        Ui.SetCaption(update,state.Phase=="error"?"Reintentar actualización":"Actualizar Inhouse Photos");
+        update.IsEnabled=!state.RequiresLocalRecovery&&!state.Busy&&!busy&&!monitorBusy&&!updatingManager&&backupCancellation==null;
+        update.Visibility=state.Busy?Visibility.Collapsed:Visibility.Visible;
+        Ui.SetCaption(update,state.Phase=="error"?"Reintentar":state.Available?"Actualizar":"Buscar actualizaciones");
+        if(state.Available)AutomationProperties.SetName(update,"Actualizar Inhouse Photos");
         if(state.Phase=="downloading")detail.Text="Descargando Inhouse Photos · "+state.Progress+" %";
         else if(state.Phase=="waiting")detail.Text="Continuando la actualización guardada. Los originales y trabajos pendientes se conservan.";
         else if(state.Phase=="installing")detail.Text="Instalando la actualización verificada…";
         else if(state.Phase=="restarting")detail.Text="Reiniciando y comprobando Inhouse Photos…";
         else if(state.Phase=="verifying")detail.Text="Comprobando la actualización y la biblioteca…";
         else if(state.Phase=="error")detail.Text=state.Error;
-        else if(state.CurrentVersion==state.LatestVersion)detail.Text="Inhouse Photos está actualizado.";
+        else if(state.CurrentVersion==state.LatestVersion)detail.Text=ManagerUpdates.Status().Phase=="error"?
+          "Sin conexión al servicio de actualizaciones":"Al día";
         else detail.Text=state.Notes;
         var stageDetail=ProductInstallation.StageMessage(state.Stage);
         if(state.Busy&&stageDetail!=null)detail.Text=stageDetail;
@@ -339,21 +343,35 @@ namespace InhousePhotos {
         detail.Visibility=String.IsNullOrWhiteSpace(detail.Text)?Visibility.Collapsed:Visibility.Visible;
       }
       update.Click+=async(sender,e)=>{
-        update.IsEnabled=false;
-        try{await SystemUpdates.Check(prefs,true);if(!BeginSystemUpdate(false,false))notice.Text="Espera a que termine la operación actual o comprueba Inhouse Photos en el ordenador.";}
-        catch(Exception ex){detail.Text=ex.Message;}
-        Refresh();
+        if(checking||busy||monitorBusy||updatingManager||backupCancellation!=null)return;
+        var current=SystemUpdates.Status();
+        var requested=current.Available;
+        var versionRequested=current.LatestVersion;
+        checking=true;update.IsEnabled=false;
+        detail.Text=requested?"Comprobando la versión…":"Buscando actualizaciones…";detail.Visibility=Visibility.Visible;
+        try{
+          var fresh=await SystemUpdates.Check(prefs,true);
+          // Checking for an update is not consent to install a new version.
+          if(requested&&fresh.Available&&fresh.LatestVersion==versionRequested&&content.Children.Contains(row)&&!BeginSystemUpdate(false,false))
+            notice.Text="Vuelve a intentarlo cuando termine la operación actual.";
+        } catch(Exception ex){notice.Text=ex.Message;}
+        finally {checking=false;Refresh();}
       };
+      Ui.SetCaption(update,"Buscar actualizaciones");
+      if(sampleLibrary){version.Text="Inhouse Photos "+Backend.Version;detail.Text="Al día";update.IsEnabled=true;return;}
       var timer=new DispatcherTimer{Interval=TimeSpan.FromSeconds(1)};
       timer.Tick+=(sender,e)=>{if(!content.Children.Contains(row)){timer.Stop();return;}Refresh();};timer.Start();
-      if(sampleLibrary){version.Text="Inhouse Photos "+Backend.Version;detail.Text="Inhouse Photos está actualizado.";}
-      else _=RefreshInitially();
-      async Task RefreshInitially(){try{await SystemUpdates.Check(prefs);if(content.Children.Contains(row))Refresh();}catch{if(content.Children.Contains(row))detail.Text="No se pudo comprobar Inhouse Photos. Comprueba el ordenador.";}}
+      _=RefreshInitially();
+      async Task RefreshInitially(){
+        try{await SystemUpdates.Check(prefs);checking=false;if(content.Children.Contains(row))Refresh();}
+        catch{checking=false;if(content.Children.Contains(row)){detail.Text="No se pudo comprobar la versión.";update.IsEnabled=true;}}
+      }
     }
     Task RenderManagement() {
       RenderSystemUpdate();
-      Section("Inicio automático");
-      var parts=Ui.ListRow("power","Iniciar con Windows","El gestor arranca en segundo plano al iniciar sesión. Apagarlo no detiene el servidor ni una copia en curso.");
+      Divide();
+      var parts=Ui.ListRow("power","Iniciar con Windows",null);
+      parts.Icon.VerticalAlignment=VerticalAlignment.Center;
       var startupRow=parts.Root;
       var startupState=Ui.Caption("Comprobando el inicio automático…");startupState.Margin=new Thickness(0,6,0,0);parts.Body.Children.Add(startupState);
       var retry=Ui.Button("Volver a comprobar","Link");retry.Visibility=Visibility.Collapsed;retry.Margin=new Thickness(0,6,0,0);parts.Body.Children.Add(retry);
@@ -396,24 +414,24 @@ namespace InhousePhotos {
       // while the switch remains unavailable until its actual state is known.
       if(sampleLibrary){startupState.Visibility=Visibility.Collapsed;auto.Visibility=Visibility.Visible;auto.IsChecked=true;}
       else _=RefreshStartupState();
-      Section("Biblioteca");
+      Divide();
       if(prefs.Managed&&File.Exists(prefs.ReceiptPath)) {
         var receipt=Backend.Json.Deserialize<AdoptionReceipt>(File.ReadAllText(prefs.ReceiptPath));
         var counts=receipt.Counts.Split('|');
-        var linked=Ui.ListRow("photo","Biblioteca vinculada","Al vincularla se verificaron "+counts[0]+" fotos y vídeos, "+counts[1]+" cuentas y "+counts[2]+" álbumes. Esa instantánea no es una copia de las fotos.");
+        var linked=Ui.ListRow("photo","Biblioteca",prefs.Installation);
         content.Children.Add(linked.Root);
         int detailsStart=content.Children.Count;
         Action("Abrir informe y copia de migración",()=>{Open(Path.GetDirectoryName(prefs.ReceiptPath));return Task.FromResult(0);});
         Action("Desvincular el gestor",async()=>{if(!Confirm("Se devolverá el inicio automático al sistema anterior. No se tocarán las fotos, la base de datos ni las cuentas. ¿Continuar?"))return;await Startup.ReleaseOwnership(prefs);notice.Text="Gestor desvinculado. El servidor y sus datos permanecen intactos.";await Render();});
         var details=new StackPanel();
-        details.Children.Add(Ui.Secondary("Abre el informe de verificación o devuelve el arranque al sistema anterior. Ninguna opción toca fotos, base de datos ni cuentas."));
-        var detailActions=new StackPanel{Orientation=Orientation.Horizontal,Margin=new Thickness(0,12,0,0)};details.Children.Add(detailActions);
+        details.Children.Add(Ui.Secondary("Al vincularla se verificaron "+counts[0]+" fotos y vídeos, "+counts[1]+" cuentas y "+counts[2]+" álbumes. El informe no incluye una copia de las fotos."));
+        var detailActions=new WrapPanel{Margin=new Thickness(0,12,0,0)};details.Children.Add(detailActions);
         while(content.Children.Count>detailsStart){var child=content.Children[detailsStart];content.Children.RemoveAt(detailsStart);((FrameworkElement)child).Margin=new Thickness(0,0,8,0);detailActions.Children.Add(child);}
         content.Children.Add(new Expander{Header="Informe y recuperación",Content=details,Margin=new Thickness(0,8,0,0)});
       } else if(sampleLibrary) {
-        content.Children.Add(Ui.ListRow("photo","Biblioteca vinculada",prefs.Installation).Root);
+        content.Children.Add(Ui.ListRow("photo","Biblioteca",prefs.Installation).Root);
       } else {
-        var pending=Ui.ListRow("photo","Biblioteca pendiente de vincular","Antes de gestionar el arranque, comprobaremos la biblioteca y restauraremos una copia en una base de datos temporal aislada. No se detendrá el servidor original.");
+        var pending=Ui.ListRow("photo","Biblioteca pendiente de vincular","Comprueba tu biblioteca antes de activar el inicio automático.");
         content.Children.Add(pending.Root);
       }
       if(!prefs.Managed)Action("Preparar mi biblioteca",async()=>{page="Inicio";await Render();},true);

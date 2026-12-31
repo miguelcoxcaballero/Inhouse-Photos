@@ -122,8 +122,10 @@ namespace InhousePhotos {
     // USB device detection and USB network readiness are different facts. Keep
     // both visible, and update this section rather than rebuilding the page.
     // In particular, a charging/MTP phone must never be labelled ready to upload.
-    void RenderUsbConnection(bool compact=false) {
-      if(!compact)Section("Transferencia por cable","Sube fotos más rápido con el móvil conectado por USB.");
+    void RenderUsbConnection(string address=null) {
+      var usb=Column();
+      var options=new Expander{Header="Conexión por USB",Content=usb,Margin=new Thickness(0,12,0,0)};
+      content.Children.Add(options);
       var parts=Ui.ListRow("usb","Detectando el móvil…","Conecta un móvil con un cable de datos. Se detectará automáticamente.");
       var section=parts.Root;var body=parts.Body;var title=parts.Heading;var detail=parts.Detail;var cableIcon=parts.Icon;
       var next=Fine("");next.Margin=new Thickness(0,4,0,0);next.Visibility=Visibility.Collapsed;body.Children.Add(next);
@@ -132,10 +134,12 @@ namespace InhousePhotos {
       var prepare=Ui.Button("Preparar red USB");prepare.Visibility=Visibility.Collapsed;prepare.Margin=new Thickness(0,0,12,0);
       AutomationProperties.SetName(prepare,"Preparar la red del móvil detectado por USB");parts.Trailing.Children.Add(prepare);
       var check=Ui.Button("Volver a detectar","Link");parts.Trailing.Children.Add(check);
-      content.Children.Add(section);
+      usb.Children.Add(section);
+      if(!String.IsNullOrEmpty(address))
+        PlaceLink(usb,"Ver conexión en la web",()=>{Open(address+"/descargas/servidor/");return Task.CompletedTask;},"external");
       var monitor=UsbDeviceMonitor.Current;string lastSignature=null;bool preparing=false;
       void Update() {
-        if(!content.Children.Contains(section))return;
+        if(!content.Children.Contains(options))return;
         var status=monitor.Snapshot;
         var signature=status.State+"|"+status.Title+"|"+status.Message+"|"+status.Action+"|"+status.DeviceName+"|"+status.LinkMbps+"|"+status.CanPrepare;
         title.Text=status.Title;detail.Text=status.Message;detail.Visibility=String.IsNullOrWhiteSpace(detail.Text)?Visibility.Collapsed:Visibility.Visible;
@@ -143,13 +147,13 @@ namespace InhousePhotos {
         Ui.IconPath(cableIcon).Stroke=status.State=="ready"?good:status.Connected?Ui.Ink:Ui.Ink3;
         next.Text=status.Action=="Volver a comprobar"||status.Action=="Preparar conexión USB"?"":status.Action??"";
         next.Visibility=String.IsNullOrWhiteSpace(next.Text)?Visibility.Collapsed:Visibility.Visible;
-        network.Text=status.State=="ready"?"Red por cable disponible"+(status.LinkMbps>0?" · enlace de "+status.LinkMbps+" Mbps":"")+". La velocidad real de subida aparece en el móvil.":"";
+        network.Text=status.State=="ready"?"Red por cable disponible"+(status.LinkMbps>0?" · enlace de "+status.LinkMbps+" Mbps":""):"";
         network.Visibility=String.IsNullOrWhiteSpace(network.Text)?Visibility.Collapsed:Visibility.Visible;
         prepare.Visibility=status.CanPrepare&&status.NeedsPreparation?Visibility.Visible:Visibility.Collapsed;
         prepare.IsEnabled=status.CanPrepare&&status.NeedsPreparation&&!preparing;
         // No-device is already watched automatically. Reserve a manual retry
         // for a connected phone or a failed detection, not a required step.
-        check.Visibility=!compact||status.Connected||status.State=="detection_unavailable"?Visibility.Visible:Visibility.Collapsed;
+        check.Visibility=status.Connected||status.State=="detection_unavailable"?Visibility.Visible:Visibility.Collapsed;
         check.IsEnabled=!preparing&&status.State!="checking";
         if(lastSignature!=null&&lastSignature!=signature&&!DisableTransitions&&SystemParameters.ClientAreaAnimation)
           body.BeginAnimation(UIElement.OpacityProperty,new DoubleAnimation(0.65,1,new Duration(TimeSpan.FromMilliseconds(140))){FillBehavior=FillBehavior.Stop});
@@ -208,6 +212,7 @@ namespace InhousePhotos {
       hero.Children.Add(actionHost);
       var mainAction=PlaceAction(actionHost,"Comprobar servidor",async()=>{
         if(diskIssue!=null)await GoTo("Discos");
+        else if(!lastLocal.HasValue||!lastVerified.HasValue){lastHealthCheck=DateTime.MinValue;await Render();}
         else if(lastVerified==false){await Backend.ReverifyExisting(prefs,text=>Dispatcher.Invoke(()=>notice.Text=text));lastVerified=true;lastHealthCheck=DateTime.MinValue;await Render();}
         else if(lastLocal!=true){await Backend.StartManaged(prefs,text=>Dispatcher.Invoke(()=>notice.Text=text));lastLocal=true;lastHealthCheck=DateTime.MinValue;await Render();}
         else Open(Backend.CanonicalEndpoint(lastEndpoint==true?prefs.Endpoint:prefs.LocalEndpoint));
@@ -217,6 +222,7 @@ namespace InhousePhotos {
       else if(lastVerified==false)Ui.SetCaption(mainAction,"Volver a verificar");
       else if(lastLocal==true&&lastVerified==true)Ui.SetCaption(mainAction,"Abrir Fotos","external");
       else if(lastLocal==false)Ui.SetCaption(mainAction,"Reanudar");
+      else mainAction.Visibility=Visibility.Collapsed;
       if(!sampleLibrary)try {
         var login=LocalAccount.Read(prefs.Installation);
         if(login!=null&&login.Project==prefs.ProjectName) {
@@ -272,14 +278,14 @@ namespace InhousePhotos {
         lastLocal=local;lastEndpoint=remote;lastVerified=verified;lastHealthCheck=DateTime.UtcNow;
         state.Text=!diskReady?"Conecta el disco de tus fotos":local?(verified?"Tus fotos están en este PC":"Comprueba tu biblioteca"):"Tu biblioteca está en pausa";
         mark.Set(diskReady&&local&&verified?Tone.Good:Tone.Attention);
+        action.Visibility=Visibility.Visible;
         if(!diskReady)Ui.SetCaption(action,"Ver almacenamiento");
         else if(local&&verified)Ui.SetCaption(action,"Abrir Fotos","external");
         else Ui.SetCaption(action,local?"Volver a verificar":"Reanudar");
-      } catch {if(generation==overviewGeneration&&page=="Inicio"&&diskReady){state.Text="No se pudo comprobar el servidor";mark.Set(Tone.Attention);}}
+      } catch {if(generation==overviewGeneration&&page=="Inicio"&&diskReady){state.Text="No se pudo comprobar la biblioteca";mark.Set(Tone.Attention);lastLocal=null;action.Visibility=Visibility.Visible;Ui.SetCaption(action,"Reintentar");}}
     }
 
     Task RenderBackupPage() {
-      Heading("Copias de seguridad",null);
       var backup=Backend.ReadFullBackupStatus(prefs);
       var backupAtSelectedDestination=BackupAtSelectedDestination(backup);
       var noDestination=String.IsNullOrWhiteSpace(prefs.BackupDestination);
@@ -287,6 +293,28 @@ namespace InhousePhotos {
       var backupOld=backup.FilesPresent&&DateTime.TryParse(backup.CompletedUtc,out completed)&&
         DateTime.UtcNow-completed.ToUniversalTime()>TimeSpan.FromDays(8);
 
+      var schedule=Backend.ReadBackupSchedule();
+      async Task ChooseBackupDrive() {
+        var path=FolderPicker.Choose(this,"Elige otro disco para la copia");if(path==null)return;
+        Backend.ValidateBackup(Backend.Library(prefs),path);
+        var previous=prefs.BackupDestination;
+        try {prefs.BackupDestination=path;Backend.Save(prefs);}
+        catch {prefs.BackupDestination=previous;throw;}
+        await Render();
+        notice.Text="";
+      }
+      // Keep a previous backup or a broken schedule visible, even if the
+      // selected drive has gone away. A first-time visitor has one decision.
+      if(noDestination&&!backup.HasCompletedRecord&&!schedule.Enabled&&backupCancellation==null) {
+        WelcomeHeading("Guarda una segunda copia",false);
+        var hint=Ui.Secondary("Conecta otro disco para copiar tus fotos y vídeos.");
+        hint.TextAlignment=TextAlignment.Center;content.Children.Add(hint);
+        WelcomeAction(content,"Elegir disco",ChooseBackupDrive,true);
+        pageScroll.VerticalAlignment=VerticalAlignment.Center;
+        return Task.CompletedTask;
+      }
+
+      Heading("Copias de seguridad",null);
       // Hero: the cloud, the state in one line, and the page's primary action.
       var hero=new Grid{Margin=new Thickness(0,0,0,8)};
       hero.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
@@ -295,7 +323,7 @@ namespace InhousePhotos {
       var words=new StackPanel{Margin=new Thickness(16,8,0,0)};Grid.SetColumn(words,1);hero.Children.Add(words);
       var restingState=backup.HasCompletedRecord&&!backupAtSelectedDestination?
         backup.FilesPresent?"Copia anterior disponible":"Copia anterior no disponible":
-        backup.FilesPresent?"Copia disponible":backup.HasCompletedRecord?"Disco de copia no disponible":"Todavía no hay una copia completa";
+        backup.FilesPresent?"Copia disponible":backup.HasCompletedRecord?"Disco de copia no disponible":"Tu primera copia";
       var restingCloud=noDestination&&!backup.HasCompletedRecord?Ui.CloudState.Off:
         backup.FilesPresent&&backupAtSelectedDestination&&!backupOld?Ui.CloudState.Done:
         backup.HasCompletedRecord?Ui.CloudState.Attention:Ui.CloudState.Idle;
@@ -304,8 +332,8 @@ namespace InhousePhotos {
       if(backup.HasCompletedRecord){
         var when=Ui.Secondary("Terminó el "+DateLabel(backup.CompletedUtc));when.Margin=new Thickness(0,2,0,0);facts.Children.Add(when);
         var folder=Ui.Caption(backup.BackupFolder);folder.Margin=new Thickness(0,2,0,0);folder.TextTrimming=TextTrimming.CharacterEllipsis;folder.TextWrapping=TextWrapping.NoWrap;folder.ToolTip=backup.BackupFolder;facts.Children.Add(folder);
-        if(!backupAtSelectedDestination){var pending=Ui.Text("Todavía no hay una copia completa registrada en la unidad elegida ahora.",Ui.BodySize,accent);pending.Margin=new Thickness(0,6,0,0);facts.Children.Add(pending);}
-      } else {var none=Ui.Secondary(noDestination?"Elige primero la unidad donde guardarla.":"Las copias solo de la base de datos no incluyen tus fotos ni vídeos.");none.Margin=new Thickness(0,2,0,0);facts.Children.Add(none);}
+        if(!backupAtSelectedDestination){var pending=Ui.Text("Queda pendiente copiar al nuevo disco.",Ui.BodySize,accent);pending.Margin=new Thickness(0,6,0,0);facts.Children.Add(pending);}
+      } else {var none=Ui.Secondary(noDestination?"Elige otro disco.":"Incluye fotos, vídeos y datos de tu biblioteca.");none.Margin=new Thickness(0,2,0,0);facts.Children.Add(none);}
 
       // Live progress, visible only while a copy runs.
       var progress=Ui.Secondary(backupProgressText??"Copia en curso…");progress.Margin=new Thickness(0,2,0,0);
@@ -328,7 +356,7 @@ namespace InhousePhotos {
           stageLabels[i].Foreground=index>=0&&i<=index?Ui.Ink:Ui.Ink2;
         }
       };
-      var actions=new StackPanel{Orientation=Orientation.Horizontal,Margin=new Thickness(0,20,0,0)};words.Children.Add(actions);
+      var actions=new WrapPanel{Margin=new Thickness(0,10,0,0)};words.Children.Add(actions);
       var cancel=Ui.Button("Detener copia");cancel.Margin=new Thickness(0,0,8,0);
       cancel.Click+=(s,e)=>{if(backupCancellation!=null){backupCancellation.Cancel();SetBackupProgress("Deteniendo la copia. Se conservarán los archivos ya copiados.");}};
       Button create=null;
@@ -337,13 +365,14 @@ namespace InhousePhotos {
         stateText.Text=running?"Copiando tu biblioteca":restingState;
         facts.Visibility=running?Visibility.Collapsed:Visibility.Visible;
         progress.Visibility=running?Visibility.Visible:Visibility.Collapsed;
+        stages.Visibility=running?Visibility.Visible:Visibility.Collapsed;
         cancel.Visibility=running?Visibility.Visible:Visibility.Collapsed;
         if(create!=null)create.Visibility=running?Visibility.Collapsed:Visibility.Visible;
         backupProgressStage(running?backupProgressText:null);
       }
       if(!noDestination) {
-        create=PlaceAction(actions,"Crear copia completa",async()=>{
-          if(!Confirm("Se copiarán fotos, vídeos y base de datos a otra unidad. La primera copia puede tardar bastante. No se borrarán archivos existentes. ¿Continuar?"))return;
+        create=PlaceAction(actions,"Crear copia",async()=>{
+          if(!Confirm("¿Copiar la biblioteca en "+prefs.BackupDestination+"?\n\nLos archivos que ya hay en el disco se conservarán. Evita editar fotos durante la copia."))return;
           backupCancellation=new CancellationTokenSource();ShowRunning(true);
           try {var result=await Backend.Backup(prefs,text=>Dispatcher.Invoke(()=>SetBackupProgress(text)),backupCancellation.Token);
             var scheduleUpdated=true;
@@ -355,46 +384,37 @@ namespace InhousePhotos {
         create.IsEnabled=backupCancellation==null;
       }
       actions.Children.Add(cancel);
-      if(backup.FilesPresent)PlaceLink(actions,"Abrir carpeta de la copia",()=>{
+      if(backup.FilesPresent)PlaceLink(actions,"Abrir carpeta",()=>{
         Process.Start(new ProcessStartInfo(backup.BackupFolder){UseShellExecute=true});return Task.FromResult(0);
       },"external").Margin=new Thickness(8,0,0,0);
       content.Children.Add(hero);
       ShowRunning(backupCancellation!=null);
 
-      Section("Destino");
-      var target=Ui.ListRow("drive",noDestination?"Sin destino elegido":prefs.BackupDestination,
-        noDestination?"Elige otra unidad. Mejor si es un disco físico distinto.":"Puedes cambiarlo sin mover la biblioteca.");
-      if(noDestination)target.Heading.Foreground=accent;
-      content.Children.Add(target.Root);
-      PlaceAction(target.Trailing,noDestination?"Elegir destino":"Cambiar destino",async()=>{
-        var path=PickFolder();if(path==null)return;
-        Backend.ValidateBackup(Backend.Library(prefs),path);
-        prefs.BackupDestination=path;Backend.Save(prefs);await Render();notice.Text="Destino guardado. Si es una unidad nueva, falta crear una copia completa allí. La copia anterior no se ha borrado.";
-      },noDestination).Margin=new Thickness(0);
-
-      Section("Copia semanal");
-      var schedule=Backend.ReadBackupSchedule();
-      var weekly=Ui.ListRow("calendar",schedule.Enabled?"Activada":"Desactivada",
-        schedule.Enabled?"Próxima comprobación: "+DateLabel(schedule.NextDueUtc)+". El PC y el gestor deben estar encendidos.":"Es opcional. Actívala cuando tengas un disco de copia conectado.");
+      Divide();
+      var target=Ui.ListRow("drive","Disco de copia",noDestination?"Sin elegir":prefs.BackupDestination);
+      target.Detail.ToolTip=prefs.BackupDestination;target.Detail.TextWrapping=TextWrapping.NoWrap;
+      target.Detail.TextTrimming=TextTrimming.CharacterEllipsis;content.Children.Add(target.Root);
+      PlaceAction(target.Trailing,noDestination?"Elegir disco":"Cambiar",ChooseBackupDrive,noDestination).Margin=new Thickness(0);
+      Divide();
+      var weekly=Ui.ListRow("calendar","Copia semanal",schedule.Enabled?
+        "Próxima copia · "+DateLabel(schedule.NextDueUtc):"Desactivada");
       if(!String.IsNullOrWhiteSpace(schedule.LastError)){var problem=Ui.Text("Último problema: "+schedule.LastError,Ui.BodySize,accent);problem.Margin=new Thickness(0,4,0,0);weekly.Body.Children.Add(problem);}
       content.Children.Add(weekly.Root);
-      var scheduleButton=PlaceAction(weekly.Trailing,schedule.Enabled?"Desactivar copia semanal":"Activar copia semanal",async()=>{
-        if(schedule.Enabled){Backend.SetBackupScheduleEnabled(false);await Render();notice.Text="Copia semanal desactivada. No se ha detenido el servidor.";return;}
+      var scheduleButton=PlaceAction(weekly.Trailing,schedule.Enabled?"Desactivar":"Activar",async()=>{
+        if(schedule.Enabled){Backend.SetBackupScheduleEnabled(false);await Render();notice.Text="Copia semanal desactivada.";return;}
         if(String.IsNullOrWhiteSpace(prefs.BackupDestination))throw new IOException("Elige primero otra unidad para la copia.");
         if(!await Startup.IsEnabled()){
           if(!Confirm("La copia semanal necesita que el gestor se inicie con Windows. ¿Activar también el inicio automático?"))return;
           await Startup.SetEnabled(prefs,true);
         }
-        Backend.SetBackupScheduleEnabled(true);await Render();notice.Text="Copia semanal activada. Puedes hacer la primera copia ahora.";
+        Backend.SetBackupScheduleEnabled(true);await Render();notice.Text="Copia semanal activada.";
       });
+      AutomationProperties.SetName(scheduleButton,schedule.Enabled?"Desactivar copia semanal":"Activar copia semanal");
       scheduleButton.Margin=new Thickness(0);
       scheduleButton.IsEnabled=schedule.Enabled||!String.IsNullOrWhiteSpace(prefs.BackupDestination);
 
-      content.Children.Add(Ui.Divider(new Thickness(0,24,0,16)));
-      var safety=new Grid();safety.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(40)});safety.ColumnDefinitions.Add(new ColumnDefinition());
-      var shield=Ui.Icon("shield",20,Ui.Ink2);shield.VerticalAlignment=VerticalAlignment.Top;shield.HorizontalAlignment=HorizontalAlignment.Left;safety.Children.Add(shield);
-      var safetyText=Ui.Secondary("Las copias solo añaden archivos: nunca borran ni sobrescriben lo que ya hay en el destino. Evita editar la biblioteca durante la copia. El gestor confirma que terminó y que los archivos siguen presentes; no se ha probado una restauración completa.");
-      Grid.SetColumn(safetyText,1);safety.Children.Add(safetyText);content.Children.Add(safety);
+      var info=Ui.Secondary("Las copias añaden archivos sin borrar los que ya hay. El PC debe estar encendido. La comprobación revisa los archivos, sin restaurarlos.");
+      content.Children.Add(new Expander{Header="Cómo funcionan las copias",Content=info,Margin=new Thickness(0,8,0,0)});
       return Task.FromResult(0);
     }
 
@@ -422,7 +442,7 @@ namespace InhousePhotos {
         if(low){var warning=Ui.Text("Queda poco espacio. Amplía el disco antes de seguir subiendo fotos.",Ui.BodySize,accent);warning.Margin=new Thickness(40,12,0,0);content.Children.Add(warning);}
       }catch(Exception ex){content.Children.Add(EmptyState("drive",Tone.Attention,"Disco no disponible",ex.Message));}
 
-      Section("Unidad de la segunda copia");
+      Rule();
       if(!String.IsNullOrWhiteSpace(prefs.BackupDestination)) {
         Ui.Row copy;
         try {var drive=new DriveInfo(Path.GetPathRoot(prefs.BackupDestination));
@@ -433,12 +453,12 @@ namespace InhousePhotos {
           var state=Ui.Text("No está conectado",Ui.BodySize,accent,true);state.TextWrapping=TextWrapping.NoWrap;copy.Trailing.Children.Add(state);}
         content.Children.Add(copy.Root);
       } else {
-        var copy=Ui.ListRow("drive","Sin configurar","Elige otra unidad para guardar una segunda copia.");
-        copy.Heading.Foreground=accent;content.Children.Add(copy.Root);
-        PlaceAction(copy.Trailing,"Preparar una copia",()=>GoTo("Protección"),false,"arrow").Margin=new Thickness(0);
+        var copy=Ui.ListRow("shield","Copia en otro disco","Sin configurar");
+        content.Children.Add(copy.Root);
+        PlaceAction(copy.Trailing,"Configurar",()=>GoTo("Protección"),false,"arrow").Margin=new Thickness(0);
       }
       var advanced=Column();
-      var explain=Ui.Secondary("Estos controles cambian la configuración de Windows. No trasladan la biblioteca.");explain.Margin=new Thickness(0,0,0,12);advanced.Children.Add(explain);
+      var explain=Ui.Secondary("Un espejo o RAID no sustituye una copia en otro disco.");explain.Margin=new Thickness(0,0,0,12);advanced.Children.Add(explain);
       var advancedActions=new StackPanel{Orientation=Orientation.Horizontal};advanced.Children.Add(advancedActions);
       var inventory=Column();inventory.Margin=new Thickness(0,12,0,0);advanced.Children.Add(inventory);
       PlaceAction(advancedActions,"Ver todos los discos",async()=>{inventory.Children.Add(Fine(await Task.Run(()=>Backend.PhysicalDisks())));});
@@ -446,9 +466,8 @@ namespace InhousePhotos {
         Process.Start(new ProcessStartInfo(typeof(Program).Assembly.Location,"--storage"){
           UseShellExecute=true,Verb="runas",WindowStyle=ProcessWindowStyle.Normal});return Task.FromResult(0);
       });
-      var expander=new Expander{Header="Opciones avanzadas de discos",Content=advanced,Margin=new Thickness(0,24,0,0)};
+      var expander=new Expander{Header="Más opciones de disco",Content=advanced,Margin=new Thickness(0,24,0,0)};
       content.Children.Add(expander);
-      var raid=Ui.Caption("Un espejo o RAID no sustituye una copia en otro disco.");raid.Margin=new Thickness(0,4,0,0);content.Children.Add(raid);
       return Task.FromResult(0);
     }
 

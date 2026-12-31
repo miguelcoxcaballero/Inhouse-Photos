@@ -211,7 +211,7 @@ namespace InhousePhotos {
         if(EngineSetup.Installed)await Prepare();
       }
       var choose=WelcomeAction(choices,"Elegir carpeta",ChooseNew,true);
-      var existing=WelcomeAction(choices,"Buscar mi biblioteca",BrowseExisting);
+      var existing=WelcomeAction(choices,"Ya tengo una biblioteca",BrowseExisting);
       var start=WelcomeAction(confirm,needsEngine?"Instalar y continuar":"Continuar",Prepare,true);
       if(needsEngine) {
         start.IsEnabled=false;
@@ -223,6 +223,7 @@ namespace InhousePhotos {
       var options=WelcomeAction(more,"Más opciones",()=>{
         advanced.Visibility=advanced.Visibility==Visibility.Visible?Visibility.Collapsed:Visibility.Visible;
         if(advanced.Visibility==Visibility.Visible)pageScroll.ScrollToBottom();
+        Ui.SetCaption((Button)more.Children[0],advanced.Visibility==Visibility.Visible?"Menos opciones":"Más opciones");
         return Task.CompletedTask;
       });
       options.Foreground=Ui.Ink2;
@@ -253,13 +254,13 @@ namespace InhousePhotos {
       try {
         var account=LocalAccount.Read(prefs.Installation);
         if(account==null||(!String.IsNullOrEmpty(account.Project)&&account.Project!=prefs.ProjectName))return;
-        var row=Ui.ListRow("shield","Tu cuenta local",account.Email);
-        PlaceAction(row.Trailing,"Ver acceso inicial",()=>{
+        var row=Ui.ListRow("shield","Mi cuenta",null);
+        PlaceAction(row.Trailing,"Ver datos de acceso",()=>{
           ShowLocalAccount(account);
           return Task.CompletedTask;
         }).Margin=new Thickness(0);
         content.Children.Add(row.Root);
-        Rule();
+        Divide();
       } catch {content.Children.Add(Ui.Secondary("No se ha podido leer la cuenta guardada en este usuario de Windows."));}
     }
 
