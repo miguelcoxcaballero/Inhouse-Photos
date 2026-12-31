@@ -8527,7 +8527,7 @@ index f576a7c63c4544b7a2e2ebab86e827eb31c4464b..681ec5863df7e126cb85922a78d44dfd
 +  }
 +}
 diff --git a/mobile/lib/pages/backup/drift_backup.page.dart b/mobile/lib/pages/backup/drift_backup.page.dart
-index 9e78fb4795fd5d379e1a12bdd5f0edf20dccb721..543183ead52d10b390018f301737a2b0e2be130b 100644
+index 9e78fb4795fd5d379e1a12bdd5f0edf20dccb721..03beeb71ea75dbbe9174c5426035ae7e6930beb5 100644
 --- a/mobile/lib/pages/backup/drift_backup.page.dart
 +++ b/mobile/lib/pages/backup/drift_backup.page.dart
 @@ -3,16 +3,14 @@ import 'dart:async';
@@ -8548,19 +8548,20 @@ index 9e78fb4795fd5d379e1a12bdd5f0edf20dccb721..543183ead52d10b390018f301737a2b0
  import 'package:immich_mobile/providers/background_sync.provider.dart';
  import 'package:immich_mobile/providers/backup/backup_album.provider.dart';
  import 'package:immich_mobile/providers/backup/drift_backup.provider.dart';
-@@ -21,7 +19,10 @@ import 'package:immich_mobile/providers/permission.provider.dart';
+@@ -21,7 +19,11 @@ import 'package:immich_mobile/providers/permission.provider.dart';
  import 'package:immich_mobile/providers/sync_status.provider.dart';
  import 'package:immich_mobile/providers/user.provider.dart';
  import 'package:immich_mobile/routing/router.dart';
 -import 'package:immich_mobile/widgets/backup/backup_info_card.dart';
 +import 'package:immich_mobile/utils/upload_speed_calculator.dart';
 +import 'package:immich_mobile/widgets/backup/backup_cloud_hero.dart';
++import 'package:immich_mobile/widgets/backup/backup_status.dart';
 +import 'package:immich_mobile/widgets/backup/backup_stage_bar.dart';
 +import 'package:immich_mobile/widgets/settings/setting_group_title.dart';
  import 'package:immich_ui/immich_ui.dart';
  import 'package:logging/logging.dart';
  import 'package:permission_handler/permission_handler.dart';
-@@ -37,7 +38,9 @@ class DriftBackupPage extends ConsumerStatefulWidget {
+@@ -37,7 +39,9 @@ class DriftBackupPage extends ConsumerStatefulWidget {
  }
  
  class _DriftBackupPageState extends ConsumerState<DriftBackupPage> {
@@ -8571,7 +8572,7 @@ index 9e78fb4795fd5d379e1a12bdd5f0edf20dccb721..543183ead52d10b390018f301737a2b0
  
    @override
    void initState() {
-@@ -51,19 +54,77 @@ class _DriftBackupPageState extends ConsumerState<DriftBackupPage> {
+@@ -51,19 +55,77 @@ class _DriftBackupPageState extends ConsumerState<DriftBackupPage> {
      }
  
      WidgetsBinding.instance.addPostFrameCallback((_) async {
@@ -8659,7 +8660,7 @@ index 9e78fb4795fd5d379e1a12bdd5f0edf20dccb721..543183ead52d10b390018f301737a2b0
    }
  
    @override
-@@ -74,36 +135,11 @@ class _DriftBackupPageState extends ConsumerState<DriftBackupPage> {
+@@ -74,36 +136,11 @@ class _DriftBackupPageState extends ConsumerState<DriftBackupPage> {
  
    @override
    Widget build(BuildContext context) {
@@ -8698,7 +8699,7 @@ index 9e78fb4795fd5d379e1a12bdd5f0edf20dccb721..543183ead52d10b390018f301737a2b0
  
      return Scaffold(
        appBar: AppBar(
-@@ -126,67 +162,367 @@ class _DriftBackupPageState extends ConsumerState<DriftBackupPage> {
+@@ -126,67 +163,357 @@ class _DriftBackupPageState extends ConsumerState<DriftBackupPage> {
            ),
          ],
        ),
@@ -8920,35 +8921,25 @@ index 9e78fb4795fd5d379e1a12bdd5f0edf20dccb721..543183ead52d10b390018f301737a2b0
 +    final syncStatus = ref.watch(syncStatusProvider);
 +    final count = _countFormat(context);
 +
-+    final activeUploads = backup.uploadItems.values.where((item) => item.isFailed != true).length;
++    final status = backupStatus(backup, enabled: isEnabled);
 +    final isError = backup.error == BackupError.syncFailed;
-+    final isComplete = backup.totalCount > 0 && backup.remainderCount == 0;
-+    final pending = "backup_hero_pending".t(context: context, args: {'count': count.format(backup.remainderCount)});
-+
-+    final (state, title, subtitle) = switch (null) {
-+      _ when isError => (BackupCloudState.error, "backup_hero_sync_failed".t(context: context), null),
-+      _ when !isEnabled => (
-+        BackupCloudState.off,
-+        "backup_hero_off".t(context: context),
-+        backup.remainderCount > 0 ? pending : null,
++    final subtitle = switch (status.state) {
++      BackupCloudState.uploading => formatAggregateUploadSpeed(
++        ref.read(driftBackupProvider.notifier).currentUploadBytesPerSecond,
 +      ),
-+      _ when activeUploads > 0 => (
-+        BackupCloudState.uploading,
-+        "backup_hero_uploading".t(context: context, args: {'count': activeUploads}),
-+        // Only read while uploading: the aggregate speed is meaningless otherwise.
-+        formatAggregateUploadSpeed(ref.read(driftBackupProvider.notifier).currentUploadBytesPerSecond),
++      BackupCloudState.idle || BackupCloudState.off when backup.remainderCount > 0 => 'backup_hero_pending'.t(
++        context: context,
++        args: {'count': count.format(backup.remainderCount)},
 +      ),
-+      _ when backup.isSyncing => (BackupCloudState.syncing, "backup_hero_syncing".t(context: context), null),
-+      _ when isComplete => (BackupCloudState.done, "backup_hero_done".t(context: context), null),
-+      _ => (BackupCloudState.idle, "backup_hero_waiting".t(context: context), pending),
++      _ => null,
 +    };
 +
 +    return Column(
 +      crossAxisAlignment: CrossAxisAlignment.stretch,
 +      children: [
 +        BackupCloudHero(
-+          state: state,
-+          title: title,
++          state: status.state,
++          title: status.label(context),
 +          subtitle: subtitle,
 +          footer: isError
 +              ? Column(
@@ -8982,7 +8973,7 @@ index 9e78fb4795fd5d379e1a12bdd5f0edf20dccb721..543183ead52d10b390018f301737a2b0
 +            total: backup.totalCount,
 +            backedUp: backup.backupCount,
 +            remaining: backup.remainderCount,
-+            isUploading: activeUploads > 0,
++            isUploading: status.active > 0,
 +            isError: isError,
 +            backedUpLabel: "backup_bar_backed_up".t(context: context),
 +            backedUpLegend: "backup_bar_legend_backed_up".t(context: context),
@@ -9043,14 +9034,17 @@ index 9e78fb4795fd5d379e1a12bdd5f0edf20dccb721..543183ead52d10b390018f301737a2b0
 +        }
 +        unawaited(ref.read(driftBackupProvider.notifier).getBackupStatus(currentUser.id));
 +      },
-+    );
-+  }
-+}
-+
+     );
+   }
+ }
+ 
+-class _BackupFooter extends ConsumerStatefulWidget {
+-  const _BackupFooter();
 +class _PendingTile extends ConsumerWidget {
 +  const _PendingTile();
-+
-+  @override
+ 
+   @override
+-  ConsumerState<_BackupFooter> createState() => _BackupFooterState();
 +  Widget build(BuildContext context, WidgetRef ref) {
 +    final remainder = ref.watch(driftBackupProvider.select((state) => state.remainderCount));
 +
@@ -9066,8 +9060,9 @@ index 9e78fb4795fd5d379e1a12bdd5f0edf20dccb721..543183ead52d10b390018f301737a2b0
 +      onTap: () => context.pushRoute(const DriftBackupAssetDetailRoute()),
 +    );
 +  }
-+}
-+
+ }
+ 
+-class _BackupFooterState extends ConsumerState<_BackupFooter> with WidgetsBindingObserver {
 +class _UploadsTile extends ConsumerWidget {
 +  const _UploadsTile();
 +
@@ -9093,27 +9088,23 @@ index 9e78fb4795fd5d379e1a12bdd5f0edf20dccb721..543183ead52d10b390018f301737a2b0
 +      ),
 +      trailing: const Icon(Icons.chevron_right_rounded),
 +      onTap: () => context.pushRoute(const DriftUploadDetailRoute()),
-     );
-   }
- }
- 
--class _BackupFooter extends ConsumerStatefulWidget {
--  const _BackupFooter();
++    );
++  }
++}
++
 +/// Android permissions that keep background backups alive, shown only while missing.
 +class _BackgroundReliability extends ConsumerStatefulWidget {
 +  const _BackgroundReliability();
- 
-   @override
--  ConsumerState<_BackupFooter> createState() => _BackupFooterState();
++
++  @override
 +  ConsumerState<_BackgroundReliability> createState() => _BackgroundReliabilityState();
- }
- 
--class _BackupFooterState extends ConsumerState<_BackupFooter> with WidgetsBindingObserver {
++}
++
 +class _BackgroundReliabilityState extends ConsumerState<_BackgroundReliability> with WidgetsBindingObserver {
    @override
    void initState() {
      super.initState();
-@@ -266,397 +602,54 @@ class _BackupFooterState extends ConsumerState<_BackupFooter> with WidgetsBindin
+@@ -266,397 +593,54 @@ class _BackupFooterState extends ConsumerState<_BackupFooter> with WidgetsBindin
      final notificationStatus = ref.watch(notificationPermissionProvider);
      final batteryOptimizationStatus = ref.watch(batteryOptimizationProvider).valueOrNull;
  
@@ -14723,10 +14714,10 @@ index 355e1a01a816b65cd42b0339e30c4684281d8602..1364bf22577d7ca2c38ba2f6203ef1d2
        menuChildren.add(
          BaseActionButton(
 diff --git a/mobile/lib/presentation/widgets/timeline/fixed/segment.model.dart b/mobile/lib/presentation/widgets/timeline/fixed/segment.model.dart
-index 7712983fde901a85d1056562153da4d4a007cd91..e7959024ad1289685a8007d43cb76e039f63e9c7 100644
+index 7712983fde901a85d1056562153da4d4a007cd91..960ee174e5af2953c4253d409cc0deec643d63cc 100644
 --- a/mobile/lib/presentation/widgets/timeline/fixed/segment.model.dart
 +++ b/mobile/lib/presentation/widgets/timeline/fixed/segment.model.dart
-@@ -1,14 +1,26 @@
+@@ -1,14 +1,27 @@
  import 'dart:async';
 +import 'dart:collection';
 +import 'dart:convert';
@@ -14747,13 +14738,14 @@ index 7712983fde901a85d1056562153da4d4a007cd91..e7959024ad1289685a8007d43cb76e03
  import 'package:immich_mobile/domain/services/timeline.service.dart';
 +import 'package:immich_mobile/constants/constants.dart';
  import 'package:immich_mobile/extensions/build_context_extensions.dart';
++import 'package:immich_mobile/extensions/translate_extensions.dart';
  import 'package:immich_mobile/presentation/widgets/asset_viewer/asset_viewer.page.dart';
 +import 'package:immich_mobile/presentation/widgets/images/image_provider.dart';
 +import 'package:immich_mobile/presentation/widgets/images/sharp_preview_cache.dart';
  import 'package:immich_mobile/presentation/widgets/images/thumbnail_tile.widget.dart';
  import 'package:immich_mobile/presentation/widgets/timeline/fixed/row.dart';
  import 'package:immich_mobile/presentation/widgets/timeline/header.widget.dart';
-@@ -16,18 +28,1041 @@ import 'package:immich_mobile/presentation/widgets/timeline/segment.model.dart';
+@@ -16,18 +29,1042 @@ import 'package:immich_mobile/presentation/widgets/timeline/segment.model.dart';
  import 'package:immich_mobile/presentation/widgets/timeline/segment_builder.dart';
  import 'package:immich_mobile/presentation/widgets/timeline/timeline.state.dart';
  import 'package:immich_mobile/presentation/widgets/timeline/timeline_drag_region.dart';
@@ -15412,6 +15404,7 @@ index 7712983fde901a85d1056562153da4d4a007cd91..e7959024ad1289685a8007d43cb76e03
 +    _buildDenseThumbhashAtlas(hashes, targetPixels, columnCount: columnCount ?? hashes.length);
 +
 +final Expando<DenseAssetChunkStore> _denseAssetStores = Expando<DenseAssetChunkStore>();
++final _lastDenseTap = Expando<Object>();
 +
 +@visibleForTesting
 +class DenseAssetChunkStore {
@@ -15797,7 +15790,7 @@ index 7712983fde901a85d1056562153da4d4a007cd91..e7959024ad1289685a8007d43cb76e03
  
    const FixedSegment({
      required super.firstIndex,
-@@ -38,11 +1073,13 @@ class FixedSegment extends Segment {
+@@ -38,11 +1075,13 @@ class FixedSegment extends Segment {
      required super.bucket,
      required this.tileHeight,
      required this.columnCount,
@@ -15812,7 +15805,7 @@ index 7712983fde901a85d1056562153da4d4a007cd91..e7959024ad1289685a8007d43cb76e03
  
    @override
    double indexToLayoutOffset(int index) {
-@@ -68,12 +1105,22 @@ class FixedSegment extends Segment {
+@@ -68,12 +1107,22 @@ class FixedSegment extends Segment {
      return gridIndex + (adjustedOffset / mainAxisExtend).ceil() - 1;
    }
  
@@ -15837,7 +15830,7 @@ index 7712983fde901a85d1056562153da4d4a007cd91..e7959024ad1289685a8007d43cb76e03
  
      if (index == firstIndex) {
        return TimelineHeader(bucket: bucket, header: header, height: headerExtent, assetOffset: firstAssetIndex);
-@@ -85,6 +1132,10 @@ class FixedSegment extends Segment {
+@@ -85,6 +1134,10 @@ class FixedSegment extends Segment {
        tileHeight: tileHeight,
        spacing: spacing,
        columnCount: columnCount,
@@ -15848,7 +15841,7 @@ index 7712983fde901a85d1056562153da4d4a007cd91..e7959024ad1289685a8007d43cb76e03
      );
    }
  }
-@@ -95,6 +1146,8 @@ class _FixedSegmentRow extends ConsumerWidget {
+@@ -95,6 +1148,8 @@ class _FixedSegmentRow extends ConsumerWidget {
    final double tileHeight;
    final double spacing;
    final int columnCount;
@@ -15857,7 +15850,7 @@ index 7712983fde901a85d1056562153da4d4a007cd91..e7959024ad1289685a8007d43cb76e03
  
    const _FixedSegmentRow({
      required this.assetIndex,
-@@ -102,17 +1155,30 @@ class _FixedSegmentRow extends ConsumerWidget {
+@@ -102,17 +1157,30 @@ class _FixedSegmentRow extends ConsumerWidget {
      required this.tileHeight,
      required this.spacing,
      required this.columnCount,
@@ -15889,7 +15882,7 @@ index 7712983fde901a85d1056562153da4d4a007cd91..e7959024ad1289685a8007d43cb76e03
          timelineService.getAssets(assetIndex, assetCount),
          timelineService,
          isDynamicLayout,
-@@ -126,36 +1192,80 @@ class _FixedSegmentRow extends ConsumerWidget {
+@@ -126,36 +1194,80 @@ class _FixedSegmentRow extends ConsumerWidget {
      return FutureBuilder<List<BaseAsset>>(
        future: timelineService.loadAssets(assetIndex, assetCount),
        builder: (context, snapshot) {
@@ -15986,7 +15979,7 @@ index 7712983fde901a85d1056562153da4d4a007cd91..e7959024ad1289685a8007d43cb76e03
  
      final widths = List.filled(assets.length, tileHeight);
  
-@@ -186,13 +1296,32 @@ class _FixedSegmentRow extends ConsumerWidget {
+@@ -186,13 +1298,32 @@ class _FixedSegmentRow extends ConsumerWidget {
        }
      }
  
@@ -16026,7 +16019,7 @@ index 7712983fde901a85d1056562153da4d4a007cd91..e7959024ad1289685a8007d43cb76e03
        ),
      );
    }
-@@ -204,13 +1333,16 @@ class _AssetTileWidget extends ConsumerWidget {
+@@ -204,13 +1335,16 @@ class _AssetTileWidget extends ConsumerWidget {
  
    const _AssetTileWidget({super.key, required this.asset, required this.assetIndex});
  
@@ -16045,7 +16038,7 @@ index 7712983fde901a85d1056562153da4d4a007cd91..e7959024ad1289685a8007d43cb76e03
        ref.read(isPlayingMotionVideoProvider.notifier).playing = false;
        AssetViewer.setAsset(ref, asset);
        unawaited(
-@@ -226,16 +1358,6 @@ class _AssetTileWidget extends ConsumerWidget {
+@@ -226,16 +1360,6 @@ class _AssetTileWidget extends ConsumerWidget {
      }
    }
  
@@ -16062,7 +16055,7 @@ index 7712983fde901a85d1056562153da4d4a007cd91..e7959024ad1289685a8007d43cb76e03
    bool _getLockSelectionStatus(WidgetRef ref) {
      final lockSelectionAssets = ref.read(multiSelectProvider.select((state) => state.lockedSelectionAssets));
  
-@@ -256,21 +1378,2106 @@ class _AssetTileWidget extends ConsumerWidget {
+@@ -256,21 +1380,2166 @@ class _AssetTileWidget extends ConsumerWidget {
  
      final lockSelection = _getLockSelectionStatus(ref);
      final showStorageIndicator = ref.watch(timelineArgsProvider.select((args) => args.showStorageIndicator));
@@ -17810,10 +17803,6 @@ index 7712983fde901a85d1056562153da4d4a007cd91..e7959024ad1289685a8007d43cb76e03
 +  }
 +
 +  void _handleTap(TapUpDetails details, TextDirection textDirection) {
-+    final assets = _assets;
-+    if (assets == null) {
-+      return;
-+    }
 +    var offset = details.localPosition.dx;
 +    if (textDirection == TextDirection.rtl) {
 +      offset = (context.size?.width ?? 0) - offset;
@@ -17821,8 +17810,72 @@ index 7712983fde901a85d1056562153da4d4a007cd91..e7959024ad1289685a8007d43cb76e03
 +    final column = (offset / widget.tileExtent).floor();
 +    final row = (details.localPosition.dy / widget.tileExtent).floor();
 +    final localIndex = row * widget.columnCount + column;
-+    if (localIndex >= 0 && localIndex < assets.length) {
-+      widget.onAssetTap(widget.firstAssetIndex + localIndex, assets[localIndex]);
++    if (row < 0 || column < 0 || column >= widget.columnCount || localIndex >= widget.itemCount) {
++      return;
++    }
++
++    // A sheet can be painted from disk before its FutureBuilder has handed
++    // over any assets. A pointer-up in that frame still selects a real cell.
++    final service = ref.read(timelineServiceProvider);
++    final request = Object();
++    _lastDenseTap[service] = request;
++    final index = widget.firstAssetIndex + localIndex;
++    final selected = _assets?.elementAtOrNull(localIndex) ?? service.getAssetSafe(index);
++    if (selected != null) {
++      widget.onAssetTap(index, selected);
++      return;
++    }
++
++    final store = _denseAssetStores[service] ??= DenseAssetChunkStore();
++    final ready = store.getRow(service, index: widget.firstAssetIndex, count: widget.itemCount);
++    if (ready != null && localIndex < ready.length) {
++      widget.onAssetTap(index, ready[localIndex]);
++      return;
++    }
++    unawaited(_finishTap(service, store, request, localIndex));
++  }
++
++  Future<void> _finishTap(TimelineService service, DenseAssetChunkStore store, Object request, int localIndex) async {
++    final revision = service.revision;
++    final first = widget.firstAssetIndex;
++    final count = widget.itemCount;
++    final slot = widget.cacheSlot;
++    final extent = widget.tileExtent;
++    // The thumbnail scheduler stays in its scrolling/zooming state briefly
++    // after fingers lift. Check the real scroll position and panel geometry,
++    // otherwise a valid tap immediately after a pinch gets dropped.
++    final position = Scrollable.maybeOf(context)?.position;
++    final scroll = position?.pixels;
++    bool active() =>
++        mounted &&
++        identical(_lastDenseTap[service], request) &&
++        identical(ref.read(timelineServiceProvider), service) &&
++        revision == service.revision &&
++        widget.cacheSlot == slot &&
++        widget.firstAssetIndex == first &&
++        widget.itemCount == count &&
++        widget.tileExtent == extent &&
++        identical(Scrollable.maybeOf(context)?.position, position) &&
++        position?.pixels == scroll &&
++        !ref.read(timelineStateProvider).isScrubbing &&
++        ModalRoute.of(context)?.isCurrent != false;
++
++    final BaseAsset selected;
++    try {
++      // Join the row read already in flight. Do not move the gallery buffer
++      // or let a late response open a different image after a scroll or zoom.
++      final assets = await store.loadRow(service, index: first, count: count).timeout(const Duration(seconds: 4));
++      selected = assets[localIndex];
++    } catch (_) {
++      if (mounted && active()) {
++        ScaffoldMessenger.maybeOf(
++          context,
++        )?.showSnackBar(SnackBar(content: Text('error_loading_image'.t(context: context))));
++      }
++      return;
++    }
++    if (active()) {
++      widget.onAssetTap(first + localIndex, selected);
 +    }
 +  }
 +
@@ -22895,7 +22948,7 @@ index a3692752821f8e1ca4462eb6cf66b58a0bfa8eaf..818769cc18a5b55f50d653019b325ba4
    }
  }
 diff --git a/mobile/lib/widgets/common/immich_sliver_app_bar.dart b/mobile/lib/widgets/common/immich_sliver_app_bar.dart
-index 6905b5b430d268c821a7a6a222e1dfa4a67ba305..e3c56e3fa7c9b3d09a00bb777c58b973d16b0d07 100644
+index 6905b5b430d268c821a7a6a222e1dfa4a67ba305..7fb94cf501bc7333cea49b705548b55142857ae0 100644
 --- a/mobile/lib/widgets/common/immich_sliver_app_bar.dart
 +++ b/mobile/lib/widgets/common/immich_sliver_app_bar.dart
 @@ -4,7 +4,6 @@ import 'package:auto_route/auto_route.dart';
@@ -22906,10 +22959,11 @@ index 6905b5b430d268c821a7a6a222e1dfa4a67ba305..e3c56e3fa7c9b3d09a00bb777c58b973
  import 'package:hooks_riverpod/hooks_riverpod.dart';
  import 'package:immich_mobile/extensions/build_context_extensions.dart';
  import 'package:immich_mobile/models/server_info/server_info.model.dart';
-@@ -18,27 +17,33 @@ import 'package:immich_mobile/providers/timeline/multiselect.provider.dart';
+@@ -18,27 +17,34 @@ import 'package:immich_mobile/providers/timeline/multiselect.provider.dart';
  import 'package:immich_mobile/providers/user.provider.dart';
  import 'package:immich_mobile/routing/router.dart';
  import 'package:immich_mobile/widgets/asset_viewer/cast_dialog.dart';
++import 'package:immich_mobile/widgets/backup/backup_status.dart';
 +import 'package:immich_mobile/widgets/common/immich_logo.dart';
 +import 'package:immich_mobile/widgets/common/immich_title_text.dart';
  import 'package:immich_mobile/widgets/common/app_bar_dialog/app_bar_dialog.dart';
@@ -22940,7 +22994,7 @@ index 6905b5b430d268c821a7a6a222e1dfa4a67ba305..e3c56e3fa7c9b3d09a00bb777c58b973
    });
  
    @override
-@@ -61,8 +66,10 @@ class ImmichSliverAppBar extends ConsumerWidget {
+@@ -61,8 +67,10 @@ class ImmichSliverAppBar extends ConsumerWidget {
            pinned: pinned,
            snap: snap,
            expandedHeight: expandedHeight,
@@ -22951,7 +23005,7 @@ index 6905b5b430d268c821a7a6a222e1dfa4a67ba305..e3c56e3fa7c9b3d09a00bb777c58b973
            centerTitle: false,
            title: title ?? const _ImmichLogoWithText(),
            actions: [
-@@ -90,9 +97,15 @@ class _ImmichLogoWithText extends StatelessWidget {
+@@ -90,9 +98,15 @@ class _ImmichLogoWithText extends StatelessWidget {
    Widget build(BuildContext context) => AnimatedOpacity(
      opacity: IconTheme.of(context).opacity ?? 1,
      duration: kThemeChangeDuration,
@@ -22970,6 +23024,106 @@ index 6905b5b430d268c821a7a6a222e1dfa4a67ba305..e3c56e3fa7c9b3d09a00bb777c58b973
      ),
    );
  }
+@@ -176,76 +190,29 @@ class _BackupIndicator extends ConsumerWidget {
+ 
+   @override
+   Widget build(BuildContext context, WidgetRef ref) {
+-    final indicatorIcon = _getBackupBadgeIcon(context, ref);
+-
++    final enabled = ref.watch(appConfigProvider.select((config) => config.backup.enabled));
++    final status = ref.watch(driftBackupProvider.select((value) => backupStatus(value, enabled: enabled)));
++    final scheme = context.colorScheme;
++    final (icon, color) = switch (status.state) {
++      BackupCloudState.off => (Icons.cloud_off_outlined, scheme.onSurfaceVariant),
++      BackupCloudState.idle => (Icons.cloud_outlined, scheme.onSurfaceVariant),
++      BackupCloudState.uploading => (Icons.cloud_upload_outlined, scheme.primary),
++      BackupCloudState.syncing => (Icons.cloud_sync_outlined, scheme.primary),
++      BackupCloudState.done => (Icons.cloud_done_outlined, scheme.primary),
++      BackupCloudState.error => (Icons.warning_amber_rounded, scheme.error),
++    };
+     return IconButton(
+       onPressed: () => context.pushRoute(const DriftBackupRoute()),
+-      icon: Badge(
+-        label: indicatorIcon,
+-        backgroundColor: Colors.transparent,
+-        alignment: Alignment.bottomRight,
+-        isLabelVisible: indicatorIcon != null,
+-        offset: const Offset(-2, -12),
+-        child: Icon(Icons.backup_rounded, size: _kBadgeWidgetSize, color: context.primaryColor),
+-      ),
+-    );
+-  }
+-
+-  Widget? _getBackupBadgeIcon(BuildContext context, WidgetRef ref) {
+-    final backupEnabled = ref.watch(appConfigProvider.select((c) => c.backup.enabled));
+-    final hasError = ref.watch(driftBackupProvider.select((state) => state.error != BackupError.none));
+-    final isDarkTheme = context.isDarkTheme;
+-    final iconColor = isDarkTheme ? Colors.white : Colors.black;
+-    final isUploading = ref.watch(driftBackupProvider.select((state) => state.uploadItems.isNotEmpty));
+-
+-    if (!backupEnabled) {
+-      return _BadgeLabel(
+-        Icon(Icons.cloud_off_rounded, size: 9, color: iconColor, semanticLabel: 'backup_controller_page_backup'.tr()),
+-      );
+-    }
+-
+-    if (hasError) {
+-      return _BadgeLabel(
+-        Icon(
+-          Icons.warning_rounded,
+-          size: 12,
+-          color: context.colorScheme.error,
+-          semanticLabel: 'backup_controller_page_backup'.tr(),
+-        ),
+-        backgroundColor: context.colorScheme.errorContainer,
+-      );
+-    }
+-
+-    if (isUploading) {
+-      return _BadgeLabel(
+-        Container(
+-          padding: const EdgeInsets.all(3.5),
+-          child: Theme(
+-            data: context.themeData.copyWith(
+-              progressIndicatorTheme: context.themeData.progressIndicatorTheme.copyWith(year2023: true),
+-            ),
+-            child: CircularProgressIndicator(
+-              strokeWidth: 2,
+-              strokeCap: StrokeCap.round,
+-              valueColor: AlwaysStoppedAnimation<Color>(iconColor),
+-              semanticsLabel: 'backup_controller_page_backup'.tr(),
+-            ),
+-          ),
+-        ),
+-      );
+-    }
+-
+-    return _BadgeLabel(
+-      Icon(Icons.check_outlined, size: 9, color: iconColor, semanticLabel: 'backup_controller_page_backup'.tr()),
++      tooltip: status.label(context),
++      icon: Icon(icon, size: 26, color: color),
+     );
+   }
+ }
+ 
+ class _BadgeLabel extends StatelessWidget {
+   final Widget indicator;
+-  final Color? backgroundColor;
+ 
+-  const _BadgeLabel(this.indicator, {this.backgroundColor});
++  const _BadgeLabel(this.indicator);
+ 
+   @override
+   Widget build(BuildContext context) {
+@@ -255,7 +222,7 @@ class _BadgeLabel extends StatelessWidget {
+       width: _kBadgeWidgetSize / 2,
+       height: _kBadgeWidgetSize / 2,
+       decoration: BoxDecoration(
+-        color: (backgroundColor ?? context.colorScheme.surfaceContainer).withValues(alpha: opacity),
++        color: context.colorScheme.surfaceContainer.withValues(alpha: opacity),
+         border: Border.all(color: context.colorScheme.outline.withValues(alpha: .3 * opacity)),
+         borderRadius: BorderRadius.circular(_kBadgeWidgetSize / 2),
+       ),
 diff --git a/mobile/lib/widgets/common/immich_title_text.dart b/mobile/lib/widgets/common/immich_title_text.dart
 index 3a848a1db6dca3f126a4060497911bbcef3bb3fd..c82e1966ab1dcaf885327d6015bccf6d0e0c92b5 100644
 --- a/mobile/lib/widgets/common/immich_title_text.dart
@@ -23021,6 +23175,80 @@ index 3a848a1db6dca3f126a4060497911bbcef3bb3fd..c82e1966ab1dcaf885327d6015bccf6d
      );
    }
  }
+diff --git a/mobile/lib/widgets/common/user_circle_avatar.dart b/mobile/lib/widgets/common/user_circle_avatar.dart
+index c6e4f4719e5e0d74825b14036ba96df3be55aa37..4fb24d8c3e2d719e2d3e67a12fc1d7c976d00b70 100644
+--- a/mobile/lib/widgets/common/user_circle_avatar.dart
++++ b/mobile/lib/widgets/common/user_circle_avatar.dart
+@@ -5,28 +5,38 @@ import 'package:immich_mobile/domain/models/user.model.dart';
+ import 'package:immich_mobile/entities/store.entity.dart';
+ import 'package:immich_mobile/presentation/widgets/images/remote_image_provider.dart';
+ 
+-// ignore: must_be_immutable
+ class UserCircleAvatar extends ConsumerWidget {
+   final UserDto user;
+-  double size;
+-  bool hasBorder;
+-  double opacity;
++  final double size;
++  final bool hasBorder;
++  final double opacity;
+ 
+-  UserCircleAvatar({super.key, this.size = 44, this.hasBorder = false, this.opacity = 1, required this.user});
++  const UserCircleAvatar({super.key, this.size = 44, this.hasBorder = false, this.opacity = 1, required this.user});
+ 
+   @override
+   Widget build(BuildContext context, WidgetRef ref) {
+     final userAvatarColor = user.avatarColor.toColor().withValues(alpha: opacity);
+-    final profileImageUrl =
+-        '${Store.get(StoreKey.serverEndpoint)}/users/${user.id}/profile-image?d=${user.profileChangedAt.millisecondsSinceEpoch}';
+-
+     final textColor = (user.avatarColor.toColor().computeLuminance() > 0.5 ? Colors.black : Colors.white).withValues(
+       alpha: opacity,
+     );
+ 
+-    final textIcon = DefaultTextStyle(
+-      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: textColor),
+-      child: Text(user.name[0].toUpperCase()),
++    final name = user.name.trim();
++    final fallback = Center(
++      child: name.isEmpty
++          ? Icon(Icons.person_outline_rounded, size: size * .60, color: textColor)
++          : FittedBox(
++              fit: BoxFit.scaleDown,
++              child: Text(
++                name.characters.first.toUpperCase(),
++                maxLines: 1,
++                style: Theme.of(context).textTheme.titleMedium?.copyWith(
++                  fontSize: size * .46,
++                  fontWeight: FontWeight.w500,
++                  color: textColor,
++                  height: 1.15,
++                ),
++              ),
++            ),
+     );
+ 
+     return Tooltip(
+@@ -47,13 +57,16 @@ class UserCircleAvatar extends ConsumerWidget {
+                     fit: BoxFit.cover,
+                     width: size,
+                     height: size,
+-                    image: RemoteImageProvider(url: profileImageUrl),
+-                    errorBuilder: (context, error, stackTrace) => textIcon,
++                    image: RemoteImageProvider(
++                      url:
++                          '${Store.get(StoreKey.serverEndpoint)}/users/${user.id}/profile-image?d=${user.profileChangedAt.millisecondsSinceEpoch}',
++                    ),
++                    errorBuilder: (context, error, stackTrace) => fallback,
+                     color: Colors.white.withValues(alpha: opacity),
+                     colorBlendMode: BlendMode.modulate,
+                   ),
+                 )
+-              : Center(child: textIcon),
++              : fallback,
+         ),
+       ),
+     );
 diff --git a/mobile/lib/widgets/forms/login/login_form.dart b/mobile/lib/widgets/forms/login/login_form.dart
 index 79617f8fe4755676541ca54819242dc3a81169f7..60d518b4ec8191b4187342745767e239fb7b7830 100644
 --- a/mobile/lib/widgets/forms/login/login_form.dart

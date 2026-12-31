@@ -3715,7 +3715,7 @@ index b0283449a055a13b0500586a560d5f2c6158230b..b21cd6ca996e033b0cff1a3cba9a9195
    "reset_to_default": "Restarigi la defaŭltojn",
    "resolution": "Distingivo",
 diff --git a/i18n/es.json b/i18n/es.json
-index 3d019ea36a6dcd7691dafdb9f241c2b15bcd2526..ad251c839943e9a69529e878d19d442567406ef3 100644
+index 3d019ea36a6dcd7691dafdb9f241c2b15bcd2526..4fc938ac4a331f77234e8056bd8c3c63f840a722 100644
 --- a/i18n/es.json
 +++ b/i18n/es.json
 @@ -1,4 +1,65 @@
@@ -3765,10 +3765,10 @@ index 3d019ea36a6dcd7691dafdb9f241c2b15bcd2526..ad251c839943e9a69529e878d19d4425
 +  "backup_switch_all_done": "Activada · todo respaldado",
 +  "backup_hero_off": "Copia desactivada",
 +  "backup_hero_waiting": "Esperando para subir",
-+  "backup_hero_syncing": "Sincronizando con el servidor…",
++  "backup_hero_syncing": "Sincronizando…",
 +  "backup_hero_uploading": "{count, plural, one {Subiendo # archivo} other {Subiendo # archivos}}",
-+  "backup_hero_done": "Todo está respaldado",
-+  "backup_hero_sync_failed": "La sincronización falló",
++  "backup_hero_done": "Copia al día",
++  "backup_hero_sync_failed": "No se pudo completar la copia",
 +  "backup_hero_pending": "{count} fotos y vídeos esperando",
 +  "backup_bar_backed_up": "respaldado",
 +  "backup_bar_legend_backed_up": "Respaldados",

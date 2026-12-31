@@ -191,7 +191,7 @@ if ($fixtures.Count -eq 0 -and -not $SkipInstallationVerification) {
   }
 }
 
-$notes = 'Nueva galería e importación completa desde Google Takeout.'
+$notes = 'Importa toda tu biblioteca de Google Fotos.'
 $notes = [Regex]::Unescape($notes)
 $manifest = [ordered]@{
   Version = $Version
