@@ -16,7 +16,13 @@ namespace InhousePhotos {
     readonly Brush good=Ui.Good;
     readonly Brush surface=Ui.Surface;
     readonly Brush divider=Ui.Hairline;
-    bool? lastLocal, lastEndpoint, lastVerified;
+    bool? lastLocal, lastEndpoint, lastVerified, lastHasPhotos;
+    string ReadyTitle {get{return lastHasPhotos==true?"Tus fotos están en este PC":
+      lastHasPhotos==false?"Todo listo para tus fotos":"Tu biblioteca está en este PC";}}
+    void ReadyButton(Button button) {
+      if(lastHasPhotos==false)Ui.SetCaption(button,"Conectar móvil","phone");
+      else Ui.SetCaption(button,"Abrir Fotos","external");
+    }
     DateTime lastHealthCheck=DateTime.MinValue;
     int overviewGeneration;
     int connectGeneration;
@@ -204,7 +210,7 @@ namespace InhousePhotos {
       scene.Children.Add(new Border{CornerRadius=new CornerRadius(29),Background=Ui.Surface,Padding=new Thickness(4),Child=mark,
         HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Bottom});
       hero.Children.Add(scene);
-      var state=Ui.Display(diskIssue!=null?"Conecta el disco de tus fotos":lastLocal==true&&lastVerified==true?"Tus fotos están en este PC":lastLocal==false?"Tu biblioteca está en pausa":lastVerified==false?"Comprueba tu biblioteca":"Comprobando tu biblioteca…");
+      var state=Ui.Display(diskIssue!=null?"Conecta el disco de tus fotos":lastLocal==true&&lastVerified==true?ReadyTitle:lastLocal==false?"Tu biblioteca está en pausa":lastVerified==false?"Comprueba tu biblioteca":"Comprobando tu biblioteca…");
       state.TextAlignment=TextAlignment.Center;state.Margin=new Thickness(0,18,0,24);
       AutomationProperties.SetLiveSetting(state,AutomationLiveSetting.Polite);
       hero.Children.Add(state);
@@ -215,14 +221,19 @@ namespace InhousePhotos {
         else if(!lastLocal.HasValue||!lastVerified.HasValue){lastHealthCheck=DateTime.MinValue;await Render();}
         else if(lastVerified==false){await Backend.ReverifyExisting(prefs,text=>Dispatcher.Invoke(()=>notice.Text=text));lastVerified=true;lastHealthCheck=DateTime.MinValue;await Render();}
         else if(lastLocal!=true){await Backend.StartManaged(prefs,text=>Dispatcher.Invoke(()=>notice.Text=text));lastLocal=true;lastHealthCheck=DateTime.MinValue;await Render();}
+        else if(lastHasPhotos==false)await GoTo("Conectar");
         else await OpenPhotos();
       },true);
       mainAction.Margin=new Thickness(0);mainAction.MinHeight=48;mainAction.FontSize=16;mainAction.Padding=new Thickness(26,0,26,0);
       if(diskIssue!=null)Ui.SetCaption(mainAction,"Ver almacenamiento");
       else if(lastVerified==false)Ui.SetCaption(mainAction,"Volver a verificar");
-      else if(lastLocal==true&&lastVerified==true)Ui.SetCaption(mainAction,"Abrir Fotos","external");
+      else if(lastLocal==true&&lastVerified==true)ReadyButton(mainAction);
       else if(lastLocal==false)Ui.SetCaption(mainAction,"Reanudar");
       else mainAction.Visibility=Visibility.Collapsed;
+      var browse=PlaceLink(actionHost,"Abrir Fotos",OpenPhotos,"external");
+      browse.HorizontalAlignment=HorizontalAlignment.Center;
+      browse.Visibility=diskIssue==null&&lastLocal==true&&lastVerified==true&&lastHasPhotos==false
+        ?Visibility.Visible:Visibility.Collapsed;
       if(!sampleLibrary)try {
         var login=LocalAccount.Read(prefs.Installation);
         if(login!=null&&login.Project==prefs.ProjectName) {
@@ -258,11 +269,25 @@ namespace InhousePhotos {
       NavigationRow(backupHealthy?"check":"shield","Copia en otro disco",backupDetail,backupValue,
         backupHealthy?good:!String.IsNullOrEmpty(backupDetail)?Ui.Critical:Ui.Ink2,"Protección");
       var generation=++overviewGeneration;
-      if(!sampleLibrary)RefreshOverviewHealth(generation,state,mark,mainAction,diskIssue==null);
+      if(!sampleLibrary)RefreshOverviewHealth(generation,state,mark,mainAction,browse,diskIssue==null);
       return Task.FromResult(0);
     }
 
-    async void RefreshOverviewHealth(int generation,TextBlock state,Ui.StatusMark mark,Button action,bool diskReady) {
+    async Task<bool?> LibraryHasPhotos() {
+      // Only called for an already verified local installation. A missing or
+      // expired session leaves a neutral title and never forces a login.
+      try {
+        var session=PairingClient.LoadSession(prefs);
+        if(session==null)return null;
+        using(var deadline=new CancellationTokenSource(TimeSpan.FromSeconds(3)))
+        using(var library=new ImmichImports(prefs.LocalEndpoint,session.AccessToken,
+          prefs.Installation+"|"+prefs.ProjectName,PickerConfiguration.DirectoryPath,null)) {
+          return await library.HasPhotos(deadline.Token);
+        }
+      } catch {return null;}
+    }
+
+    async void RefreshOverviewHealth(int generation,TextBlock state,Ui.StatusMark mark,Button action,Button browse,bool diskReady) {
       if(DateTime.UtcNow-lastHealthCheck<TimeSpan.FromSeconds(20)&&lastLocal.HasValue&&lastEndpoint.HasValue&&lastVerified.HasValue)return;
       try {
         var localTask=Backend.Ping(prefs.LocalEndpoint);
@@ -275,14 +300,18 @@ namespace InhousePhotos {
           Backend.AssertManagedIdentity(prefs,receipt.Containers,await Backend.InspectServer(prefs));
         }catch {verified=false;}
         if(generation!=overviewGeneration||page!="Inicio")return;
+        var hasPhotos=diskReady&&local&&verified?await LibraryHasPhotos():null;
+        if(generation!=overviewGeneration||page!="Inicio")return;
+        lastHasPhotos=hasPhotos;
+        browse.Visibility=lastHasPhotos==false?Visibility.Visible:Visibility.Collapsed;
         lastLocal=local;lastEndpoint=remote;lastVerified=verified;lastHealthCheck=DateTime.UtcNow;
-        state.Text=!diskReady?"Conecta el disco de tus fotos":local?(verified?"Tus fotos están en este PC":"Comprueba tu biblioteca"):"Tu biblioteca está en pausa";
+        state.Text=!diskReady?"Conecta el disco de tus fotos":local?(verified?ReadyTitle:"Comprueba tu biblioteca"):"Tu biblioteca está en pausa";
         mark.Set(diskReady&&local&&verified?Tone.Good:Tone.Attention);
         action.Visibility=Visibility.Visible;
         if(!diskReady)Ui.SetCaption(action,"Ver almacenamiento");
-        else if(local&&verified)Ui.SetCaption(action,"Abrir Fotos","external");
+        else if(local&&verified)ReadyButton(action);
         else Ui.SetCaption(action,local?"Volver a verificar":"Reanudar");
-      } catch {if(generation==overviewGeneration&&page=="Inicio"&&diskReady){state.Text="No se pudo comprobar la biblioteca";mark.Set(Tone.Attention);lastLocal=null;action.Visibility=Visibility.Visible;Ui.SetCaption(action,"Reintentar");}}
+      } catch {if(generation==overviewGeneration&&page=="Inicio"&&diskReady){state.Text="No se pudo comprobar la biblioteca";mark.Set(Tone.Attention);browse.Visibility=Visibility.Collapsed;lastHasPhotos=null;lastLocal=null;action.Visibility=Visibility.Visible;Ui.SetCaption(action,"Reintentar");}}
     }
 
     Task RenderBackupPage() {

@@ -374,11 +374,12 @@ namespace InhousePhotos {
       sampleLibrary=true;
       prefs=new Preferences{Installation=@"D:\Inhouse Photos Library",Managed=true,ProjectName="preview",
         LocalEndpoint="http://127.0.0.1:2283",Endpoint="http://127.0.0.1:2283",BackupDestination=""};
-      lastLocal=true;lastVerified=true;lastEndpoint=false;
+      lastLocal=true;lastVerified=true;lastEndpoint=false;lastHasPhotos=true;
       page=target;
     }
     // Preview only: shows the Copias page mid-copy without starting a copy.
     internal void PreviewBackupRunning() {PreviewPage("Protección");prefs.BackupDestination=@"E:\";busy=true;backupCancellation=new CancellationTokenSource();backupProgressText="2 de 3 · Copiando fotos y vídeos nuevos…";page="Protección";}
+    internal void PreviewEmpty() {PreviewPage("Inicio");lastHasPhotos=false;}
     internal void PreviewQr() {PreviewPage("Conectar");prefs.Endpoint="https://photos.example.com";lastEndpoint=true;}
     internal void PreviewMigration() {prefs=new Preferences{Installation=@"D:\Immich",Managed=false,Endpoint="",LocalEndpoint="http://127.0.0.1:2283"};busy=true;page="Inicio";}
     public async Task Render(){
@@ -723,7 +724,7 @@ namespace InhousePhotos {
         var previewHeight=args.Length>=5?int.Parse(args[4]):760;
         var previewScale=args.Length>=6?PreviewScale(args[5]):1;
         if(previewWidth<760||previewHeight<600||previewWidth>2400||previewHeight>1800)throw new ArgumentOutOfRangeException("preview","Tamaño de vista previa no válido.");
-        if(args.Length>=3){if(args[2]=="Migracion")window.PreviewMigration();else if(args[2]=="CopiaEnCurso")window.PreviewBackupRunning();else if(args[2]=="QR")window.PreviewQr();else window.PreviewPage(args[2]);}
+        if(args.Length>=3){if(args[2]=="Nueva")window.PreviewEmpty();else if(args[2]=="Migracion")window.PreviewMigration();else if(args[2]=="CopiaEnCurso")window.PreviewBackupRunning();else if(args[2]=="QR")window.PreviewQr();else window.PreviewPage(args[2]);}
         app.Dispatcher.BeginInvoke(new Action(async()=>{await window.Render();SavePreview((FrameworkElement)window.Content,previewWidth,previewHeight,previewScale,args[1]);app.Shutdown();}));app.Run();return 0;
       }
       app.DispatcherUnhandledException+=(s,e)=>{MessageBox.Show("No se pudo completar la operación. Reinicia la aplicación; no se ha solicitado borrar datos.","Inhouse Photos");e.Handled=true;};
