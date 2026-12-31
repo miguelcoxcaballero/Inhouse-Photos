@@ -29,7 +29,7 @@ if($hasFullInstaller) {
   $catalogue.windows.FullInstallerSha256=$windows.FullInstallerSha256
 }
 $catalogueText='window.InhousePhotosDownloads.applyLatest('+($catalogue|ConvertTo-Json -Depth 4 -Compress)+");`n"
-$files=@('index.html','style.css','mark.svg', 'recuerdos.webp','downloads.js','download-catalogue.js','privacidad/index.html','servidor/index.html','servidor/usb.css','servidor/usb.js')
+$files=@('index.html','style.css','mark.svg', 'recuerdos.webp','photos.woff2','OFL.txt','photos.js','downloads.js','download-catalogue.js','privacidad/index.html','servidor/index.html','servidor/usb.css','servidor/usb.js')
 $utf8=New-Object Text.UTF8Encoding($false)
 function Update-DownloadHtml([string]$Html,[bool]$Landing) {
   foreach($platform in @('windows','android')) {

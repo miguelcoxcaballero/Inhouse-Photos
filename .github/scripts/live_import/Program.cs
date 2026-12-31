@@ -68,12 +68,56 @@ try
   Check(latest.SequenceEqual(new[] { a, b }), "Only the latest Takeout archives in Downloads");
   using var takeout = Takeout.Scan(latest, CancellationToken.None, requirePhotos: true);
   Check(takeout.Photos.Count == 2 && takeout.Matched == 1, "Cross-part sidecar, two copies of the same item");
-  for (int pass = 0; pass < 2; pass++)
+  var config = new DesktopClient
+  {
+    client_id = "123-localtest.apps.googleusercontent.com",
+    client_secret = "fixture"
+  };
+  // Start with an emulated Google Drive delivery to the real loopback
+  // service. Repeating via local ZIPs must resolve to the same originals.
+  using (var source = new TestDrive(latest))
+  using (var drive = new GooglePhotos(config, temp.FullName, source, wholeLibrary: true))
+  {
+    await drive.Connect("test", new string('d', 43), "http://127.0.0.1:9000/", default);
+    var batch = await drive.LatestTakeout(default);
+    Check(batch.Complete && batch.Files.Length == 2, "Detect the full Takeout set in Drive");
+    using var parts = await drive.DownloadTakeout(batch, () => long.MaxValue, null, default);
+    using var remote = Takeout.FromDrive(parts.Parts, default);
+    Check(remote.Matched == 1 && remote.Photos.Count == 2, "Drive connects media and metadata across ZIPs");
+    var report = new ImportReport();
+    await client.FromTakeout(remote, report, null, default);
+    Check(report.Imported == 1 && report.Duplicates == 1 && report.Failures == 0 && report.Albums == 1,
+      "Google Drive delivery created one original and one private album");
+    Check(batch.Matches(await drive.LatestTakeout(default)) && source.Reads == 2, "Read-only Drive delivery verified");
+    await drive.Finish();
+  }
+  Check(!Directory.EnumerateFiles(temp.FullName, "*.tmp").Any(), "Temporary Drive ZIPs removed");
+  // A standard Drive for desktop mount can deliver the metadata after the
+  // media, without any application OAuth configuration or a pre-existing folder.
+  var opened = new DateTime(2026, 8, 15, 13, 44, 0, DateTimeKind.Utc);
+  var home = Directory.CreateDirectory(Path.Combine(temp.FullName, "Mi unidad")).FullName;
+  var delivery = new MountedTakeout(home, opened, default);
+  var target = Directory.CreateDirectory(Path.Combine(home, "Takeout")).FullName;
+  File.Copy(b, Path.Combine(target, Path.GetFileName(b)));
+  Check(delivery.Ready(opened.AddMinutes(3), default) == null, "Wait for missing first ZIP on a mounted Drive");
+  File.Copy(a, Path.Combine(target, Path.GetFileName(a)));
+  Check(delivery.Ready(opened.AddMinutes(5), default) == null, "Wait for stable mounted files");
+  var ready = delivery.Ready(opened.AddMinutes(8), default);
+  using (var mounted = Takeout.Scan(ready, default, requirePhotos: true))
+  {
+    Check(mounted.Matched == 1 && mounted.Photos.Count == 2 && delivery.Unchanged(default),
+          "Mounted Drive links metadata and ignores files from other products");
+    var report = new ImportReport();
+    await client.FromTakeout(mounted, report, null, default);
+    Check(report.Imported == 0 && report.Duplicates == 2 && report.Failures == 0 && report.Albums == 1 &&
+          delivery.Unchanged(default), "Mounted Drive preserves originals and the album without duplicates");
+  }
+  for (int pass = 1; pass <= 2; pass++)
   {
     var report = new ImportReport();
     await client.FromTakeout(takeout, report, null, CancellationToken.None);
     Console.WriteLine(report.Describe());
-    Check(report.Imported == 1 - pass && report.Duplicates == 1 + pass && report.Failures == 0 && report.Albums == 1, "Correct import and album counts for run " + (pass + 1));
+    Check(report.Imported == 0 && report.Duplicates == 2 && report.Failures == 0 && report.Albums == 1, "Correct import and album counts for run " + (pass + 1));
   }
   var albums = await http.GetFromJsonAsync<JsonElement>("api/albums");
   Check(albums.GetArrayLength() == 1 && albums[0].GetProperty("albumName").GetString() == "Vacaciones" &&
@@ -106,11 +150,6 @@ try
   // transport, temp file, sidecar, deduplicator and Immich server are real.
   var webp = File.ReadAllBytes(args[2]);
   using var provider = new TestPicker(webp);
-  var config = new DesktopClient
-  {
-    client_id = "123-localtest.apps.googleusercontent.com",
-    client_secret = "fixture"
-  };
   using var picker = new GooglePhotos(config, temp.FullName, provider);
   await picker.Connect("test", new string('s', 43), "http://127.0.0.1:9000/", default);
   await picker.WaitForSelection(default);
@@ -183,5 +222,43 @@ sealed class TestPicker(byte[] original) : HttpMessageHandler
       }
     }
     return Task.FromResult(result);
+  }
+}
+
+
+// Only provider replies are simulated. No real cloud account, external calls
+// or personal photo data are required for the publisher to verify ingestion.
+sealed class TestDrive(string[] paths) : HttpMessageHandler
+{
+  public int Reads { get; private set; }
+
+  protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
+  {
+    token.ThrowIfCancellationRequested();
+    var uri = request.RequestUri;
+    if (request.Method == HttpMethod.Post && uri.AbsoluteUri == "https://oauth2.googleapis.com/token")
+      return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+      {
+        Content = JsonContent.Create(new { access_token = "drive-test", scope = GooglePhotos.DriveScope, expires_in = 3600 })
+      });
+    if (request.Method != HttpMethod.Get || uri.Scheme != "https" || uri.Host != "www.googleapis.com"
+        || request.Headers.Authorization?.ToString() != "Bearer drive-test")
+      throw new InvalidOperationException("Unexpected Google Drive request");
+    if (uri.AbsolutePath == "/drive/v3/files")
+    {
+      var files = paths.Select((path, i) => new {
+        name = Path.GetFileName(path), id = "part_" + i, version = "1",
+        size = new FileInfo(path).Length.ToString(), sha256Checksum = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path))),
+        ownedByMe = true, capabilities = new { canDownload = true }
+      }).Reverse().ToArray();
+      return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = JsonContent.Create(new { files }) });
+    }
+    for (int i = 0; i < paths.Length; i++)
+    {
+      if (uri.PathAndQuery != "/drive/v3/files/part_" + i + "?alt=media") continue;
+      Reads++;
+      return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new ByteArrayContent(File.ReadAllBytes(paths[i])) });
+    }
+    throw new InvalidOperationException("Unexpected archive");
   }
 }

@@ -1,0 +1,33 @@
+# Traer toda tu biblioteca de Google Fotos
+
+1. Inicia sesión en [Drive para ordenadores](https://www.google.com/drive/download/). Abre **Importar → Toda la biblioteca → Conectar con Google** en Inhouse Photos.
+2. Pulsa **Crear e importar**. En [Google Takeout](https://takeout.google.com/settings/takeout/custom/photos) selecciona Google Fotos con todos los álbumes. Elige **Añadir a Drive**, formato **ZIP** y **Crear exportación**.
+3. Deja Fotos abierto. Puedes minimizar la ventana. Fotos esperará los ZIP y los guardará en tu biblioteca del PC.
+
+**Si ya tienes una copia**, pulsa **Usar una copia anterior**. Si el gestor no detecta una única unidad de Drive, pulsa **Buscar en Drive** cuando Google te avise y elige **Mi unidad → Takeout**. Comprueba el número de archivos y pulsa **Importar**.
+
+Usa la misma cuenta en Drive y Takeout. Necesitas espacio en Drive y en tu PC. La espera dura hasta siete días y termina si cancelas o cierras la aplicación. Puedes retomar una copia ya entregada.
+
+**Si prefieres no usar Drive**, pide a Google el enlace por correo, deja todos los ZIP en Descargas sin descomprimirlos y pulsa **Usar archivos ZIP → Buscar en Descargas**.
+
+## Conexión directa
+
+Una vez configurada, pulsa **Continuar con Google**. Si ya hay una copia, puedes importarla o pedir otra. Para una nueva, pulsa **Abrir Google Takeout**, elige **Añadir a Drive** y confirma la exportación. Fotos espera la entrega y descarga los ZIP. Puedes minimizar la ventana.
+
+Google pide permiso de lectura de todo Drive. Fotos solo busca tus ZIP de Takeout. Los originales y la exportación se conservan en Google. En el PC necesitas espacio para los ZIP temporales y las fotos. Los temporales se eliminan al terminar o cancelar.
+
+Compara el número de ZIP con el correo de Google. La entrega puede llegar por partes. Si aparece otro ZIP más tarde, repite la importación. La biblioteca reconoce los originales repetidos.
+
+## Traer solo algunas fotos
+
+En **Importar → Elegir fotos y vídeos**, selecciona hasta 2.000 elementos por sesión. El selector de Google omite la ubicación y puede convertir los vídeos. Para conservar los originales y sus datos, usa Takeout.
+
+## Configuración para quien administra la aplicación
+
+Solo se necesita para la conexión directa o el selector.
+
+1. En un proyecto de Google Cloud, activa [Google Drive API](https://console.cloud.google.com/apis/library/drive.googleapis.com) para la conexión directa o [Photos Picker API](https://console.cloud.google.com/apis/library/photospicker.googleapis.com) para una selección.
+2. Configura el consentimiento en [Google Auth Platform](https://console.cloud.google.com/auth/overview). Para una prueba, incluye la cuenta que va a importar entre los usuarios de prueba. La distribución pública de permisos restringidos está sujeta a la revisión de Google.
+3. Crea un [cliente OAuth de escritorio](https://console.cloud.google.com/auth/clients) y descarga su JSON. En el gestor, pulsa **Conexión directa → Elegir archivo**. El cliente se guarda cifrado para el usuario de Windows. No lo subas al repositorio ni lo compartas por chat.
+
+El inicio de sesión usa el módulo de Inhouse en el navegador. Cada flujo solicita su propio permiso de lectura. Puedes [revocar el acceso](https://myaccount.google.com/connections). Desde marzo de 2025, [la API de Google Fotos](https://developers.google.com/photos/support/updates) exige seleccionar elementos para acceder a una biblioteca existente. La copia completa requiere autorizar la exportación en Takeout.

@@ -176,91 +176,51 @@ namespace InhousePhotos {
       }catch(Exception ex){if(args.Length==0)MessageBox.Show(ex.Message,"Inhouse Photos",MessageBoxButton.OK,MessageBoxImage.Error);else Console.Error.WriteLine(ex.Message);return 1;}
     }
     internal sealed class SetupWindow:Window {
-      static readonly Brush Page=Ui.Paper;
       static readonly Brush Text=Ui.Ink;
-      static readonly Brush Muted=Ui.Ink2;
-      static readonly Brush Accent=Ui.Accent;
-      static readonly Brush Rule=Ui.Hairline;
       static readonly Brush Warning=Ui.Critical;
       readonly TextBlock statusTitle;
       readonly TextBlock statusDetail;
-      readonly Border statusPanel;
       readonly FrameworkElement progress;
       readonly Button button;
       bool installed,installing;
 
-      static TextBlock Copy(string value,double size,Brush color,bool bold=false) {
-        return Ui.Text(value,size,color,bold);
-      }
-      static FrameworkElement Step(int number,string title,string detail) {
-        var row=new Grid {Margin=new Thickness(0,16,0,16)};
-        row.ColumnDefinitions.Add(new ColumnDefinition {Width=new GridLength(40)});
-        row.ColumnDefinitions.Add(new ColumnDefinition());
-        var index=new Ui.StepMarker(number);index.VerticalAlignment=VerticalAlignment.Top;index.HorizontalAlignment=HorizontalAlignment.Left;
-        Grid.SetColumn(index,0);row.Children.Add(index);
-        var words=new StackPanel();words.Children.Add(Copy(title,Ui.BodySize,Text,true));
-        var description=Copy(detail,Ui.BodySize,Muted);description.Margin=new Thickness(0,2,0,0);words.Children.Add(description);
-        Grid.SetColumn(words,1);row.Children.Add(words);
-        return row;
-      }
-      static Border Divider() {return new Border {Height=1,Background=Rule};}
-
       public SetupWindow() {
         Ui.Apply(this);
-        Title="Instalar Inhouse Photos";
-        Width=Math.Min(610,Math.Max(480,SystemParameters.WorkArea.Width-48));
-        Height=Math.Min(588,Math.Max(500,SystemParameters.WorkArea.Height-48));
-        MinWidth=480;MinHeight=520;ResizeMode=ResizeMode.CanResize;WindowStartupLocation=WindowStartupLocation.CenterScreen;
-        using(var brand=Assembly.GetExecutingAssembly().GetManifestResourceStream("InhousePhotos.brand.xaml"))Icon=(ImageSource)XamlReader.Load(brand);
-        var root=new Grid{Background=Page};root.RowDefinitions.Add(new RowDefinition {Height=GridLength.Auto});
-        root.RowDefinitions.Add(new RowDefinition());root.RowDefinitions.Add(new RowDefinition {Height=GridLength.Auto});Content=root;
+        bool update=File.Exists(Pointer);
+        Title="Inhouse Photos";
+        Width=Math.Min(518,Math.Max(320,SystemParameters.WorkArea.Width-32));
+        Height=Math.Min(394,Math.Max(310,SystemParameters.WorkArea.Height-32));
+        MinWidth=Math.Min(384,Width);MinHeight=Math.Min(334,Height);
+        WindowStartupLocation=WindowStartupLocation.CenterScreen;
+        using(var brand=Assembly.GetExecutingAssembly().GetManifestResourceStream("InhousePhotos.brand.xaml"))
+          Icon=(ImageSource)XamlReader.Load(brand);
 
-        var header=new Grid {Margin=new Thickness(40,28,40,28)};
-        header.ColumnDefinitions.Add(new ColumnDefinition {Width=GridLength.Auto});
-        header.ColumnDefinitions.Add(new ColumnDefinition());
-        var mark=new Image {Source=Icon,Width=32,Height=32,HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,12,0)};
-        header.Children.Add(mark);
-        var brandText=new StackPanel{VerticalAlignment=VerticalAlignment.Center};brandText.Children.Add(Copy("Inhouse Photos",15,Text,true));
-        brandText.Children.Add(Ui.Caption("Servidor para Windows"));Grid.SetColumn(brandText,1);header.Children.Add(brandText);
-        Grid.SetRow(header,0);root.Children.Add(header);
-
-        var scroll=new ScrollViewer {VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,Focusable=false};
-        var body=new StackPanel {Margin=new Thickness(40,0,40,16)};scroll.Content=body;
-        body.Children.Add(Welcome.Prints(132));
-        body.Children.Add(Ui.Display("Tus fotos, en casa."));
-        var introduction=Ui.Secondary("Instala el programa en tu cuenta de Windows. Al abrirlo podrás elegir un disco o conectar tu biblioteca actual.");
-        introduction.Margin=new Thickness(0,8,0,20);body.Children.Add(introduction);
-        body.Children.Add(Divider());
-
-        var reassurance=new Grid {Margin=new Thickness(0,20,0,8)};
-        reassurance.ColumnDefinitions.Add(new ColumnDefinition {Width=new GridLength(40)});
-        reassurance.ColumnDefinitions.Add(new ColumnDefinition());
-        var shield=Ui.Icon("shield",20,Ui.Good);shield.VerticalAlignment=VerticalAlignment.Top;shield.HorizontalAlignment=HorizontalAlignment.Left;reassurance.Children.Add(shield);
-        var safe=Copy("Al actualizar se conservan tus fotos, cuentas y álbumes. El acceso puede pausarse unos minutos.",Ui.BodySize,Text);
-        Grid.SetColumn(safe,1);reassurance.Children.Add(safe);body.Children.Add(reassurance);
-        Grid.SetRow(scroll,1);root.Children.Add(scroll);
-
-        var footerShell=new StackPanel();
-        footerShell.Children.Add(Divider());
-        var footer=new Grid {Margin=new Thickness(40,16,40,24)};footerShell.Children.Add(footer);
-        footer.ColumnDefinitions.Add(new ColumnDefinition());footer.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
-        statusPanel=new Border {Margin=new Thickness(0,0,24,0),VerticalAlignment=VerticalAlignment.Center};
-        var statusStack=new StackPanel();statusTitle=Copy("Listo para instalar",Ui.BodySize,Text,true);
+        var root=new Grid{Background=Ui.Surface};
+        var scroll=new ScrollViewer{VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,Focusable=false,
+          VerticalAlignment=VerticalAlignment.Center};
+        var body=new StackPanel{Margin=new Thickness(28,24,28,26),VerticalAlignment=VerticalAlignment.Center};
+        body.Children.Add(new Image{Source=Icon,Width=92,Height=92,HorizontalAlignment=HorizontalAlignment.Center,Margin=new Thickness(0,0,0,16)});
+        statusTitle=Ui.Text(update?"Actualizar Inhouse Photos":"Instalar Inhouse Photos",27);
+        statusTitle.TextAlignment=TextAlignment.Center;
         System.Windows.Automation.AutomationProperties.SetLiveSetting(statusTitle,System.Windows.Automation.AutomationLiveSetting.Polite);
-        statusDetail=Ui.Caption("Versión "+Backend.Version+"  ·  Windows 10 / 11");statusDetail.Margin=new Thickness(0,2,0,0);
-        statusStack.Children.Add(statusTitle);
-        statusStack.Children.Add(new ScrollViewer{Content=statusDetail,MaxHeight=108,Focusable=false,
-          VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled});
-        var bar=new Ui.ActivityBar{Margin=new Thickness(0,10,0,0),Visibility=Visibility.Collapsed};progress=bar;statusStack.Children.Add(bar);
-        statusPanel.Child=statusStack;footer.Children.Add(statusPanel);
-        button=Ui.Button("Instalar y abrir","Primary");button.Margin=new Thickness(0);button.MinHeight=36;button.VerticalAlignment=VerticalAlignment.Center;
-        Grid.SetColumn(button,1);footer.Children.Add(button);
-        Grid.SetRow(footerShell,2);root.Children.Add(footerShell);
+        body.Children.Add(statusTitle);
+        statusDetail=Ui.Secondary(update?"Tus fotos y cuentas se conservarán.":"Después elegirás dónde guardar las fotos.");
+        statusDetail.TextAlignment=TextAlignment.Center;
+        statusDetail.Margin=new Thickness(0,10,0,0);
+        body.Children.Add(statusDetail);
+        progress=new Ui.ActivityBar{Margin=new Thickness(0,20,0,0),Width=260,Visibility=Visibility.Collapsed};
+        body.Children.Add(progress);
+        button=Ui.Button(update?"Actualizar":"Instalar","Primary");
+        button.IsDefault=true;
+        button.MinHeight=46;button.MinWidth=126;button.FontSize=16;
+        button.HorizontalAlignment=HorizontalAlignment.Center;button.Margin=new Thickness(0,28,0,0);
+        body.Children.Add(button);
+        scroll.Content=body;root.Children.Add(scroll);Content=root;
         button.Click+=InstallClicked;
         Closing+=(sender,args)=>{
           if(!installing)return;
           args.Cancel=true;
-          statusDetail.Text="La instalación sigue en curso. Espera a que termine la comprobación antes de cerrar. Tus fotos y el trabajo pendiente se conservan.";
+          statusDetail.Text="Espera a que termine la instalación.";
         };
       }
 
@@ -275,34 +235,33 @@ namespace InhousePhotos {
           }
           installing=true;progress.Visibility=Visibility.Visible;
           Ui.SetCaption(button,"Instalando…");
-          statusTitle.Text="Preparando Inhouse Photos…";
-          statusDetail.Text="Comprobando el programa, el motor de fotos y tu instalación actual.";
+          statusTitle.Text="Preparando Inhouse Photos";
+          statusDetail.Text="Comprobando los archivos…";
           await InstallProduct(message=>{
             if(String.IsNullOrWhiteSpace(message)||Dispatcher.HasShutdownStarted)return;
             try{Dispatcher.BeginInvoke(new Action(()=>{if(installing)statusDetail.Text=message;}));}
             catch(InvalidOperationException){ /* The window may be closing. */ }
           });
-          var managed=Backend.Load().Managed;
+
           // InstallProduct does not complete until the existing server and its
           // persisted installation receipt are verified. A copied executable
           // alone must not expose a success state or open the manager early.
           installed=true;
-          statusTitle.Text=managed?"Instalación completa y verificada":"Programa actualizado y preparado";
-          statusDetail.Text=managed?"El programa y tu servidor están comprobados. Puedes abrir Inhouse Photos; tus fotos y cuentas se conservan.":
-            "Al abrir Inhouse Photos, elige dónde guardar tus fotos o conecta tu biblioteca existente. Se solicitarán las condiciones y permisos que necesite este PC.";
-          Ui.SetCaption(button,"Abrir Inhouse Photos");
+          statusTitle.Text="Inhouse Photos está listo";
+          statusDetail.Text="Abriendo…";
+          Ui.SetCaption(button,"Abrir");
           Launch(false);
           installing=false;
           Close();
         }catch(ManagerRunningException) {
           statusTitle.Foreground=Warning;statusTitle.Text="Cierra el programa anterior";
-          statusDetail.Text="En los iconos junto al reloj de Windows, haz clic derecho en Inhouse Photos y elige «Salir del gestor». Después pulsa Reintentar. No cierres el servidor de fotos; tu biblioteca se conserva.";
-          Ui.SetCaption(button,"Reintentar instalación");
+          statusDetail.Text="Junto al reloj, haz clic derecho en Inhouse Photos y elige «Salir del gestor».";
+          Ui.SetCaption(button,"Reintentar");
         }catch(Exception ex) {
           statusTitle.Foreground=Warning;statusTitle.Text=installed?"Instalado, pero no se pudo abrir":"No se pudo completar la instalación";
           statusDetail.Text=ex.Message+(installed?" Puedes volver a abrirlo o usar el menú Inicio.":
-            " Tus fotos y el trabajo pendiente se conservan. Pulsa Reintentar para continuar; no necesitas desinstalar ni volver a subir nada.");
-          Ui.SetCaption(button,installed?"Abrir Inhouse Photos":"Reintentar instalación");
+            " Se conservan tus fotos.");
+          Ui.SetCaption(button,installed?"Abrir Inhouse Photos":"Reintentar");
         }finally {
           installing=false;progress.Visibility=Visibility.Collapsed;button.IsEnabled=true;
         }

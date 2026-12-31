@@ -13,10 +13,10 @@ concurrency:
 env:
   WINDOWS_VERSION: '3.1.113'
   WINDOWS_TAG: server-v3.1.113
-  RUNTIME_VERSION: '3.1.97'
-  RUNTIME_TAG: server-runtime-v3.1.97-r2
-  RUNTIME_PACKAGE: Inhouse-Photos-Server-Runtime-3.1.97.zip
-  RUNTIME_SHA256: adee8af6a06023ccaca589c39ef68b7b356ab1f70c618e41757479f88f368b15
+  RUNTIME_VERSION: '3.1.113'
+  RUNTIME_TAG: server-runtime-v3.1.113
+  RUNTIME_PACKAGE: Inhouse-Photos-Server-Runtime-3.1.113.zip
+  RUNTIME_SHA256: 5d402a61ad465f982530f6ab55027a9fc7d5177b0d1450f87371be8226623a35
 
 jobs:
   import:

@@ -57,8 +57,11 @@ namespace InhousePhotos {
     public string mimeType {get;set;}
   }
 
-  internal sealed class GooglePhotos : IDisposable {
+  internal sealed partial class GooglePhotos : IDisposable {
     internal const string Scope="https://www.googleapis.com/auth/photospicker.mediaitems.readonly";
+    internal const string DriveScope="https://www.googleapis.com/auth/drive.readonly";
+    internal string RequiredScope {get{return wholeLibrary?DriveScope:Scope;}}
+    readonly bool wholeLibrary;
     const string Base="https://photospicker.googleapis.com/v1/";
     const string TokenUrl="https://oauth2.googleapis.com/token";
     readonly DesktopClient config;
@@ -68,7 +71,8 @@ namespace InhousePhotos {
     DateTime expires;
     PickerSession session;
     string SessionPath {get{return Base+"sessions/"+Uri.EscapeDataString(session.id);}}
-    public GooglePhotos(DesktopClient installed,string privateFolder,HttpMessageHandler handler=null) {
+    public GooglePhotos(DesktopClient installed,string privateFolder,HttpMessageHandler handler=null,bool wholeLibrary=false) {
+      this.wholeLibrary=wholeLibrary;
       config=installed;config.Validate();staging=privateFolder;
       client=new HttpClient(handler??new HttpClientHandler{AllowAutoRedirect=false,UseCookies=false}) {
         Timeout=Timeout.InfiniteTimeSpan,MaxResponseContentBufferSize=4*1024*1024
@@ -86,8 +90,8 @@ namespace InhousePhotos {
           if(!response.IsSuccessStatusCode)throw new IOException("Google no autorizó la conexión. Comprueba el cliente de escritorio e inténtalo de nuevo.");
           var next=ImportJson.Read<GoogleAccess>(await response.Content.ReadAsByteArrayAsync().ConfigureAwait(false));
           if(next==null||string.IsNullOrWhiteSpace(next.access_token)||next.expires_in<=0||next.expires_in>86400||
-            (next.scope??grant?.scope)!=Scope)throw new IOException("La autorización no corresponde al selector de Google Fotos de solo lectura.");
-          next.scope=Scope;
+            (next.scope??grant?.scope)!=RequiredScope)throw new IOException("Google no concedió el permiso de solo lectura que se pidió.");
+          next.scope=RequiredScope;
           if(string.IsNullOrEmpty(next.refresh_token))next.refresh_token=grant?.refresh_token;
           grant=next;expires=DateTime.UtcNow.AddSeconds(next.expires_in);
         }
@@ -103,6 +107,9 @@ namespace InhousePhotos {
         throw new IOException("La respuesta de Google debe volver a este PC.");
       await Token(new Dictionary<string,string>{{"grant_type","authorization_code"},{"code",code},
         {"code_verifier",verifier},{"redirect_uri",redirect}},token).ConfigureAwait(false);
+      // The desktop imports an explicitly approved Takeout batch. A Drive
+      // grant never creates a Picker session or grants access to Photos.
+      if(wholeLibrary)return null;
       var first=await Call<PickerSession>(HttpMethod.Post,Base+"sessions",token).ConfigureAwait(false);
       if(first==null||string.IsNullOrEmpty(first.id)||first.id=="."||first.id==".."||first.id.Length>2048||first.id.Any(char.IsControl))
         throw new IOException("No se pudo preparar la selección de Google Fotos.");
@@ -126,21 +133,27 @@ namespace InhousePhotos {
       return uri.AbsoluteUri+(item.type=="VIDEO"?"=dv":"=d");
     }
 
-    async Task<HttpResponseMessage> Send(HttpMethod method,string url,bool stream,CancellationToken token) {
+    async Task<HttpResponseMessage> Send(HttpMethod method,string url,bool stream,CancellationToken token,long offset=0) {
       if(grant==null)throw new IOException("Vuelve a conectar con Google Fotos.");
+      if(wholeLibrary&&(method!=HttpMethod.Get||!url.StartsWith(DriveFiles,StringComparison.Ordinal)))
+        throw new InvalidOperationException("Solo se permite leer las copias de Google Drive.");
       if(expires<=DateTime.UtcNow.AddSeconds(60)) {
-        if(string.IsNullOrEmpty(grant.refresh_token))throw new StopImport("La sesión de Google ha caducado. Puedes volver a elegir las fotos sin duplicarlas.");
+        if(string.IsNullOrEmpty(grant.refresh_token))throw new StopImport("La sesión de Google ha caducado. Vuelve a conectar para continuar.");
         await Token(new Dictionary<string,string>{{"grant_type","refresh_token"},{"refresh_token",grant.refresh_token}},token).ConfigureAwait(false);
       }
       using(var request=new HttpRequestMessage(method,url)) {
         request.Headers.Authorization=new AuthenticationHeaderValue("Bearer",grant.access_token);
+        if(offset>0)request.Headers.Range=new RangeHeaderValue(offset,null);
         if(method==HttpMethod.Post)request.Content=new StringContent("{}",Encoding.UTF8,"application/json");
         var response=await client.SendAsync(request,stream?HttpCompletionOption.ResponseHeadersRead:HttpCompletionOption.ResponseContentRead,token).ConfigureAwait(false);
         if(response.IsSuccessStatusCode)return response;
         int code=(int)response.StatusCode;response.Dispose();
+        if(code==403&&wholeLibrary)throw new StopImport("No se puede leer esta copia. Comprueba el permiso y que Google Drive API esté activada.");
         if(code==403)throw new StopImport("Google ha denegado el acceso. Comprueba el consentimiento y que Photos Picker API está activa en el proyecto.");
         if(code==401||code==410)throw new StopImport("La autorización de Google ha caducado. Vuelve a conectar tu cuenta.");
+        if(wholeLibrary&&(code==429||code>=500))throw new HttpRequestException("Drive no está disponible.");
         if(code==429||code>=500)throw new StopImport("Google Fotos no está disponible ahora. Las fotos ya importadas se conservan.");
+        if(wholeLibrary)throw new StopImport("No se puede leer la exportación de Drive. Vuelve a conectarte.");
         throw new IOException("Google Fotos no pudo completar esta solicitud ("+code+").");
       }
     }
@@ -245,7 +258,7 @@ namespace InhousePhotos {
     }
 
     internal async Task Finish() {
-      if(session==null||grant==null)return;
+      if(session==null||grant==null){grant=null;return;}
       // Only the temporary picker session created by Connect is closed.
       // This endpoint has no ability to remove or modify library items.
       using(var timeout=new CancellationTokenSource(TimeSpan.FromSeconds(5))) {

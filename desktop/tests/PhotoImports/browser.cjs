@@ -27,7 +27,7 @@ async function page(url) {
     const context = {
       URL, URLSearchParams, TextEncoder, crypto:webcrypto, btoa, AbortController,
       setTimeout:(...args) => setTimeout(...args).unref(), clearTimeout,
-      document:{getElementById:()=>({})}, window:{sessionStorage:storage},
+      document:{getElementById:()=>({set textContent(value){ if(value.startsWith('Ya puedes volver'))resolve('drive'); }})}, window:{sessionStorage:storage},
       location:{origin,search:new URL(url).search,replace:resolve}, history:{replaceState(){}},
       fetch:async (path,options) => {
         assert(['\/exchange','\/cancel'].includes(path));
@@ -48,7 +48,7 @@ async function page(url) {
   const sent=new URL(await page(start));
   assert.equal(sent.origin,'https://accounts.google.com');
   const q=sent.searchParams;
-  assert.equal(q.get('scope'),'https://www.googleapis.com/auth/photospicker.mediaitems.readonly');
+  assert.equal(q.get('scope'),mode==='drive'?'https://www.googleapis.com/auth/drive.readonly':'https://www.googleapis.com/auth/photospicker.mediaitems.readonly');
   assert.equal(q.get('include_granted_scopes'),'false');
   assert.equal(q.get('redirect_uri'),origin+'/');
   assert.equal(q.get('code_challenge_method'),'S256');
@@ -56,7 +56,7 @@ async function page(url) {
   const pending=JSON.parse(state.get('inhouse-photos-transaction'));
   assert.equal(createHash('sha256').update(pending.verifier).digest('base64url'),q.get('code_challenge'));
   const next=await page(origin+'/?code=demo&state='+(mode==='cancel'?'mismatch':q.get('state')));
-  assert.equal(next,mode==='cancel'?'cancelled':'https://photos.google.com/picker/demo');
+  assert.equal(next,mode==='drive'?'drive':mode==='cancel'?'cancelled':'https://photos.google.com/picker/demo');
   assert.equal(storage.getItem('inhouse-photos-proof'),null);
   assert.equal(storage.getItem('inhouse-photos-transaction'),null);
   assert.equal(storage.getItem('inhouse-photos-picker'),null);

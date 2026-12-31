@@ -19,18 +19,17 @@ namespace InhousePhotos {
   // storage tool and the installer. Colours, type and control templates live
   // here so individual pages only describe structure, never styling.
   public static class Ui {
-    // Warm neutrals with a single, restrained accent. "Accent" is the
-    // text-safe brand orange (5.3:1 on paper); "Brand" is the logo orange and
-    // is used only for non-text graphics such as the backup ring.
+    // The logo keeps the suite orange. A single blue marks the primary
+    // action. A green check requires a verified local library.
     static readonly Dictionary<string,string> Tokens=new Dictionary<string,string> {
-      {"paper","FFFCF8"},{"surface","FFFFFF"},{"sidebar","F6F3ED"},
-      {"ink","292824"},{"ink2","5B5954"},{"ink3","6E655B"},
-      {"hairline","E4DCD1"},{"stroke","D6CDC0"},{"strokeStrong","8F7F6E"},
-      {"accent","B2460F"},{"accentHover","963F10"},{"accentPressed","82370E"},
-      {"brand","EF7A2F"},{"accentTint","FFEAD7"},
-      {"good","2C724D"},{"goodTint","E2EEE5"},{"critical","B13E2D"},{"criticalTint","F7E2DD"},
-      {"controlHover","F9F5EF"},{"controlPressed","F1EBE3"},
-      {"hover","0C292824"},{"pressed","16292824"},{"selected","FFE3CB"},{"neutralTint","ECE6DD"}
+      {"paper","FFFFFF"},{"surface","FFFFFF"},{"sidebar","F0F4F9"},
+      {"ink","1F1F1F"},{"ink2","444746"},{"ink3","5F6368"},
+      {"hairline","E2E5E9"},{"stroke","C4C7C5"},{"strokeStrong","747775"},
+      {"accent","0B57D0"},{"accentHover","0849B3"},{"accentPressed","073D98"},
+      {"brand","FF7F1F"},{"accentTint","E9F1FF"},
+      {"good","137333"},{"goodTint","D9F2E3"},{"critical","B3261E"},{"criticalTint","FCE8E6"},
+      {"controlHover","F1F6FF"},{"controlPressed","DDEAFF"},
+      {"hover","0E1F1F1F"},{"pressed","171F1F1F"},{"selected","C2E7FF"},{"neutralTint","F0F4F9"}
     };
     static SolidColorBrush Token(string key) {
       var brush=new SolidColorBrush((Color)ColorConverter.ConvertFromString("#"+Tokens[key]));brush.Freeze();return brush;
@@ -41,10 +40,28 @@ namespace InhousePhotos {
       Good=Token("good"),GoodTint=Token("goodTint"),Critical=Token("critical"),CriticalTint=Token("criticalTint"),
       NeutralTint=Token("neutralTint"),Selected=Token("selected");
 
-    // WPF cannot drive the weight axis of Segoe UI Variable (semibold would be
-    // synthesised), so the static Segoe UI family is used deliberately.
-    public static readonly FontFamily Font=new FontFamily("Segoe UI");
-    public const double DisplaySize=28,TitleSize=20,SubtitleSize=16,BodySize=14,CaptionSize=12;
+    // Built from the same OFL typeface used on mobile. System fallback
+    // keeps the manager usable in the recovery and test hosts.
+    static FontFamily appFont;
+    public static FontFamily Font {
+      get {
+        if(appFont!=null)return appFont;
+        // Some offscreen previews set ReduceMotion before WPF starts. Never
+        // cache an early system fallback for the lifetime of the application.
+        if(Application.Current==null)return SystemFonts.MessageFontFamily;
+        return appFont=new FontFamily(new Uri("pack://application:,,,/"),"./fonts/#Google Sans");
+      }
+    }
+    internal static bool CheckFonts() {
+      foreach(var weight in new[]{FontWeights.Normal,FontWeights.Medium}) {
+        GlyphTypeface glyph;
+        if(!new Typeface(Font,FontStyles.Normal,weight,FontStretches.Normal).TryGetGlyphTypeface(out glyph)||
+          !glyph.FamilyNames.Values.Contains("Google Sans")||glyph.Weight!=weight||
+          !glyph.CharacterToGlyphMap.ContainsKey('ñ')||!glyph.CharacterToGlyphMap.ContainsKey('¿'))return false;
+      }
+      return true;
+    }
+    public const double DisplaySize=30,TitleSize=22,SubtitleSize=16,BodySize=14,CaptionSize=13;
 
     // Previews and reduced-motion settings both disable decorative motion.
     public static bool ReduceMotion {get;set;}
@@ -67,7 +84,7 @@ namespace InhousePhotos {
       window.Resources.MergedDictionaries.Add(Resources);
       window.FontFamily=Font;window.FontSize=BodySize;window.Foreground=Ink;window.Background=Paper;
       window.UseLayoutRounding=true;window.SnapsToDevicePixels=true;
-      TextOptions.SetTextFormattingMode(window,TextFormattingMode.Display);
+      TextOptions.SetTextFormattingMode(window,TextFormattingMode.Ideal);
       window.SourceInitialized+=(s,e)=>Chrome(window);
     }
 
@@ -89,13 +106,13 @@ namespace InhousePhotos {
     // sizes, dates and counts align and do not jitter when they update.
     public static TextBlock Text(string text,double size=BodySize,Brush color=null,bool strong=false) {
       var block=new TextBlock{Text=text??"",FontSize=size,Foreground=color??Ink,TextWrapping=TextWrapping.Wrap,
-        FontWeight=strong?FontWeights.SemiBold:FontWeights.Normal,
-        LineStackingStrategy=LineStackingStrategy.BlockLineHeight,LineHeight=Math.Round(size*1.43)};
+        FontFamily=Font,FontWeight=strong?FontWeights.Medium:FontWeights.Normal,
+        LineStackingStrategy=LineStackingStrategy.BlockLineHeight,LineHeight=Math.Round(size*(size>=TitleSize?1.24:1.43))};
       Typography.SetNumeralAlignment(block,FontNumeralAlignment.Tabular);
       if(size>=TitleSize)TextOptions.SetTextFormattingMode(block,TextFormattingMode.Ideal);
       return block;
     }
-    public static TextBlock Display(string text){var t=Text(text,DisplaySize,null,true);return t;}
+    public static TextBlock Display(string text){return Text(text,DisplaySize);}
     public static TextBlock Title(string text){return Text(text,TitleSize,null,true);}
     public static TextBlock Subtitle(string text){return Text(text,SubtitleSize,null,true);}
     public static TextBlock Body(string text,Brush color=null){return Text(text,BodySize,color);}
@@ -152,7 +169,7 @@ namespace InhousePhotos {
     // the default, "Link" is a quiet inline action and "Row" makes a whole
     // list row a keyboard-reachable navigation target.
     public static Button Button(string text,string style="Secondary",string icon=null) {
-      var button=new Button{Style=StyleOf(style)};SetCaption(button,text,icon);return button;
+      var button=new Button{Style=StyleOf(style),FontFamily=Font};SetCaption(button,text,icon);return button;
     }
     public static void SetCaption(Button button,string text,string icon=null) {
       AutomationProperties.SetName(button,text);
@@ -278,14 +295,12 @@ namespace InhousePhotos {
       }
     }
 
-    // The backup moment, after the mobile app's cloud hero: a cloud in a
-    // tinted disc; while copying, a ring turns around it and the cloud floats
-    // by a couple of pixels. Everything is static when animations are off.
+    // Backups are written to a physical disk. Only animate while copying.
     public enum CloudState {Off,Idle,Copying,Done,Attention}
     public sealed class BackupCloud:Grid {
       readonly Ellipse disc=new Ellipse{Width=72,Height=72};
-      readonly Viewbox glyph=Icon("cloud",36,Accent,1.5);
-      readonly Spinner ring=new Spinner(88,2.5,Hairline,Brand);
+      readonly Viewbox glyph=Icon("drive",36,Accent,1.5);
+      readonly Spinner ring=new Spinner(88,2.5,Hairline,Accent);
       readonly TranslateTransform bob=new TranslateTransform();
       CloudState? current;
       public BackupCloud() {
@@ -301,7 +316,7 @@ namespace InhousePhotos {
         ring.Visibility=state==CloudState.Copying?Visibility.Visible:Visibility.Hidden;
         disc.Fill=state==CloudState.Done?GoodTint:state==CloudState.Off?NeutralTint:(Brush)AccentTint;
         var path=IconPath(glyph);
-        path.Data=IconGeometry(state==CloudState.Off?"cloudOff":state==CloudState.Done?"cloudDone":state==CloudState.Attention?"cloudAlert":"cloudUp");
+        path.Data=IconGeometry(state==CloudState.Done?"check":state==CloudState.Attention?"alert":"drive");
         path.Stroke=state==CloudState.Done?Good:state==CloudState.Off?Ink3:(Brush)Accent;
         if(changed&&MotionAllowed) {
           var duration=new Duration(TimeSpan.FromMilliseconds(280));
@@ -360,7 +375,7 @@ namespace InhousePhotos {
   </Style>
 
   <ControlTemplate x:Key='SecondaryTemplate' TargetType='Button'>
-    <Border x:Name='bd' Background='{TemplateBinding Background}' BorderBrush='{TemplateBinding BorderBrush}' BorderThickness='{TemplateBinding BorderThickness}' CornerRadius='19' SnapsToDevicePixels='True'>
+    <Border x:Name='bd' Background='{TemplateBinding Background}' BorderBrush='{TemplateBinding BorderBrush}' BorderThickness='{TemplateBinding BorderThickness}' CornerRadius='26' SnapsToDevicePixels='True'>
       <ContentPresenter x:Name='cp' Margin='{TemplateBinding Padding}' HorizontalAlignment='{TemplateBinding HorizontalContentAlignment}' VerticalAlignment='{TemplateBinding VerticalContentAlignment}' RecognizesAccessKey='False'/>
     </Border>
     <ControlTemplate.Triggers>
@@ -375,8 +390,8 @@ namespace InhousePhotos {
     <Setter Property='Foreground' Value='$ink'/>
     <Setter Property='BorderBrush' Value='$stroke'/>
     <Setter Property='BorderThickness' Value='1'/>
-    <Setter Property='Padding' Value='16,0'/>
-    <Setter Property='MinHeight' Value='38'/>
+    <Setter Property='Padding' Value='18,0'/>
+    <Setter Property='MinHeight' Value='40'/>
     <Setter Property='MinWidth' Value='88'/>
     <Setter Property='Margin' Value='0,0,8,0'/>
     <Setter Property='FontSize' Value='14'/>
@@ -387,15 +402,20 @@ namespace InhousePhotos {
     <Setter Property='SnapsToDevicePixels' Value='True'/>
     <Setter Property='Template' Value='{StaticResource SecondaryTemplate}'/>
   </Style>
-  <Style x:Key='Secondary' TargetType='Button' BasedOn='{StaticResource {x:Type Button}}'/>
+  <Style x:Key='Secondary' TargetType='Button' BasedOn='{StaticResource {x:Type Button}}'>
+    <Setter Property='Foreground' Value='$accent'/>
+    <Setter Property='FontWeight' Value='Medium'/>
+    <Setter Property='Cursor' Value='Hand'/>
+  </Style>
   <Style x:Key='Primary' TargetType='Button' BasedOn='{StaticResource {x:Type Button}}'>
+    <Setter Property='Cursor' Value='Hand'/>
     <Setter Property='Background' Value='$accent'/>
     <Setter Property='BorderBrush' Value='$accent'/>
     <Setter Property='Foreground' Value='#FFFFFFFF'/>
-    <Setter Property='FontWeight' Value='SemiBold'/>
+    <Setter Property='FontWeight' Value='Medium'/>
     <Setter Property='Template'><Setter.Value>
       <ControlTemplate TargetType='Button'>
-        <Border x:Name='bd' Background='{TemplateBinding Background}' BorderBrush='{TemplateBinding BorderBrush}' BorderThickness='{TemplateBinding BorderThickness}' CornerRadius='19' SnapsToDevicePixels='True'>
+        <Border x:Name='bd' Background='{TemplateBinding Background}' BorderBrush='{TemplateBinding BorderBrush}' BorderThickness='{TemplateBinding BorderThickness}' CornerRadius='26' SnapsToDevicePixels='True'>
           <ContentPresenter x:Name='cp' Margin='{TemplateBinding Padding}' HorizontalAlignment='{TemplateBinding HorizontalContentAlignment}' VerticalAlignment='{TemplateBinding VerticalContentAlignment}' RecognizesAccessKey='False'/>
         </Border>
         <ControlTemplate.Triggers>
@@ -407,6 +427,7 @@ namespace InhousePhotos {
     </Setter.Value></Setter>
   </Style>
   <Style x:Key='Link' TargetType='Button'>
+    <Setter Property='FontWeight' Value='Medium'/>
     <Setter Property='FocusVisualStyle' Value='{StaticResource FocusRing}'/>
     <Setter Property='Foreground' Value='$accent'/>
     <Setter Property='Background' Value='Transparent'/>
@@ -430,7 +451,7 @@ namespace InhousePhotos {
     </Setter.Value></Setter>
   </Style>
   <ControlTemplate x:Key='RowTemplate' TargetType='Button'>
-    <Border x:Name='bd' Background='Transparent' CornerRadius='18' Padding='{TemplateBinding Padding}' SnapsToDevicePixels='True'>
+    <Border x:Name='bd' Background='Transparent' CornerRadius='24' Padding='{TemplateBinding Padding}' SnapsToDevicePixels='True'>
       <ContentPresenter HorizontalAlignment='Stretch' VerticalAlignment='Center' RecognizesAccessKey='False'/>
     </Border>
     <ControlTemplate.Triggers>
@@ -441,6 +462,7 @@ namespace InhousePhotos {
     </ControlTemplate.Triggers>
   </ControlTemplate>
   <Style x:Key='Row' TargetType='Button'>
+    <Setter Property='Cursor' Value='Hand'/>
     <Setter Property='FocusVisualStyle' Value='{StaticResource FocusRing}'/>
     <Setter Property='Foreground' Value='$ink'/>
     <Setter Property='Background' Value='Transparent'/>
@@ -465,7 +487,7 @@ namespace InhousePhotos {
     <Setter Property='CaretBrush' Value='$ink'/>
     <Setter Property='SelectionBrush' Value='$accent'/>
     <Setter Property='Padding' Value='10,0'/>
-    <Setter Property='MinHeight' Value='38'/>
+    <Setter Property='MinHeight' Value='40'/>
     <Setter Property='FontSize' Value='14'/>
     <Setter Property='VerticalContentAlignment' Value='Center'/>
     <Setter Property='Template'><Setter.Value>
@@ -492,7 +514,7 @@ namespace InhousePhotos {
     <Setter Property='CaretBrush' Value='$ink'/>
     <Setter Property='SelectionBrush' Value='$accent'/>
     <Setter Property='Padding' Value='10,0'/>
-    <Setter Property='MinHeight' Value='38'/>
+    <Setter Property='MinHeight' Value='40'/>
     <Setter Property='FontSize' Value='14'/>
     <Setter Property='VerticalContentAlignment' Value='Center'/>
     <Setter Property='Template'><Setter.Value>
@@ -603,14 +625,14 @@ namespace InhousePhotos {
   <Style TargetType='ComboBox'>
     <Setter Property='FocusVisualStyle' Value='{StaticResource FocusRing}'/>
     <Setter Property='Foreground' Value='$ink'/>
-    <Setter Property='MinHeight' Value='38'/>
+    <Setter Property='MinHeight' Value='40'/>
     <Setter Property='FontSize' Value='14'/>
     <Setter Property='Template'><Setter.Value>
       <ControlTemplate TargetType='ComboBox'>
         <Grid>
           <ToggleButton Focusable='False' ClickMode='Press' IsChecked='{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}'>
             <ToggleButton.Template><ControlTemplate TargetType='ToggleButton'>
-              <Border x:Name='bd' Background='$surface' BorderBrush='$stroke' BorderThickness='1' CornerRadius='19' SnapsToDevicePixels='True'>
+              <Border x:Name='bd' Background='$surface' BorderBrush='$stroke' BorderThickness='1' CornerRadius='26' SnapsToDevicePixels='True'>
                 <Path HorizontalAlignment='Right' VerticalAlignment='Center' Margin='0,0,12,0' Data='M0,0 L5,5 L10,0' Stroke='$ink2' StrokeThickness='1.5' StrokeStartLineCap='Round' StrokeEndLineCap='Round' StrokeLineJoin='Round'/>
               </Border>
               <ControlTemplate.Triggers>
@@ -644,7 +666,7 @@ namespace InhousePhotos {
               <Border x:Name='bd' Background='Transparent' Padding='0,13' BorderBrush='$hairline' BorderThickness='0,1,0,0' SnapsToDevicePixels='True'>
                 <Grid>
                   <Grid.ColumnDefinitions><ColumnDefinition Width='*'/><ColumnDefinition Width='Auto'/></Grid.ColumnDefinitions>
-                  <ContentPresenter VerticalAlignment='Center' TextElement.FontWeight='SemiBold' RecognizesAccessKey='False'/>
+                  <ContentPresenter VerticalAlignment='Center' TextElement.FontWeight='Medium' RecognizesAccessKey='False'/>
                   <Path x:Name='chevron' Grid.Column='1' Margin='12,0,2,0' VerticalAlignment='Center' Data='M0,0 L5,5 L10,0' Stroke='$ink2' StrokeThickness='1.5' StrokeStartLineCap='Round' StrokeEndLineCap='Round' StrokeLineJoin='Round'/>
                 </Grid>
               </Border>

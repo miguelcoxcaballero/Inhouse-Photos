@@ -158,6 +158,7 @@ static partial class Tests {
       var longSource=new PhotoSource{Length=7,Open=()=>new MemoryStream(new byte[8])};
       await Expect<InvalidDataException>(()=>new OriginalContent(longSource,default).CopyToAsync(Stream.Null),"unexpected extra bytes");
       await GoogleChecks(root);
+      await DriveChecks(root,a,b);
       Console.WriteLine("Verified "+checks+" import checks.");
     } finally {Directory.Delete(root,true);}
   }

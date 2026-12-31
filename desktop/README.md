@@ -27,10 +27,25 @@ stores its already-verified admin session for this flow when possible.
 
 Quick setup uses a fresh child directory and an automatically generated local
 administrator account. A pending choice survives a Docker or WSL restart.
-Local-only setups leave the remote bridge closed. The optional HTTPS wizard
-is still available for mobile access. An existing installation follows the
-snapshot and verified adoption path. This version uses the verified 3.1.97
-server runtime without changing database or storage layout.
+Local-only setups leave the remote bridge closed. Existing installations
+follow the snapshot and verified adoption path. The new server runtime
+replaces the compiled gallery and API and preserves the 3.1.97 database schema.
+Runtime recovery recognizes both image identifiers for every supported
+durable-upload build and checks the associated source revision.
+
+**Abrir Fotos** can now sign a local browser into a quick-setup library.
+The manager checks the managed container and its loopback port first.
+The URL fragment contains only a short-lived request ID. The browser
+must explicitly join, the desktop user compares six digits and approves,
+and only that browser can redeem the result. Existing account logins remain
+available. The browser never receives the Windows password.
+
+[Private phone access](CONEXION.md) is optional. Standard HTTPS addresses
+still work. A local setup can opt into Tailscale Serve, limited to the
+approved PC, private hostname, project and loopback service. The manager
+checks the signed Tailscale executable, declines conflicts, runs the
+foreground proxy in a job object and stops its own process on exit. It
+never enables Funnel or replaces a pre-existing Serve configuration.
 
 Takeout import streams original files from folders and ZIP parts. Capture times,
 GPS, descriptions and other attached fields go to an XMP sidecar, with the
@@ -39,7 +54,7 @@ and album memberships. Existing photos keep their metadata. A copy imported
 through the Google selector may lack geographic data. Prefer Takeout first
 for a complete library. The manager never deletes from Google Photos.
 
-Choose **Obtener mi copia** to open Google's Takeout export page. After saving the
+Choose **Importar → Toda la biblioteca → Usar archivos ZIP → Obtener mi copia** to open Google's Takeout export page. After saving the
 ZIP files, **Buscar en Descargas** identifies the newest dated Takeout series in
 the Windows Downloads folder. It checks for visible partial downloads and gaps in
 part numbers and reads only the Google Photos product. Compare the file count
@@ -48,9 +63,28 @@ from the files on disk. The manager only searches on request. It waits for
 confirmation before uploading. Manual ZIP and extracted-folder selection also
 work when the browser saves elsewhere or renames the files.
 
-The optional Picker requires a Google Cloud desktop OAuth client with Photos
-Picker API enabled. Import its downloaded JSON in the Windows prompt. The client
-configuration stays in current-user DPAPI. Google grants live only in memory.
+[Full-library import](GOOGLE.md) uses Google's Takeout delivery to Drive.
+For a single standard Drive for desktop mount, **Crear e importar** records
+the previous delivery, opens Takeout and waits for a new batch in the mounted
+Takeout directory. It handles initial folder creation, gaps and file changes,
+then checks the inventory before and after saving. An existing delivery can
+be selected manually, including on custom mounts and multiple accounts.
+The optional direct flow requires
+a desktop OAuth client with Google Drive API enabled. Google Photos Picker
+uses the same client with the Picker API enabled. Each flow requests only
+its own read-only permission. The Drive scope allows reading the whole
+Drive. The product limits queries to owned, non-trashed Takeout filenames
+and only downloads the selected archive series. It never follows redirects
+with the bearer grant or edits Drive or Google Photos.
+
+Both Drive flows can wait up to seven days while the import window stays open.
+Takeout does not expose a final part count. The importer checks consecutive
+parts, stability for a new delivery, Drive blob sizes and checksums, and the
+inventory after download and upload. The direct connection reuses verified
+ZIPs if additional parts arrive mid-download. Later deliveries can safely be
+imported again. Private temporary handles are closed on every exit path.
+The client configuration stays in current-user DPAPI. Google grants live
+only in memory.
 The canonical login module is pinned by the separate inhouse-oauth.lock.json.
 Run the integration checks with Node 22 and .NET 8 using
 `dotnet run --project desktop/tests/PhotoImports`. These tests use a loopback
