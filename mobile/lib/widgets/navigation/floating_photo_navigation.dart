@@ -1,4 +1,8 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+
+const _labelStyle = TextStyle(fontSize: 14, fontWeight: FontWeight.w500);
 
 /// A compact navigation island with Search kept outside the tab capsule.
 ///
@@ -48,27 +52,51 @@ class FloatingPhotoNavigation extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(horizontal: 6),
                       child: LayoutBuilder(
                         builder: (context, constraints) {
-                          final compact = constraints.maxWidth < 270 || height > 56;
+                          // Measure complete translations, not their character
+                          // counts. "Crear" fits even on a 360 dp display.
+                          final style = DefaultTextStyle.of(context).style.merge(_labelStyle);
+                          final painter = TextPainter(
+                            textDirection: Directionality.of(context),
+                            textScaler: MediaQuery.textScalerOf(context),
+                            locale: Localizations.maybeLocaleOf(context),
+                            maxLines: 1,
+                          );
+                          final widths = <double>[];
+                          for (final destination in destinations) {
+                            painter.text = TextSpan(text: destination.label, style: style);
+                            painter.layout();
+                            widths.add(painter.width);
+                          }
+                          final fitsHeight = painter.height <= height - 14;
+                          painter.dispose();
+                          final full = [
+                            for (var i = 0; i < widths.length; i++)
+                              math.max(48.0, widths[i] + (i == selectedIndex ? 50 : 16)),
+                          ];
+                          final short = [for (final width in widths) math.max(48.0, width + 12)];
+                          double total(List<double> values) => values.fold(0, (sum, x) => sum + x);
+                          final fullLabels = fitsHeight && total(full) <= constraints.maxWidth;
+                          final iconsOnly = !fitsHeight || (!fullLabels && total(short) > constraints.maxWidth);
+                          final fitted = fullLabels ? full : short;
+                          final extra =
+                              (constraints.maxWidth - total(fitted)) /
+                              math.max(1, fitted.length - (fullLabels ? 1 : 0));
+
                           return Row(
                             children: [
                               for (var index = 0; index < destinations.length; index++)
-                                if (index == selectedIndex && !compact)
-                                  IntrinsicWidth(
-                                    child: _Destination(
-                                      destination: destinations[index],
-                                      selected: true,
-                                      onTap: () => onDestinationSelected(index),
-                                    ),
-                                  )
-                                else
-                                  Expanded(
-                                    flex: destinations[index].label.runes.length + (index == selectedIndex ? 4 : 0),
-                                    child: _Destination(
-                                      destination: destinations[index],
-                                      selected: index == selectedIndex,
-                                      onTap: () => onDestinationSelected(index),
-                                    ),
+                                SizedBox(
+                                  width: iconsOnly
+                                      ? constraints.maxWidth / destinations.length
+                                      : fitted[index] + (fullLabels && index == selectedIndex ? 0 : extra),
+                                  child: _Destination(
+                                    destination: destinations[index],
+                                    selected: index == selectedIndex,
+                                    iconsOnly: iconsOnly,
+                                    fullLabels: fullLabels,
+                                    onTap: () => onDestinationSelected(index),
                                   ),
+                                ),
                             ],
                           );
                         },
@@ -101,10 +129,18 @@ class FloatingPhotoNavigation extends StatelessWidget {
 }
 
 class _Destination extends StatelessWidget {
-  const _Destination({required this.destination, required this.selected, required this.onTap});
+  const _Destination({
+    required this.destination,
+    required this.selected,
+    required this.iconsOnly,
+    required this.fullLabels,
+    required this.onTap,
+  });
 
   final NavigationDestination destination;
   final bool selected;
+  final bool iconsOnly;
+  final bool fullLabels;
   final VoidCallback onTap;
 
   @override
@@ -139,27 +175,28 @@ class _Destination extends StatelessWidget {
                   borderRadius: BorderRadius.circular(28),
                 ),
                 child: Padding(
-                  padding: EdgeInsets.symmetric(horizontal: selected ? 12 : 8),
+                  padding: EdgeInsets.symmetric(horizontal: fullLabels ? (selected ? 12 : 8) : 6),
                   child: Center(
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        if (selected) ...[
+                        if (iconsOnly || (selected && fullLabels)) ...[
                           IconTheme(
-                            data: IconThemeData(size: 20, color: foreground),
-                            child: destination.selectedIcon ?? destination.icon,
+                            data: IconThemeData(size: iconsOnly ? 24 : 20, color: foreground),
+                            child: selected ? (destination.selectedIcon ?? destination.icon) : destination.icon,
                           ),
-                          const SizedBox(width: 6),
+                          if (!iconsOnly) const SizedBox(width: 6),
                         ],
-                        Flexible(
-                          child: Text(
-                            destination.label,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(color: foreground, fontSize: 14, fontWeight: FontWeight.w500),
+                        if (!iconsOnly)
+                          Flexible(
+                            child: Text(
+                              destination.label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: _labelStyle.copyWith(color: foreground),
+                            ),
                           ),
-                        ),
                       ],
                     ),
                   ),

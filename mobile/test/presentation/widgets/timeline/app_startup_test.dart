@@ -22,7 +22,7 @@ void main() {
 
       await tester.pumpWidget(AppStartup(initialize: start));
       expect(find.byType(LaunchPlaceholder), findsOneWidget);
-      expect(find.text('Inhouse Photos'), findsOneWidget);
+      expect(find.bySemanticsLabel('Inhouse Photos'), findsOneWidget);
       expect(find.byType(Image), findsNothing);
       expect(find.byType(CustomPaint), findsWidgets);
       expect(find.byType(MaterialApp), findsNothing);
