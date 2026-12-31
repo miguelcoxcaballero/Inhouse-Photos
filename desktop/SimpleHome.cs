@@ -10,8 +10,8 @@ namespace InhousePhotos {
   public sealed partial class ServerWindow {
     int welcomeGeneration;
 
-    TextBlock WelcomeHeading(string text,bool folder=true) {
-      content.Children.Add(Welcome.Illustration(folder));
+    TextBlock WelcomeHeading(string text,Image picture=null) {
+      content.Children.Add(picture??Welcome.Illustration(true));
       var title=Ui.Display(text);
       title.TextAlignment=TextAlignment.Center;
       title.Margin=new Thickness(0,22,0,14);

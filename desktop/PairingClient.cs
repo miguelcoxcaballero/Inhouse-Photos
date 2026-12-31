@@ -86,11 +86,21 @@ namespace InhousePhotos {
     }
     public static void ForgetSession() {if(File.Exists(SessionPath))File.Delete(SessionPath);}
 
+    // Android and iOS accept exactly one HTTPS origin. Check it before
+    // saving or presenting a code that the phone cannot read.
+    internal static string MobileAddress(string address) {
+      var value=(address??"").Trim();
+      var endpoint=Backend.CanonicalEndpoint(value.Contains("://")?value:"https://"+value);
+      var uri=new Uri(endpoint);
+      if(uri.IsLoopback||uri.Scheme!="https"||uri.Port!=443||uri.AbsolutePath!="/")
+        throw new ArgumentException("Usa el dominio HTTPS de tu biblioteca, sin rutas ni puertos adicionales.");
+      return uri.GetLeftPart(UriPartial.Authority);
+    }
     public static string Link(string publicEndpoint,string invite) {
       if(!InvitePattern.IsMatch(invite??""))throw new ArgumentException("El código de vinculación no es válido.");
       var endpoint=Backend.CanonicalEndpoint(publicEndpoint);
       var uri=new Uri(endpoint);
-      if(uri.Scheme!="https"||uri.AbsolutePath!="/")throw new ArgumentException("La vinculación requiere un dominio HTTPS sin rutas, accesible desde el móvil.");
+      if(uri.IsLoopback||uri.Scheme!="https"||uri.Port!=443||uri.AbsolutePath!="/")throw new ArgumentException("La vinculación requiere un dominio HTTPS accesible desde el móvil.");
       return "https://fotos.miguelcoxcaballero.com/vincular#origin="+Uri.EscapeDataString(endpoint)+"&invite="+Uri.EscapeDataString(invite);
     }
     public static byte[] QrPng(string link) {

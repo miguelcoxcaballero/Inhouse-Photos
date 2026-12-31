@@ -127,6 +127,7 @@ if ((Get-EmbeddedResourceHash $setupAssembly 'InhousePhotos.payload.exe') -ne $m
 }
 Invoke-CheckedExecutable $installer @('--verify-payload') | Out-Null
 Invoke-CheckedExecutable $manager @('--self-test') | Out-Null
+Invoke-CheckedExecutable $manager @('--verify-fonts') | Out-Null
 if(-not $SkipHandoffVerification){Invoke-CheckedExecutable $manager @('--verify-runtime-handoff') | Out-Null}
 Invoke-CheckedExecutable $manager @('--verify-system-update-intent') | Out-Null
 

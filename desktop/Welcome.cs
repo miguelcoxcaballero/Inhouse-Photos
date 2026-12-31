@@ -47,6 +47,29 @@ namespace InhousePhotos {
       return result;
     }
 
+    internal static Image BackupIllustration() {
+      var drawing=new DrawingGroup();
+      using(var ink=drawing.Open()){
+        ink.DrawRectangle(Brushes.Transparent,null,new Rect(0,0,180,132));
+        ink.PushTransform(new RotateTransform(-9,69,53));
+        ink.DrawRoundedRectangle(Paint("FFE6C3"),null,new Rect(25,12,87,95),8,8);
+        var print=new RectangleGeometry(new Rect(32,19,73,70),4,4);
+        ink.PushClip(print);
+        ink.DrawRectangle(Paint("FFCB80"),null,new Rect(32,19,73,70));
+        ink.DrawEllipse(Paint("FFF3CE"),null,new Point(51,39),9,9);
+        ink.DrawGeometry(Paint("FF9234"),null,Geometry.Parse("M32 83 L60 54 Q63 51 66 54 L106 86 V90 H32 Z"));
+        ink.DrawGeometry(Paint("E76E10"),null,Geometry.Parse("M50 90 L86 42 Q89 38 94 42 L108 56 V91 H50 Z"));
+        ink.Pop();ink.Pop();
+        ink.DrawRoundedRectangle(Paint("D3E3FD"),null,new Rect(69,56,96,62),9,9);
+        ink.DrawRoundedRectangle(Paint("4285E2"),null,new Rect(74,61,86,52),6,6);
+        ink.DrawRoundedRectangle(Paint("245DB4"),null,new Rect(74,94,86,19),6,6);
+        ink.DrawRoundedRectangle(Paint("A7C7FA"),null,new Rect(82,102,23,3),1.5,1.5);
+        ink.DrawEllipse(Paint("C4EED0"),null,new Point(149,103),3,3);
+      }
+      drawing.Freeze();
+      return new Image{Source=new DrawingImage(drawing),Width=168,Height=124,HorizontalAlignment=HorizontalAlignment.Center,IsHitTestVisible=false};
+    }
+
     // Use a new child of the selected destination. In particular never change
     // the ACLs of a user's photo folder or of an entire drive.
     internal static string Destination(string selected) {

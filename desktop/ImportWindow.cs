@@ -90,8 +90,8 @@ namespace InhousePhotos {
       prefs=current;preview=sample;
       Ui.Apply(this);
       Title="Importar de Google Fotos";WindowStartupLocation=WindowStartupLocation.CenterOwner;
-      Width=Math.Min(560,SystemParameters.WorkArea.Width-24);Height=Math.Min(452,SystemParameters.WorkArea.Height-32);
-      MinWidth=Math.Min(460,Width);MinHeight=Math.Min(400,Height);ShowInTaskbar=false;
+      Width=Math.Min(560,SystemParameters.WorkArea.Width-24);Height=Math.Min(398,SystemParameters.WorkArea.Height-32);
+      MinWidth=Math.Min(460,Width);MinHeight=Math.Min(360,Height);ShowInTaskbar=false;
       Content=scroll;scroll.Content=body;
       AutomationProperties.SetLiveSetting(status,AutomationLiveSetting.Polite);
       AutomationProperties.SetName(meter,"Progreso de la importación");

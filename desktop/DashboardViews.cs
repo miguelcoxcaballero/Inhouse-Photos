@@ -255,7 +255,7 @@ namespace InhousePhotos {
       if(!String.IsNullOrWhiteSpace(schedule.LastError)){
         backupDetail=schedule.LastError;backupValue="Revisar";backupHealthy=false;
       } else if(backupHealthy)backupValue=DateLabel(backup.CompletedUtc);
-      NavigationRow(backupHealthy?"cloudDone":"shield","Copia en otro disco",backupDetail,backupValue,
+      NavigationRow(backupHealthy?"check":"shield","Copia en otro disco",backupDetail,backupValue,
         backupHealthy?good:!String.IsNullOrEmpty(backupDetail)?Ui.Critical:Ui.Ink2,"Protección");
       var generation=++overviewGeneration;
       if(!sampleLibrary)RefreshOverviewHealth(generation,state,mark,mainAction,diskIssue==null);
@@ -306,7 +306,7 @@ namespace InhousePhotos {
       // Keep a previous backup or a broken schedule visible, even if the
       // selected drive has gone away. A first-time visitor has one decision.
       if(noDestination&&!backup.HasCompletedRecord&&!schedule.Enabled&&backupCancellation==null) {
-        WelcomeHeading("Guarda una segunda copia",false);
+        WelcomeHeading("Guarda una segunda copia",Welcome.BackupIllustration());
         var hint=Ui.Secondary("Conecta otro disco para copiar tus fotos y vídeos.");
         hint.TextAlignment=TextAlignment.Center;content.Children.Add(hint);
         WelcomeAction(content,"Elegir disco",ChooseBackupDrive,true);
@@ -359,7 +359,7 @@ namespace InhousePhotos {
       var actions=new WrapPanel{Margin=new Thickness(0,10,0,0)};words.Children.Add(actions);
       var cancel=Ui.Button("Detener copia");cancel.Margin=new Thickness(0,0,8,0);
       cancel.Click+=(s,e)=>{if(backupCancellation!=null){backupCancellation.Cancel();SetBackupProgress("Deteniendo la copia. Se conservarán los archivos ya copiados.");}};
-      Button create=null;
+      Button create=null,changeDrive=null,changeSchedule=null;
       void ShowRunning(bool running){
         cloud.Set(running?Ui.CloudState.Copying:restingCloud);
         stateText.Text=running?"Copiando tu biblioteca":restingState;
@@ -368,6 +368,7 @@ namespace InhousePhotos {
         stages.Visibility=running?Visibility.Visible:Visibility.Collapsed;
         cancel.Visibility=running?Visibility.Visible:Visibility.Collapsed;
         if(create!=null)create.Visibility=running?Visibility.Collapsed:Visibility.Visible;
+        changeDrive.Visibility=changeSchedule.Visibility=running?Visibility.Collapsed:Visibility.Visible;
         backupProgressStage(running?backupProgressText:null);
       }
       if(!noDestination) {
@@ -388,19 +389,19 @@ namespace InhousePhotos {
         Process.Start(new ProcessStartInfo(backup.BackupFolder){UseShellExecute=true});return Task.FromResult(0);
       },"external").Margin=new Thickness(8,0,0,0);
       content.Children.Add(hero);
-      ShowRunning(backupCancellation!=null);
 
       Divide();
       var target=Ui.ListRow("drive","Disco de copia",noDestination?"Sin elegir":prefs.BackupDestination);
       target.Detail.ToolTip=prefs.BackupDestination;target.Detail.TextWrapping=TextWrapping.NoWrap;
       target.Detail.TextTrimming=TextTrimming.CharacterEllipsis;content.Children.Add(target.Root);
-      PlaceAction(target.Trailing,noDestination?"Elegir disco":"Cambiar",ChooseBackupDrive,noDestination).Margin=new Thickness(0);
+      changeDrive=PlaceAction(target.Trailing,noDestination?"Elegir disco":"Cambiar",ChooseBackupDrive,noDestination);
+      changeDrive.Margin=new Thickness(0);
       Divide();
       var weekly=Ui.ListRow("calendar","Copia semanal",schedule.Enabled?
         "Próxima copia · "+DateLabel(schedule.NextDueUtc):"Desactivada");
       if(!String.IsNullOrWhiteSpace(schedule.LastError)){var problem=Ui.Text("Último problema: "+schedule.LastError,Ui.BodySize,accent);problem.Margin=new Thickness(0,4,0,0);weekly.Body.Children.Add(problem);}
       content.Children.Add(weekly.Root);
-      var scheduleButton=PlaceAction(weekly.Trailing,schedule.Enabled?"Desactivar":"Activar",async()=>{
+      changeSchedule=PlaceAction(weekly.Trailing,schedule.Enabled?"Desactivar":"Activar",async()=>{
         if(schedule.Enabled){Backend.SetBackupScheduleEnabled(false);await Render();notice.Text="Copia semanal desactivada.";return;}
         if(String.IsNullOrWhiteSpace(prefs.BackupDestination))throw new IOException("Elige primero otra unidad para la copia.");
         if(!await Startup.IsEnabled()){
@@ -409,10 +410,11 @@ namespace InhousePhotos {
         }
         Backend.SetBackupScheduleEnabled(true);await Render();notice.Text="Copia semanal activada.";
       });
-      AutomationProperties.SetName(scheduleButton,schedule.Enabled?"Desactivar copia semanal":"Activar copia semanal");
-      scheduleButton.Margin=new Thickness(0);
-      scheduleButton.IsEnabled=schedule.Enabled||!String.IsNullOrWhiteSpace(prefs.BackupDestination);
+      AutomationProperties.SetName(changeSchedule,schedule.Enabled?"Desactivar copia semanal":"Activar copia semanal");
+      changeSchedule.Margin=new Thickness(0);
+      changeSchedule.IsEnabled=schedule.Enabled||!String.IsNullOrWhiteSpace(prefs.BackupDestination);
 
+      ShowRunning(backupCancellation!=null);
       var info=Ui.Secondary("Las copias añaden archivos sin borrar los que ya hay. El PC debe estar encendido. La comprobación revisa los archivos, sin restaurarlos.");
       content.Children.Add(new Expander{Header="Cómo funcionan las copias",Content=info,Margin=new Thickness(0,8,0,0)});
       return Task.FromResult(0);
@@ -473,28 +475,50 @@ namespace InhousePhotos {
 
     Task RenderConnectPage() {return RenderPairingPage();}
 
+    StackPanel MobileAddress(bool connect) {
+      var connection=Column();
+      var label=Ui.Body("Dirección de tu biblioteca");
+      connection.Children.Add(label);
+      var field=new Grid{Margin=new Thickness(0,8,0,0)};
+      field.ColumnDefinitions.Add(new ColumnDefinition());field.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
+      var endpoint=new TextBox{Text=LocalOnlyEndpoint(prefs.Endpoint)?"":prefs.Endpoint??""};
+      AutomationProperties.SetName(endpoint,"Dirección HTTPS de tu biblioteca");
+      field.Children.Add(endpoint);
+      var placeholder=Ui.Secondary("https://");
+      placeholder.Margin=new Thickness(12,0,0,0);placeholder.VerticalAlignment=VerticalAlignment.Center;placeholder.IsHitTestVisible=false;
+      field.Children.Add(placeholder);
+      var saveHost=new StackPanel{Orientation=Orientation.Horizontal,Margin=new Thickness(10,0,0,0)};
+      Grid.SetColumn(saveHost,1);field.Children.Add(saveHost);
+      connection.Children.Add(Ui.Constrain(field,550));
+      var save=PlaceAction(saveHost,connect?"Continuar":"Guardar",async()=>{
+        var url=PairingClient.MobileAddress(endpoint.Text);
+        if(!await Backend.Ping(url))throw new IOException("No se pudo abrir esa dirección. Comprueba que sea la de tu biblioteca.");
+        var previous=prefs.Endpoint;
+        try{prefs.Endpoint=url;Backend.Save(prefs);}
+        catch{prefs.Endpoint=previous;throw;}
+        lastHealthCheck=DateTime.MinValue;lastEndpoint=true;
+        await Render();
+        notice.Text=connect?"":"Dirección guardada.";
+      },true);
+      save.Margin=new Thickness(0);
+      void UpdateEntry() {
+        save.IsEnabled=!String.IsNullOrWhiteSpace(endpoint.Text);
+        placeholder.Visibility=String.IsNullOrEmpty(endpoint.Text)?Visibility.Visible:Visibility.Collapsed;
+      }
+      endpoint.TextChanged+=(s,e)=>UpdateEntry();UpdateEntry();
+      endpoint.KeyDown+=(s,e)=>{
+        if(e.Key==System.Windows.Input.Key.Enter&&save.IsEnabled&&!busy){
+          e.Handled=true;save.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        }
+      };
+      return connection;
+    }
+
     async Task RenderSettingsPage() {
       Heading("Ajustes",null);
       AccountSettings();
-      var connection=Column();
-      connection.Children.Add(Ui.Secondary("Usa la dirección HTTPS de tu biblioteca."));
-      var field=new Grid();
-      field.ColumnDefinitions.Add(new ColumnDefinition());field.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
-      var endpoint=new TextBox{Text=LocalOnlyEndpoint(prefs.Endpoint)?"":prefs.Endpoint??""};
-      AutomationProperties.SetName(endpoint,"Dirección HTTPS para el móvil");
-      field.Children.Add(endpoint);
-      var saveHost=new StackPanel{Orientation=Orientation.Horizontal,Margin=new Thickness(8,0,0,0)};Grid.SetColumn(saveHost,1);field.Children.Add(saveHost);
-      var fieldMeasure=Ui.Constrain(field,640);fieldMeasure.Margin=new Thickness(0,12,0,0);connection.Children.Add(fieldMeasure);
-      PlaceAction(saveHost,"Comprobar y guardar",async()=>{
-        var url=Backend.CanonicalEndpoint(endpoint.Text);
-        if(LocalOnlyEndpoint(url))throw new IOException("Esta dirección solo funciona en este PC. Usa tu dominio HTTPS para el móvil.");
-        if(!await Backend.Ping(url))throw new IOException("La dirección no responde desde este PC. No se ha guardado.");
-        prefs.Endpoint=url;Backend.Save(prefs);lastHealthCheck=DateTime.MinValue;
-        notice.Text="Dirección guardada. Pruébala también desde el móvil con datos móviles.";
-      },true).Margin=new Thickness(0);
-      var hint=Ui.Caption("Se comprueba desde este PC. Prueba el acceso exterior con datos móviles.");hint.Margin=new Thickness(0,8,0,0);connection.Children.Add(hint);
-      content.Children.Add(new Expander{Header="Dirección para el móvil",Content=connection,IsExpanded=LocalOnlyEndpoint(prefs.Endpoint)});
       await RenderManagement();
+      content.Children.Add(new Expander{Header="Conexión del móvil",Content=MobileAddress(false),Margin=new Thickness(0,16,0,0)});
 
       var advanced=Column();
       Ui.Row TechnicalRow(string icon,string title,string detail,bool first=false){
@@ -535,12 +559,17 @@ namespace InhousePhotos {
       PlaceAction(snapshotRow.Trailing,"Guardar solo base de datos",async()=>{
         notice.Text="Instantánea de metadatos guardada: "+await Backend.Snapshot(prefs);
       }).Margin=new Thickness(0);
-      var licenseRow=TechnicalRow("info","Licencias","Los códigos QR se generan en este PC con QRCoder.");
-      PlaceAction(licenseRow.Trailing,"Licencia del generador QR",()=>{
+      var licenseRow=TechnicalRow("info","Licencias",null);
+      PlaceAction(licenseRow.Trailing,"Fuente",()=>{
+        using(var source=typeof(ServerWindow).Assembly.GetManifestResourceStream("InhousePhotos.OFL.txt"))
+        using(var reader=new StreamReader(source))MessageBox.Show(this,reader.ReadToEnd(),"Google Sans · OFL",MessageBoxButton.OK,MessageBoxImage.Information);
+        return Task.CompletedTask;
+      });
+      PlaceAction(licenseRow.Trailing,"Código QR",()=>{
         MessageBox.Show(this,PairingClient.QrLicense(),"QRCoder · licencia MIT",MessageBoxButton.OK,MessageBoxImage.Information);
         return Task.CompletedTask;
       }).Margin=new Thickness(0);
-      content.Children.Add(new Expander{Header="Opciones técnicas",Content=advanced,Margin=new Thickness(0,36,0,0)});
+      content.Children.Add(new Expander{Header="Más opciones",Content=advanced});
     }
   }
 }

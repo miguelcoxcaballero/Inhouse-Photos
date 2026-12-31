@@ -605,6 +605,11 @@ namespace InhousePhotos {
           if(Backend.CanonicalEndpoint("https://example.com/")!="https://example.com")return 1;
           foreach(var bad in new[]{null,"","http://example.com","https://user:password@example.com","file:///D:/Immich","https://example.com?key=secret"}){try{Backend.CanonicalEndpoint(bad);return 2;}catch(ArgumentException){}}
           var sampleInvite=new string('A',43);
+          if(PairingClient.MobileAddress("  photos.example.com/  ")!="https://photos.example.com")return 39;
+          foreach(var badOrigin in new[]{"http://photos.example.com","https://localhost","https://127.0.0.1","https://[::1]","https://photos.example.com:1234","https://photos.example.com/api","https://photos.example.com/?x=y"}) {
+            try{PairingClient.MobileAddress(badOrigin);return 40;}catch(ArgumentException){}
+            try{PairingClient.Link(badOrigin,sampleInvite);return 41;}catch(ArgumentException){}
+          }
           var pairingLink=PairingClient.Link("https://photos.example.com/",sampleInvite);
           if(pairingLink!="https://fotos.miguelcoxcaballero.com/vincular#origin=https%3A%2F%2Fphotos.example.com&invite="+sampleInvite||new Uri(pairingLink).Query!="")return 34;
           var qrPng=PairingClient.QrPng(pairingLink);

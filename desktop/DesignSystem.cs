@@ -295,14 +295,12 @@ namespace InhousePhotos {
       }
     }
 
-    // The backup moment, after the mobile app's cloud hero: a cloud in a
-    // tinted disc; while copying, a ring turns around it and the cloud floats
-    // by a couple of pixels. Everything is static when animations are off.
+    // Backups are written to a physical disk. Only animate while copying.
     public enum CloudState {Off,Idle,Copying,Done,Attention}
     public sealed class BackupCloud:Grid {
       readonly Ellipse disc=new Ellipse{Width=72,Height=72};
-      readonly Viewbox glyph=Icon("cloud",36,Accent,1.5);
-      readonly Spinner ring=new Spinner(88,2.5,Hairline,Brand);
+      readonly Viewbox glyph=Icon("drive",36,Accent,1.5);
+      readonly Spinner ring=new Spinner(88,2.5,Hairline,Accent);
       readonly TranslateTransform bob=new TranslateTransform();
       CloudState? current;
       public BackupCloud() {
@@ -318,7 +316,7 @@ namespace InhousePhotos {
         ring.Visibility=state==CloudState.Copying?Visibility.Visible:Visibility.Hidden;
         disc.Fill=state==CloudState.Done?GoodTint:state==CloudState.Off?NeutralTint:(Brush)AccentTint;
         var path=IconPath(glyph);
-        path.Data=IconGeometry(state==CloudState.Off?"cloudOff":state==CloudState.Done?"cloudDone":state==CloudState.Attention?"cloudAlert":"cloudUp");
+        path.Data=IconGeometry(state==CloudState.Done?"check":state==CloudState.Attention?"alert":"drive");
         path.Stroke=state==CloudState.Done?Good:state==CloudState.Off?Ink3:(Brush)Accent;
         if(changed&&MotionAllowed) {
           var duration=new Duration(TimeSpan.FromMilliseconds(280));
@@ -668,7 +666,7 @@ namespace InhousePhotos {
               <Border x:Name='bd' Background='Transparent' Padding='0,13' BorderBrush='$hairline' BorderThickness='0,1,0,0' SnapsToDevicePixels='True'>
                 <Grid>
                   <Grid.ColumnDefinitions><ColumnDefinition Width='*'/><ColumnDefinition Width='Auto'/></Grid.ColumnDefinitions>
-                  <ContentPresenter VerticalAlignment='Center' TextElement.FontWeight='SemiBold' RecognizesAccessKey='False'/>
+                  <ContentPresenter VerticalAlignment='Center' TextElement.FontWeight='Medium' RecognizesAccessKey='False'/>
                   <Path x:Name='chevron' Grid.Column='1' Margin='12,0,2,0' VerticalAlignment='Center' Data='M0,0 L5,5 L10,0' Stroke='$ink2' StrokeThickness='1.5' StrokeStartLineCap='Round' StrokeEndLineCap='Round' StrokeLineJoin='Round'/>
                 </Grid>
               </Border>
