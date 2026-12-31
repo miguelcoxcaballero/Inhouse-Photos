@@ -5,6 +5,7 @@ on:
 
 permissions:
   contents: read
+  packages: read
 
 jobs:
   import:
@@ -17,4 +18,11 @@ jobs:
       - name: Import split Takeout and simulated Picker data into a temporary real library
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 .github/scripts/live_import/check.py
+        run: |
+          set -euo pipefail
+          # Authenticate this runner's pull of the pinned public PostgreSQL
+          # package. Anonymous registry traffic shares one very busy quota.
+          export DOCKER_CONFIG="$(mktemp -d "$RUNNER_TEMP/photos-registry.XXXXXX")"
+          trap 'docker logout ghcr.io >/dev/null' EXIT
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          python3 .github/scripts/live_import/check.py
