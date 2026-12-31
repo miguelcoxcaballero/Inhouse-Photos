@@ -2,6 +2,8 @@ import 'dart:ui' show SemanticsAction;
 
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
+import 'package:flutter/services.dart' show FontLoader, rootBundle;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:immich_mobile/domain/models/events.model.dart';
@@ -32,6 +34,16 @@ PageInfo _page(String name, String label) => PageInfo(
 );
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(() async {
+    // Exercise the actual width of the app labels. The square test font
+    // deliberately forces the icon-only fallback even on a wide phone.
+    final font = FontLoader('GoogleSans')
+      ..addFont(rootBundle.load('fonts/GoogleSans/GoogleSans-Regular.ttf'))
+      ..addFont(rootBundle.load('fonts/GoogleSans/GoogleSans-Medium.ttf'));
+    await font.load();
+  });
+
   Future<({RootStackRouter router, ProviderContainer container})> openShell(
     WidgetTester tester, {
     bool readOnly = false,
@@ -66,7 +78,10 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: MaterialApp.router(routerConfig: router.config()),
+        child: MaterialApp.router(
+          theme: ThemeData(fontFamily: 'GoogleSans'),
+          routerConfig: router.config(),
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -153,6 +168,45 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(NavigationRail), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a narrow translation keeps every tap target and never paints half a word', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    const labels = ['Fotos', 'Colecciones', 'Crear'];
+    for (final width in [320.0, 360.0, 390.0, 430.0]) {
+      tester.view.physicalSize = Size(width, 700);
+      for (int selected = 0; selected < labels.length; selected++) {
+        var tapped = -1;
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeData(fontFamily: 'GoogleSans'),
+            home: Scaffold(
+              bottomNavigationBar: FloatingPhotoNavigation(
+                searchLabel: 'Buscar',
+                onSearch: () {},
+                selectedIndex: selected,
+                destinations: [
+                  for (final label in labels) NavigationDestination(icon: const Icon(Icons.photo), label: label),
+                ],
+                onDestinationSelected: (i) => tapped = i,
+              ),
+            ),
+          ),
+        );
+        for (final label in labels) {
+          final target = find.byTooltip(label);
+          expect(tester.getSize(target).width, greaterThanOrEqualTo(48));
+          final texts = find.text(label);
+          expect(texts, findsOneWidget, reason: '$label at $width');
+          final text = tester.renderObject<RenderParagraph>(texts);
+          expect(text.didExceedMaxLines, isFalse);
+          await tester.tap(target);
+          expect(tapped, labels.indexOf(label));
+        }
+        expect(tester.takeException(), isNull);
+      }
+    }
   });
 
   testWidgets('small screen, long labels, large text and gesture insets do not overflow', (tester) async {

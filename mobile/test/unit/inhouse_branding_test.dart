@@ -1,7 +1,9 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:immich_mobile/widgets/common/immich_title_text.dart';
 import 'package:immich_mobile/generated/codegen_loader.g.dart';
 
 void main() {
@@ -38,12 +40,22 @@ void main() {
     expect(login, isNot(contains('logoAnimationController')));
   });
 
-  test('login title scales the complete Inhouse Photos name into the form', () {
-    final login = File('lib/widgets/forms/login/login_form.dart').readAsStringSync();
-    final title = File('lib/widgets/common/immich_title_text.dart').readAsStringSync();
-
-    expect(title, contains("'inhouse photos'"));
-    expect(login, contains('FittedBox(fit: BoxFit.scaleDown, child: ImmichTitleText())'));
+  testWidgets('login wordmark includes both parts at a narrow width', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Center(
+          child: SizedBox(
+            width: 210,
+            child: FittedBox(fit: BoxFit.scaleDown, child: ImmichTitleText()),
+          ),
+        ),
+      ),
+    );
+    expect(find.byType(ImmichTitleText), findsOneWidget);
+    final title = tester.widget<Text>(find.descendant(of: find.byType(ImmichTitleText), matching: find.byType(Text)));
+    expect(title.textSpan!.toPlainText(), 'inhouse Photos');
+    expect(title.semanticsLabel, 'Inhouse Photos');
+    expect(tester.takeException(), isNull);
   });
 
   test('backup quality labels are bundled instead of exposing translation keys', () {

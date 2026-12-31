@@ -25,6 +25,10 @@ adb shell settings put global transition_animation_scale 0
 adb shell settings put global animator_duration_scale 0
 adb shell wm size 1080x2280
 adb shell wm density 420
+# Let the launcher finish the density change and the first-boot broadcasts
+# before measuring the first translated ARM process on the x64 emulator.
+adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.HOME
+timeout 40s adb shell am wait-for-broadcast-idle
 abis="$(adb shell getprop ro.product.cpu.abilist | tr -d '\r')"
 echo "Device ABIs: $abis"
 function check_launch() {
@@ -32,6 +36,20 @@ function check_launch() {
   local version="$2"
   echo "Cold launch: $name ($version)"
   adb shell am start -W -S -n "$app/com.inhousesoftware.photos.MainActivity" | tee "$output/$name.txt"
+  if [[ "$name" == previous ]] && grep -q 'Status: timeout' "$output/$name.txt"; then
+    # The original APK is immutable. Keep the baseline timeout and retry
+    # only a live, crash-free previous process, never the candidate.
+    mv "$output/$name.txt" "$output/$name-timeout.txt"
+    adb logcat -b crash -d > "$output/$name-first-crashes.txt"
+    if grep -Fq "Process: $app," "$output/$name-first-crashes.txt"; then
+      cat "$output/$name-first-crashes.txt"
+      exit 1
+    fi
+    adb shell pidof "$app"
+    adb exec-out screencap -p > "$output/$name-timeout.png"
+    echo "::warning::Previous release timed out on first ARM translation. Retrying that baseline once."
+    adb shell am start -W -S -n "$app/com.inhousesoftware.photos.MainActivity" | tee "$output/$name.txt"
+  fi
   grep -q 'Status: ok' "$output/$name.txt"
   adb exec-out screencap -p > "$output/$name-launch.png"
   sleep 4

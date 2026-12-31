@@ -4,13 +4,25 @@ import 'package:immich_mobile/theme/theme_data.dart';
 
 final Map<ImmichColorPreset, ImmichTheme> _themePresets = {
   ImmichColorPreset.indigo: ImmichTheme(
-    light: ColorScheme.fromSeed(
-      seedColor: immichBrandColorLight,
-    ).copyWith(primary: immichBrandColorLight, onSurface: const Color.fromARGB(255, 34, 31, 32)),
-    dark: ColorScheme.fromSeed(
-      seedColor: immichBrandColorDark,
-      brightness: Brightness.dark,
-    ).copyWith(primary: immichBrandColorDark),
+    light: ColorScheme.fromSeed(seedColor: immichBrandColorLight).copyWith(
+      primary: immichBrandColorLight,
+      onSurface: const Color(0xFF1F1F1F),
+      onSurfaceVariant: const Color(0xFF444746),
+      surface: Colors.white,
+      surfaceContainer: const Color(0xFFF0F4F9),
+      surfaceContainerLow: const Color(0xFFF8FAFD),
+      secondaryContainer: const Color(0xFFC2E7FF),
+      onSecondaryContainer: const Color(0xFF001D35),
+      primaryContainer: const Color(0xFFD3E3FD),
+      onPrimaryContainer: const Color(0xFF041E49),
+    ),
+    dark: ColorScheme.fromSeed(seedColor: immichBrandColorDark, brightness: Brightness.dark).copyWith(
+      primary: immichBrandColorDark,
+      surface: const Color(0xFF131314),
+      surfaceContainer: const Color(0xFF25272A),
+      secondaryContainer: const Color(0xFF084C72),
+      onSecondaryContainer: const Color(0xFFC2E7FF),
+    ),
   ),
   ImmichColorPreset.deepPurple: ImmichTheme(
     light: ColorScheme.fromSeed(seedColor: const Color(0xFF6F43C0)),

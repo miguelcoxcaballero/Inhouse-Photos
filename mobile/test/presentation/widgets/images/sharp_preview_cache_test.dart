@@ -64,18 +64,14 @@ void main() {
     );
     await show(32);
     expect(
-      tester
-          .widgetList<CustomPaint>(find.byType(CustomPaint))
-          .where((widget) => widget.painter.runtimeType.toString() == '_SharpThumbnailPainter'),
+      tester.widgetList<CustomPaint>(find.byType(CustomPaint)).where((widget) => widget.painter is SharpPreviewPainter),
       hasLength(1),
     );
     sharpPreviewCache.clear();
     await show(48);
     expect(tester.takeException(), isNull);
     expect(
-      tester
-          .widgetList<CustomPaint>(find.byType(CustomPaint))
-          .where((widget) => widget.painter.runtimeType.toString() == '_SharpThumbnailPainter'),
+      tester.widgetList<CustomPaint>(find.byType(CustomPaint)).where((widget) => widget.painter is SharpPreviewPainter),
       hasLength(1),
     );
     await tester.pumpWidget(const SizedBox.shrink());

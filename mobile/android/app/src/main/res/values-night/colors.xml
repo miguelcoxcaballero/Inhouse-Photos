@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Match the Flutter first frame during the Android window handoff. -->
+    <color name="window_background">#131314</color>
+</resources>

@@ -166,13 +166,13 @@ flutter_launcher_icons:
   remove_alpha_ios: true
 
 flutter_native_splash:
-  color: '#F5F5F0'
-  color_dark: '#000000'
+  color: '#FFFFFF'
+  color_dark: '#131314'
   image: 'assets/inhouse-photos-splash-light.png'
   image_dark: 'assets/inhouse-photos-splash.png'
   android_12:
-    color: '#F5F5F0'
-    color_dark: '#000000'
+    color: '#FFFFFF'
+    color_dark: '#131314'
     image: 'assets/inhouse-photos-splash-android12.png'
     image_dark: 'assets/inhouse-photos-splash-android12.png'
 

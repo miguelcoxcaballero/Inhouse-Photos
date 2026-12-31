@@ -441,7 +441,7 @@ class LoginForm extends HookConsumerWidget {
                         onPressed: () => context.pushRoute(const SettingsRoute()),
                       ),
                       ImmichTextButton(
-                        labelText: 'Scan QR code',
+                        labelText: 'inhouse_pair_scan'.tr(context: context),
                         icon: Icons.qr_code_scanner,
                         variant: ImmichVariant.ghost,
                         onPressed: () => manualMode.value = false,
@@ -519,34 +519,29 @@ class LoginForm extends HookConsumerWidget {
 
     return LayoutBuilder(
       builder: (context, constraints) {
+        // Center the short scan flow. When the keyboard opens, a larger
+        // form scrolls naturally with its focused field still in reach.
         return SingleChildScrollView(
-          child: Center(
-            child: Container(
-              constraints: const BoxConstraints(maxWidth: 300),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  SizedBox(height: constraints.maxHeight / 5),
-                  const Column(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: [
-                      ImmichLogo(heroTag: 'logo'),
-                      Padding(
-                        padding: EdgeInsets.only(top: 8.0, bottom: 16),
-                        child: SizedBox(
-                          width: double.infinity,
-                          child: FittedBox(fit: BoxFit.scaleDown, child: ImmichTitleText()),
-                        ),
-                      ),
-                    ],
-                  ),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: constraints.maxHeight),
+            child: Center(
+              child: Container(
+                constraints: const BoxConstraints(maxWidth: 376),
+                padding: const EdgeInsets.fromLTRB(28, 24, 28, 48),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const ExcludeSemantics(child: ImmichLogo(size: 82, heroTag: 'logo')),
+                    const SizedBox(height: 10),
+                    const FittedBox(fit: BoxFit.scaleDown, child: ImmichTitleText(fontSize: 32)),
+                    const SizedBox(height: 24),
 
-                  // Note: This used to have an AnimatedSwitcher, but was removed
-                  // because of https://github.com/flutter/flutter/issues/120874
-                  Form(key: loginFormKey, child: serverSelectionOrLogin),
-                ],
+                    // Note: This used to have an AnimatedSwitcher, but was removed
+                    // because of https://github.com/flutter/flutter/issues/120874
+                    Form(key: loginFormKey, child: serverSelectionOrLogin),
+                  ],
+                ),
               ),
             ),
           ),

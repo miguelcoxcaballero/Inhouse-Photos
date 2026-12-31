@@ -99,7 +99,13 @@ class _ImmichLogoWithText extends StatelessWidget {
     duration: kThemeChangeDuration,
     child: const Row(
       mainAxisSize: MainAxisSize.min,
-      children: [ImmichLogo(size: 34), SizedBox(width: 8), ImmichTitleText(fontSize: 18)],
+      children: [
+        ExcludeSemantics(child: ImmichLogo(size: 34)),
+        SizedBox(width: 6),
+        Flexible(
+          child: FittedBox(fit: BoxFit.scaleDown, child: ImmichTitleText(fontSize: 19)),
+        ),
+      ],
     ),
   );
 }

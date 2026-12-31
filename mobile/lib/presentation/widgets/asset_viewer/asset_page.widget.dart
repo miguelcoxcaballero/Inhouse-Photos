@@ -17,6 +17,7 @@ import 'package:immich_mobile/presentation/widgets/asset_viewer/asset_stack.widg
 import 'package:immich_mobile/presentation/widgets/asset_viewer/ocr_overlay.widget.dart';
 import 'package:immich_mobile/presentation/widgets/asset_viewer/video_viewer.widget.dart';
 import 'package:immich_mobile/presentation/widgets/asset_viewer/viewer_asset_slot.dart';
+import 'package:immich_mobile/presentation/widgets/asset_viewer/viewer_opening.dart';
 import 'package:immich_mobile/presentation/widgets/images/image_provider.dart';
 import 'package:immich_mobile/presentation/widgets/images/thumbnail.widget.dart';
 import 'package:immich_mobile/providers/asset_viewer/asset_viewer.provider.dart';
@@ -68,16 +69,25 @@ class _AssetPageState extends ConsumerState<AssetPage> {
   BaseAsset? get _asset => _slot.asset;
   int _attempt = 0;
 
-  Widget _retry() => Center(
+  Widget _retry([ImageProvider? pending]) => Center(
     child: IconButton.filledTonal(
       tooltip: MaterialLocalizations.of(context).refreshIndicatorSemanticLabel,
       icon: const Icon(Icons.refresh_rounded),
-      onPressed: () => setState(() {
-        _attempt++;
-        if (_asset == null) {
-          _slot.select(widget.index);
+      onPressed: () async {
+        if (pending != null) {
+          final asset = _asset;
+          await pending.evict();
+          if (!mounted || asset != _asset) {
+            return;
+          }
         }
-      }),
+        setState(() {
+          _attempt++;
+          if (_asset == null) {
+            _slot.select(widget.index);
+          }
+        });
+      },
     ),
   );
 
@@ -365,7 +375,7 @@ class _AssetPageState extends ConsumerState<AssetPage> {
         index: widget.index,
         imageProvider: imageProvider,
         heroAttributes: heroAttributes,
-        loadingBuilder: (context, progress, index) => const Center(child: ImmichLoadingIndicator()),
+        loadingBuilder: (context, progress, index) => ViewerOpening(asset: asset, retry: _retry(imageProvider)),
         gaplessPlayback: true,
         filterQuality: FilterQuality.high,
         tightMode: true,

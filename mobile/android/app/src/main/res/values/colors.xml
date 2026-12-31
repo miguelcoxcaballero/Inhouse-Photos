@@ -1,8 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Shown behind the Flutter surface: any frame the app has not
-         painted yet, and during window resizes. Must match the app's own
-         dark surface, not the platform default, or a light system grey
-         flashes through in light-mode system settings. -->
-    <color name="window_background">#131313</color>
+    <!-- Match the Flutter first frame during the Android window handoff. -->
+    <color name="window_background">#FFFFFF</color>
 </resources>

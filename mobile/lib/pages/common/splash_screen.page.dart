@@ -272,92 +272,134 @@ class SplashScreenPage extends StatefulHookConsumerWidget {
   SplashScreenPageState createState() => SplashScreenPageState();
 }
 
+/// A previous user and endpoint let the normal guarded route display its
+/// local timeline without waiting for Wi-Fi and optional endpoint discovery.
+/// The caller catches connection errors and retains the last working URL.
+Future<bool> prepareStoredGallery({
+  required bool cached,
+  required bool Function() current,
+  required VoidCallback show,
+  required Future<void> Function() selectEndpoint,
+}) async {
+  if (!current()) {
+    return false;
+  }
+  if (cached) {
+    show();
+  }
+  await selectEndpoint();
+  if (!current()) {
+    return false;
+  }
+  if (!cached) {
+    show();
+  }
+  return true;
+}
+
 class SplashScreenPageState extends ConsumerState<SplashScreenPage> {
   final log = Logger("SplashScreenPage");
 
   @override
   void initState() {
     super.initState();
-    ref
-        .read(authProvider.notifier)
-        .setOpenApiServiceEndpoint()
-        .then(logConnectionInfo)
-        .whenComplete(() => resumeSession());
+    // Allow the router to finish mounting before replacing the splash.
+    scheduleMicrotask(() {
+      if (mounted) {
+        unawaited(_resumeSession());
+      }
+    });
   }
 
-  void logConnectionInfo(String? endpoint) {
-    if (endpoint == null) {
-      return;
-    }
-
-    log.info("Resuming session at $endpoint");
-  }
-
-  void resumeSession() async {
+  Future<void> _resumeSession() async {
     final serverUrl = Store.tryGet(StoreKey.serverUrl);
-    final endpoint = Store.tryGet(StoreKey.serverEndpoint);
     final accessToken = Store.tryGet(StoreKey.accessToken);
-
-    if (accessToken != null && serverUrl != null && endpoint != null) {
-      final infoProvider = ref.read(serverInfoProvider.notifier);
-      final wsProvider = ref.read(websocketProvider.notifier);
-      final backgroundManager = ref.read(backgroundSyncProvider);
-      final backupProvider = ref.read(driftBackupProvider.notifier);
-      final viewIntentHandler = ref.read(viewIntentHandlerProvider);
-
-      unawaited(
-        ref.read(authProvider.notifier).saveAuthInfo(accessToken: accessToken).then(
-          (_) async {
-            try {
-              wsProvider.connect();
-              unawaited(infoProvider.getServerInfo());
-
-              bool syncSuccess = false;
-              await Future.wait([
-                backgroundManager.syncLocal(full: true),
-                backgroundManager.syncRemote().then((success) => syncSuccess = success),
-              ]);
-
-              await viewIntentHandler.flushDeferredViewIntent();
-
-              if (syncSuccess) {
-                await Future.wait([
-                  backgroundManager.hashAssets().then((_) {
-                    _resumeBackup(backupProvider);
-                  }),
-                  _resumeBackup(backupProvider),
-                  // TODO: Bring back when the soft freeze issue is addressed
-                  // backgroundManager.syncCloudIds(),
-                ]);
-              } else {
-                await backgroundManager.hashAssets();
-              }
-
-              if (SettingsRepository.instance.appConfig.backup.syncAlbums) {
-                await backgroundManager.syncLinkedAlbum();
-              }
-            } catch (e) {
-              log.severe('Failed establishing connection to the server: $e');
-            }
-          },
-          onError: (exception) => {
-            log.severe('Failed to update auth info with the saved session'),
-            ref.read(authProvider.notifier).logout(),
-            context.router.replaceAll([const LoginRoute()]),
-          },
-        ),
-      );
-    } else {
-      log.severe('Missing crucial offline login info - Logging out completely');
-      unawaited(ref.read(authProvider.notifier).logout());
-      unawaited(context.router.replaceAll([const LoginRoute()]));
+    final auth = ref.read(authProvider.notifier);
+    final router = context.router;
+    if (accessToken == null || accessToken.isEmpty || serverUrl == null || serverUrl.isEmpty) {
+      unawaited(auth.logout());
+      unawaited(router.replaceAll([const LoginRoute()]));
       return;
     }
 
-    // clean install - change the default of the flag
-    // current install not using beta timeline
-    if (context.router.current.name == SplashScreenRoute.name) {
-      unawaited(context.replaceRoute(const TabShellRoute()));
+    // Resolve providers before navigating. Network work can complete after
+    // this short-lived route has been disposed or a user has signed out.
+    final infoProvider = ref.read(serverInfoProvider.notifier);
+    final wsProvider = ref.read(websocketProvider.notifier);
+    final backgroundManager = ref.read(backgroundSyncProvider);
+    final backupProvider = ref.read(driftBackupProvider.notifier);
+    final viewIntentHandler = ref.read(viewIntentHandlerProvider);
+    bool current() =>
+        Store.tryGet(StoreKey.accessToken) == accessToken && Store.tryGet(StoreKey.serverUrl) == serverUrl;
+    bool hasEndpoint() => Store.tryGet(StoreKey.serverEndpoint)?.isNotEmpty ?? false;
+
+    final ready = await prepareStoredGallery(
+      cached: hasEndpoint() && Store.tryGet(StoreKey.currentUser) != null,
+      current: current,
+      show: () {
+        if (mounted && hasEndpoint() && router.current.name == SplashScreenRoute.name) {
+          unawaited(router.replace(const TabShellRoute()));
+        }
+      },
+      selectEndpoint: () async {
+        try {
+          await auth.setOpenApiServiceEndpoint();
+        } catch (error, stack) {
+          log.warning('Using the last confirmed server', error, stack);
+        }
+      },
+    );
+    if (!ready || !current()) {
+      return;
+    }
+    if (!hasEndpoint()) {
+      unawaited(auth.logout());
+      unawaited(router.replaceAll([const LoginRoute()]));
+      return;
+    }
+
+    try {
+      if (!await auth.saveAuthInfo(accessToken: accessToken) || !current()) {
+        return;
+      }
+    } catch (error, stack) {
+      log.severe('Failed to resume the saved session', error, stack);
+      if (current()) {
+        unawaited(auth.logout());
+        unawaited(router.replaceAll([const LoginRoute()]));
+      }
+      return;
+    }
+    try {
+      wsProvider.connect();
+      unawaited(infoProvider.getServerInfo());
+      bool syncSuccess = false;
+      await Future.wait([
+        backgroundManager.syncLocal(full: true),
+        backgroundManager.syncRemote().then((success) => syncSuccess = success),
+      ]);
+      if (!current()) {
+        return;
+      }
+      await viewIntentHandler.flushDeferredViewIntent();
+      if (!current()) {
+        return;
+      }
+      if (syncSuccess) {
+        await _resumeBackup(backupProvider);
+      }
+      await backgroundManager.hashAssets();
+      if (!current()) {
+        return;
+      }
+      if (syncSuccess) {
+        await _resumeBackup(backupProvider);
+      }
+      if (SettingsRepository.instance.appConfig.backup.syncAlbums) {
+        await backgroundManager.syncLinkedAlbum();
+      }
+    } catch (error, stack) {
+      log.severe('Failed establishing connection to the server', error, stack);
     }
   }
 

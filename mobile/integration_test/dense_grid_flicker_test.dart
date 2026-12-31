@@ -19,24 +19,36 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:auto_route/auto_route.dart';
 import 'package:drift/drift.dart' show DatabaseConnection;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:immich_mobile/domain/models/asset/base_asset.model.dart';
 import 'package:immich_mobile/domain/models/config/app_config.dart';
 import 'package:immich_mobile/domain/models/config/timeline_config.dart';
 import 'package:immich_mobile/domain/models/store.model.dart';
 import 'package:immich_mobile/domain/models/timeline.model.dart';
+import 'package:immich_mobile/domain/services/asset.service.dart';
 import 'package:immich_mobile/domain/services/store.service.dart';
 import 'package:immich_mobile/domain/services/timeline.service.dart';
 import 'package:immich_mobile/entities/store.entity.dart';
 import 'package:immich_mobile/infrastructure/repositories/db.repository.dart';
+import 'package:immich_mobile/infrastructure/repositories/settings.repository.dart';
 import 'package:immich_mobile/infrastructure/repositories/store.repository.dart';
+import 'package:immich_mobile/presentation/widgets/asset_viewer/viewer_asset_slot.dart';
+import 'package:immich_mobile/presentation/widgets/asset_viewer/viewer_opening.dart';
+import 'package:immich_mobile/presentation/widgets/images/image_provider.dart';
 import 'package:immich_mobile/presentation/widgets/timeline/timeline.widget.dart';
+import 'package:immich_mobile/presentation/widgets/timeline/timeline_layout_transition.dart';
+import 'package:immich_mobile/providers/asset_viewer/asset_viewer.provider.dart';
+import 'package:immich_mobile/providers/infrastructure/asset.provider.dart';
 import 'package:immich_mobile/providers/infrastructure/settings.provider.dart';
 import 'package:immich_mobile/providers/infrastructure/timeline.provider.dart';
+import 'package:immich_mobile/routing/router.dart';
+import 'package:immich_mobile/widgets/photo_view/photo_view.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:thumbhash/thumbhash.dart' as thumbhash;
 
@@ -86,12 +98,17 @@ Future<List<Uint8List>> _thumbnailBytes() async {
   return images;
 }
 
-TimelineService _service(int assetCount, {required int assetsPerBucket}) {
+class _WatchingAssets extends Fake implements AssetService {
+  @override
+  Stream<BaseAsset?> watchAsset(BaseAsset asset) => const Stream.empty();
+}
+
+TimelineService _service(int assetCount, {required int assetsPerBucket, String prefix = 'remote'}) {
   final now = DateTime(2026, 8, 25);
   final assets = List<BaseAsset>.generate(
     assetCount,
     (index) => RemoteAsset(
-      id: 'remote-$index',
+      id: '$prefix-$index',
       name: 'photo-$index.jpg',
       ownerId: 'owner',
       checksum: 'checksum-$index',
@@ -124,7 +141,17 @@ TimelineService _service(int assetCount, {required int assetsPerBucket}) {
 }
 
 /// One dense panel's currently visible state.
-typedef PanelState = ({Object key, ui.Image? atlas, int loose, int cells, bool complete, bool onScreen, int upgrade, int merged, int pending});
+typedef PanelState = ({
+  Object key,
+  ui.Image? atlas,
+  int loose,
+  int cells,
+  bool complete,
+  bool onScreen,
+  int upgrade,
+  int merged,
+  int pending,
+});
 
 List<PanelState> _panels(WidgetTester tester) => find
     .byType(CustomPaint)
@@ -179,11 +206,16 @@ void main() {
   late List<Uint8List> bytes;
   late Drift db;
   var served = 0;
+  final viewerPaths = <String>{};
 
   setUpAll(() async {
     bytes = await _thumbnailBytes();
     server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     server.listen((request) async {
+      if (request.uri.path.contains('/assets/open-') &&
+          (request.uri.queryParameters['size'] == 'preview' || request.uri.path.endsWith('/original'))) {
+        viewerPaths.add(request.uri.path);
+      }
       served++;
       final body = bytes[served % bytes.length];
       request.response
@@ -301,49 +333,52 @@ void main() {
         }
         final stranded = _panels(tester).where((panel) => panel.atlas == null).toList();
 
-    // How much of the screen actually finished, not just how much has a
-    // texture. Settle generously first: this asks whether it ever finishes, not
-    // how quickly.
-    for (var step = 0; step < 60; step++) {
-      await _realDelay(tester, const Duration(milliseconds: 100));
-      if (_panels(tester).where((panel) => panel.onScreen).every((panel) => panel.complete)) {
-        break;
-      }
-    }
-    final settled = _panels(tester);
-    final visible = settled.where((panel) => panel.onScreen).toList();
-    final complete = visible.where((panel) => panel.complete).length;
-    final offScreenIncomplete = settled.where((panel) => !panel.onScreen && !panel.complete).length;
-    final cells = visible.fold<int>(0, (sum, panel) => sum + panel.cells);
+        // How much of the screen actually finished, not just how much has a
+        // texture. Settle generously first: this asks whether it ever finishes, not
+        // how quickly.
+        for (var step = 0; step < 60; step++) {
+          await _realDelay(tester, const Duration(milliseconds: 100));
+          if (_panels(tester).where((panel) => panel.onScreen).every((panel) => panel.complete)) {
+            break;
+          }
+        }
+        final settled = _panels(tester);
+        final visible = settled.where((panel) => panel.onScreen).toList();
+        final complete = visible.where((panel) => panel.complete).length;
+        final offScreenIncomplete = settled.where((panel) => !panel.onScreen && !panel.complete).length;
+        final cells = visible.fold<int>(0, (sum, panel) => sum + panel.cells);
 
         print('GRIDFLICK ===== real thumbnails, $columnCount columns =====');
         print('GRIDFLICK panels stranded without atlas: ${stranded.length} of ${_panels(tester).length}');
-    print('GRIDFLICK on-screen panels loaded      : $complete of ${visible.length}  ($cells cells)');
-    print('GRIDFLICK off-screen not loaded         : $offScreenIncomplete of ${settled.length - visible.length} (expected)');
-    for (final panel in visible.where((panel) => !panel.complete)) {
-      // upgrade = cells this panel wants sharp, merged = cells it has, pending
-      // = cells still in flight. A stuck panel with pending 0 and merged short
-      // of upgrade is one that has stopped asking; pending above 0 is one still
-      // waiting on requests that never land.
-      print(
-        'GRIDFLICK   unfinished panel: upgrade ${panel.upgrade} merged ${panel.merged} '
-        'pending ${panel.pending} loose ${panel.loose} cells ${panel.cells}',
-      );
-    }
+        print('GRIDFLICK on-screen panels loaded      : $complete of ${visible.length}  ($cells cells)');
+        print(
+          'GRIDFLICK off-screen not loaded         : $offScreenIncomplete of ${settled.length - visible.length} (expected)',
+        );
+        for (final panel in visible.where((panel) => !panel.complete)) {
+          // upgrade = cells this panel wants sharp, merged = cells it has, pending
+          // = cells still in flight. A stuck panel with pending 0 and merged short
+          // of upgrade is one that has stopped asking; pending above 0 is one still
+          // waiting on requests that never land.
+          print(
+            'GRIDFLICK   unfinished panel: upgrade ${panel.upgrade} merged ${panel.merged} '
+            'pending ${panel.pending} loose ${panel.loose} cells ${panel.cells}',
+          );
+        }
         print('GRIDFLICK thumbnail requests served    : ${served - servedBefore}');
         print('GRIDFLICK peak loose images on screen  : $peakLoose');
         print('GRIDFLICK atlas changes                : $atlasChanges');
         print('GRIDFLICK merges (loose -> new atlas)  : $merges');
         print('GRIDFLICK REGRESSIONS (lost, no atlas) : $regressions');
-    final raster = frames.map((f) => f.rasterDuration.inMicroseconds / 1000).toList()..sort();
-    final work =
-        frames.map((f) => (f.buildDuration.inMicroseconds + f.rasterDuration.inMicroseconds) / 1000).toList()..sort();
-    double pct(List<double> v, double p) => v.isEmpty ? 0 : v[(v.length * p).clamp(0, v.length - 1).floor()];
-    print(
-      'GRIDFLICK frames while loading         : ${frames.length}  raster p50/p95 '
-      '${pct(raster, .5).toStringAsFixed(1)}/${pct(raster, .95).toStringAsFixed(1)} ms  '
-      'work p50/p95 ${pct(work, .5).toStringAsFixed(1)}/${pct(work, .95).toStringAsFixed(1)} ms',
-    );
+        final raster = frames.map((f) => f.rasterDuration.inMicroseconds / 1000).toList()..sort();
+        final work =
+            frames.map((f) => (f.buildDuration.inMicroseconds + f.rasterDuration.inMicroseconds) / 1000).toList()
+              ..sort();
+        double pct(List<double> v, double p) => v.isEmpty ? 0 : v[(v.length * p).clamp(0, v.length - 1).floor()];
+        print(
+          'GRIDFLICK frames while loading         : ${frames.length}  raster p50/p95 '
+          '${pct(raster, .5).toStringAsFixed(1)}/${pct(raster, .95).toStringAsFixed(1)} ms  '
+          'work p50/p95 ${pct(work, .5).toStringAsFixed(1)}/${pct(work, .95).toStringAsFixed(1)} ms',
+        );
         print('GRIDFLICK ===== end =====');
 
         expect(tester.takeException(), isNull);
@@ -359,4 +394,94 @@ void main() {
       timeout: const Timeout(Duration(minutes: 6)),
     );
   }
+
+  testWidgets('open the exact cell after a 48-column grid has left the timeline buffer', (tester) async {
+    await SettingsRepository.ensureInitialized(db);
+    final service = _service(12000, assetsPerBucket: 12000, prefix: 'open');
+    addTearDown(service.dispose);
+    final slot = ViewerAssetSlot(service, () => fail('a tap must already identify its visible asset'));
+    addTearDown(slot.dispose);
+    int? opened;
+    final router = RootStackRouter.build(
+      routes: [
+        AutoRoute(
+          initial: true,
+          page: PageInfo(
+            'Timeline',
+            builder: (_) => const Timeline(
+              withScrubber: false,
+              readOnly: true,
+              groupBy: GroupAssetsBy.none,
+              bottomSheet: null,
+              appBar: SliverToBoxAdapter(child: SizedBox.shrink()),
+            ),
+          ),
+        ),
+        AutoRoute(
+          page: PageInfo(
+            AssetViewerRoute.name,
+            builder: (data) {
+              final args = data.argsAs<AssetViewerRouteArgs>();
+              return Consumer(
+                builder: (context, ref, _) {
+                  opened = args.initialIndex;
+                  slot.select(args.initialIndex, tapped: ref.read(assetViewerProvider).currentAsset);
+                  final asset = slot.asset!;
+                  return PhotoView(
+                    index: args.initialIndex,
+                    imageProvider: getFullImageProvider(asset),
+                    loadingBuilder: (_, _, _) => ViewerOpening(asset: asset, retry: const Icon(Icons.refresh)),
+                    errorBuilder: (_, error, _) => throw error,
+                  );
+                },
+              );
+            },
+          ),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpConsumerWidget(
+      MaterialApp.router(routerConfig: router.config()),
+      overrides: [
+        timelineServiceProvider.overrideWithValue(service),
+        assetServiceProvider.overrideWithValue(_WatchingAssets()),
+        appConfigProvider.overrideWithValue(const AppConfig(timeline: TimelineConfig(tilesPerRow: 48))),
+      ],
+      settle: false,
+    );
+    final panels = find.byType(TimelineDenseAssetLayoutMarker);
+    final firstPanel = panels.first;
+    for (int i = 0; i < 100 && panels.evaluate().isEmpty; i++) {
+      await _realDelay(tester, const Duration(milliseconds: 40));
+    }
+    expect(firstPanel, findsOneWidget);
+    final row = tester.widget<TimelineDenseAssetLayoutMarker>(firstPanel);
+    expect(row.columnCount, 48);
+    const target = 48 + 39;
+    expect(row.assetKeys[target], timelineAssetLayoutKey(target));
+    final hit = tester.getTopLeft(firstPanel) + Offset(39.5 * row.tileExtent, 1.5 * row.tileExtent);
+    await service.loadAssets(11000, 1);
+    expect(service.getAssetSafe(target), isNull);
+    final elapsed = Stopwatch()..start();
+    await tester.tapAt(hit);
+    final output = find.descendant(of: find.byType(PhotoView), matching: find.byType(RawImage));
+    bool rendered() => output.evaluate().any((e) => (e.widget as RawImage).image != null);
+    while (elapsed.elapsed < const Duration(seconds: 12)) {
+      await _realDelay(tester, const Duration(milliseconds: 35));
+      if (rendered() && viewerPaths.any((path) => path.contains('/assets/open-$target/'))) {
+        break;
+      }
+    }
+    print(
+      'GRIDOPEN 48 columns, index $opened, viewer requests $viewerPaths, first decoded image by ${elapsed.elapsedMilliseconds} ms',
+    );
+    expect(opened, target);
+    expect(slot.asset?.remoteId, 'open-$target');
+    expect(viewerPaths.any((path) => path.contains('/assets/open-$target/')), isTrue);
+    expect(rendered(), isTrue);
+    expect(find.byType(ViewerOpening), findsNothing);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 }
