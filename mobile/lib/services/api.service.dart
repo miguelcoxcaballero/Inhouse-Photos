@@ -83,7 +83,12 @@ class ApiService {
   }
 
   Future<String> resolveAndSetEndpoint(String serverUrl) async {
+    final session = Store.tryGet(StoreKey.accessToken);
+    final server = Store.tryGet(StoreKey.serverUrl);
     final endpoint = await resolveEndpoint(serverUrl);
+    if (Store.tryGet(StoreKey.accessToken) != session || Store.tryGet(StoreKey.serverUrl) != server) {
+      throw StateError('The session changed while resolving the server');
+    }
     setEndpoint(endpoint);
 
     // Save in local database for next startup
@@ -121,8 +126,10 @@ class ApiService {
     }
 
     try {
-      await setEndpoint(serverUrl);
-      await serverInfoApi.pingServer().timeout(const Duration(seconds: 5));
+      // The gallery can already be reading from the last confirmed server.
+      // A candidate must never replace that server during a reachability check.
+      final probe = ApiClient(basePath: serverUrl)..client = NetworkRepository.client;
+      await ServerApi(probe).pingServer().timeout(const Duration(seconds: 5));
     } on TimeoutException catch (_) {
       return false;
     } on SocketException catch (_) {

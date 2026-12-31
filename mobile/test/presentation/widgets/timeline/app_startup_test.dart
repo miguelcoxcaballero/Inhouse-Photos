@@ -9,6 +9,56 @@ import 'package:immich_mobile/pages/common/splash_screen.page.dart';
 import 'package:immich_mobile/presentation/widgets/timeline/timeline_placeholder.dart';
 
 void main() {
+  test('cached gallery opens without waiting for Wi-Fi or server probes', () async {
+    final server = Completer<void>();
+    var visible = 0;
+    final loading = prepareStoredGallery(
+      cached: true,
+      current: () => true,
+      show: () => visible++,
+      selectEndpoint: () => server.future,
+    );
+    expect(visible, 1);
+    expect(server.isCompleted, isFalse);
+    server.complete();
+    expect(await loading, isTrue);
+    expect(visible, 1);
+  });
+
+  for (final cached in [false, true]) {
+    test('a session change while checking the server stops startup (cached: $cached)', () async {
+      final server = Completer<void>();
+      var visible = 0;
+      var active = true;
+      final loading = prepareStoredGallery(
+        cached: cached,
+        current: () => active,
+        show: () => visible++,
+        selectEndpoint: () => server.future,
+      );
+      expect(visible, cached ? 1 : 0);
+      active = false;
+      server.complete();
+      expect(await loading, isFalse);
+      expect(visible, cached ? 1 : 0);
+    });
+  }
+
+  test('when no account has been cached, wait to resolve the endpoint first', () async {
+    final server = Completer<void>();
+    var visible = 0;
+    final loading = prepareStoredGallery(
+      cached: false,
+      current: () => true,
+      show: () => visible++,
+      selectEndpoint: () => server.future,
+    );
+    expect(visible, 0);
+    server.complete();
+    expect(await loading, isTrue);
+    expect(visible, 1);
+  });
+
   for (final brightness in Brightness.values) {
     testWidgets('first $brightness frame needs neither settings nor account data', (tester) async {
       tester.platformDispatcher.platformBrightnessTestValue = brightness;

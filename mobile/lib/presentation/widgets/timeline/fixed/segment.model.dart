@@ -18,6 +18,7 @@ import 'package:immich_mobile/domain/models/timeline.model.dart';
 import 'package:immich_mobile/domain/services/timeline.service.dart';
 import 'package:immich_mobile/constants/constants.dart';
 import 'package:immich_mobile/extensions/build_context_extensions.dart';
+import 'package:immich_mobile/extensions/translate_extensions.dart';
 import 'package:immich_mobile/presentation/widgets/asset_viewer/asset_viewer.page.dart';
 import 'package:immich_mobile/presentation/widgets/images/image_provider.dart';
 import 'package:immich_mobile/presentation/widgets/images/sharp_preview_cache.dart';
@@ -681,6 +682,7 @@ Uint8List buildDenseThumbhashAtlasPixels(List<String?> hashes, int targetPixels,
     _buildDenseThumbhashAtlas(hashes, targetPixels, columnCount: columnCount ?? hashes.length);
 
 final Expando<DenseAssetChunkStore> _denseAssetStores = Expando<DenseAssetChunkStore>();
+final _lastDenseTap = Expando<Object>();
 
 @visibleForTesting
 class DenseAssetChunkStore {
@@ -3111,10 +3113,6 @@ class _DenseAssetRowState extends ConsumerState<_DenseAssetRow> {
   }
 
   void _handleTap(TapUpDetails details, TextDirection textDirection) {
-    final assets = _assets;
-    if (assets == null) {
-      return;
-    }
     var offset = details.localPosition.dx;
     if (textDirection == TextDirection.rtl) {
       offset = (context.size?.width ?? 0) - offset;
@@ -3122,8 +3120,67 @@ class _DenseAssetRowState extends ConsumerState<_DenseAssetRow> {
     final column = (offset / widget.tileExtent).floor();
     final row = (details.localPosition.dy / widget.tileExtent).floor();
     final localIndex = row * widget.columnCount + column;
-    if (localIndex >= 0 && localIndex < assets.length) {
-      widget.onAssetTap(widget.firstAssetIndex + localIndex, assets[localIndex]);
+    if (row < 0 || column < 0 || column >= widget.columnCount || localIndex >= widget.itemCount) {
+      return;
+    }
+
+    // A sheet can be painted from disk before its FutureBuilder has handed
+    // over any assets. A pointer-up in that frame still selects a real cell.
+    final service = ref.read(timelineServiceProvider);
+    final request = Object();
+    _lastDenseTap[service] = request;
+    final index = widget.firstAssetIndex + localIndex;
+    final selected = _assets?.elementAtOrNull(localIndex) ?? service.getAssetSafe(index);
+    if (selected != null) {
+      widget.onAssetTap(index, selected);
+      return;
+    }
+
+    final store = _denseAssetStores[service] ??= DenseAssetChunkStore();
+    final ready = store.getRow(service, index: widget.firstAssetIndex, count: widget.itemCount);
+    if (ready != null && localIndex < ready.length) {
+      widget.onAssetTap(index, ready[localIndex]);
+      return;
+    }
+    unawaited(_finishTap(service, store, request, localIndex));
+  }
+
+  Future<void> _finishTap(TimelineService service, DenseAssetChunkStore store, Object request, int localIndex) async {
+    final revision = service.revision;
+    final first = widget.firstAssetIndex;
+    final count = widget.itemCount;
+    final slot = widget.cacheSlot;
+    final extent = widget.tileExtent;
+    final scroll = Scrollable.maybeOf(context)?.position.pixels;
+    bool active() =>
+        mounted &&
+        identical(_lastDenseTap[service], request) &&
+        identical(ref.read(timelineServiceProvider), service) &&
+        revision == service.revision &&
+        widget.cacheSlot == slot &&
+        widget.firstAssetIndex == first &&
+        widget.itemCount == count &&
+        widget.tileExtent == extent &&
+        Scrollable.maybeOf(context)?.position.pixels == scroll &&
+        !ref.read(timelineStateProvider).isInteracting &&
+        ModalRoute.of(context)?.isCurrent != false;
+
+    final BaseAsset selected;
+    try {
+      // Join the row read already in flight. Do not move the gallery buffer
+      // or let a late response open a different image after a scroll or zoom.
+      final assets = await store.loadRow(service, index: first, count: count).timeout(const Duration(seconds: 4));
+      selected = assets[localIndex];
+    } catch (_) {
+      if (mounted && active()) {
+        ScaffoldMessenger.maybeOf(
+          context,
+        )?.showSnackBar(SnackBar(content: Text('error_loading_image'.t(context: context))));
+      }
+      return;
+    }
+    if (active()) {
+      widget.onAssetTap(first + localIndex, selected);
     }
   }
 

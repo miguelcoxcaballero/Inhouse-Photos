@@ -95,8 +95,10 @@ class _AppStartupState extends State<AppStartup> {
 }
 
 Future<Widget> _startApp() async {
-  await EasyLocalization.ensureInitialized();
-  final (drift, _) = await Bootstrap.initDomain();
+  // Preferences for translations and the photo database are independent.
+  final domain = Bootstrap.initDomain();
+  await Future.wait<Object?>([domain, EasyLocalization.ensureInitialized()]);
+  final (drift, _) = await domain;
   // Worker setup has no dependency on the palette or download manager.
   await Future.wait([
     initApp(),

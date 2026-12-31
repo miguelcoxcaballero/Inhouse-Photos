@@ -54,15 +54,16 @@ abstract final class Bootstrap {
     await StoreService.init(storeRepository: storeRepo, listenUpdates: listenStoreUpdates);
 
     final settingsRepo = await SettingsRepository.ensureInitialized(drift);
-    final logDb = await _initLogger(settingsRepository: settingsRepo, shouldBufferLogs: shouldBufferLogs);
+    final logDb = _initLogger(settingsRepository: settingsRepo, shouldBufferLogs: shouldBufferLogs);
 
-    // Independent native channels, both required before the session resumes.
-    await Future.wait<void>([
+    // The two native channels can start while SQLite opens the log database.
+    await Future.wait<Object?>([
+      logDb,
       NetworkRepository.init(),
       // Remove once all asset operations are migrated to Native APIs
       PhotoManager.setIgnorePermissionCheck(true),
     ]);
-    return (drift, logDb);
+    return (drift, await logDb);
   }
 }
 

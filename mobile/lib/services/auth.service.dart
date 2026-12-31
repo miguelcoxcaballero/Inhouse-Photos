@@ -144,7 +144,13 @@ class AuthService {
       return null;
     }
 
+    final session = Store.tryGet(StoreKey.accessToken);
+    final server = Store.tryGet(StoreKey.serverUrl);
+    bool isCurrent() => Store.tryGet(StoreKey.accessToken) == session && Store.tryGet(StoreKey.serverUrl) == server;
     final wifiName = await _networkService.getWifiName();
+    if (!isCurrent()) {
+      return null;
+    }
     final savedWifiName = _authRepository.getPreferredWifiName();
     String? endpoint;
 
@@ -152,7 +158,10 @@ class AuthService {
       endpoint = await _setLocalConnection();
     }
 
-    endpoint ??= await _setRemoteConnection();
+    if (!isCurrent()) {
+      return null;
+    }
+    endpoint ??= await _setRemoteConnection(isCurrent);
 
     return endpoint;
   }
@@ -171,7 +180,7 @@ class AuthService {
     return null;
   }
 
-  Future<String?> _setRemoteConnection() async {
+  Future<String?> _setRemoteConnection(bool Function() isCurrent) async {
     List<AuxilaryEndpoint> endpointList;
 
     try {
@@ -182,6 +191,9 @@ class AuthService {
     }
 
     for (final endpoint in endpointList) {
+      if (!isCurrent()) {
+        return null;
+      }
       try {
         return await _apiService.resolveAndSetEndpoint(endpoint.url);
       } on ApiException catch (error) {

@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:drift/drift.dart' hide isNull;
 import 'package:drift/native.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:immich_mobile/domain/models/store.model.dart';
 import 'package:immich_mobile/domain/services/store.service.dart';
 import 'package:immich_mobile/infrastructure/repositories/db.repository.dart';
 import 'package:immich_mobile/infrastructure/repositories/store.repository.dart';
@@ -100,6 +103,40 @@ void main() {
   group('setOpenApiServiceEndpoint', () {
     setUp(() {
       when(() => networkService.getWifiName()).thenAnswer((_) async => 'TestWifi');
+    });
+
+    test('ignore a Wi-Fi result received after switching accounts', () async {
+      final pending = Completer<String?>();
+      final store = StoreService.I;
+      await store.put(StoreKey.accessToken, 'first');
+      addTearDown(() => store.delete(StoreKey.accessToken));
+      when(() => authRepository.getEndpointSwitchingFeature()).thenReturn(true);
+      when(() => networkService.getWifiName()).thenAnswer((_) => pending.future);
+      final result = sut.setOpenApiServiceEndpoint();
+      await store.put(StoreKey.accessToken, 'second');
+      pending.complete('TestWifi');
+      expect(await result, isNull);
+      verifyNever(() => authRepository.getLocalEndpoint());
+      verifyNever(() => authRepository.getExternalEndpointList());
+      verifyNever(() => apiService.resolveAndSetEndpoint(any()));
+    });
+
+    test('do not try another address for a signed-out user', () async {
+      final store = StoreService.I;
+      await store.put(StoreKey.accessToken, 'first');
+      addTearDown(() => store.delete(StoreKey.accessToken));
+      when(() => authRepository.getEndpointSwitchingFeature()).thenReturn(true);
+      when(() => authRepository.getPreferredWifiName()).thenReturn('OtherWifi');
+      when(() => authRepository.getExternalEndpointList()).thenReturn(const [
+        AuxilaryEndpoint(url: 'https://first.invalid', status: AuxCheckStatus.valid),
+        AuxilaryEndpoint(url: 'https://second.invalid', status: AuxCheckStatus.valid),
+      ]);
+      when(() => apiService.resolveAndSetEndpoint('https://first.invalid')).thenAnswer((_) async {
+        await store.delete(StoreKey.accessToken);
+        throw Exception('offline');
+      });
+      expect(await sut.setOpenApiServiceEndpoint(), isNull);
+      verifyNever(() => apiService.resolveAndSetEndpoint('https://second.invalid'));
     });
 
     test('Should return null if auto endpoint switching is disabled', () async {
