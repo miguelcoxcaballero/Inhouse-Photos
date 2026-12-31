@@ -54,7 +54,7 @@
 </header>
 <div
   tabindex="-1"
-  class="relative z-0 grid grid-cols-[--spacing(0)_auto] overflow-hidden sidebar:grid-cols-[--spacing(64)_auto]
+  class="library-layout relative z-0 grid grid-cols-[--spacing(0)_auto] overflow-hidden sidebar:grid-cols-[--spacing(64)_auto]
     {hideNavbar ? 'h-dvh' : 'h-[calc(100dvh-var(--navbar-height))] max-md:h-[calc(100dvh-var(--navbar-height-md))]'}
     {hideNavbar ? 'pt-(--navbar-height)' : ''}
     {hideNavbar ? 'max-md:pt-(--navbar-height-md)' : ''}"
@@ -65,13 +65,18 @@
     <UserSidebar />
   {/if}
 
-  <main class="relative col-start-2 min-w-0">
-    <div class="inhouse-page-scroll {scrollbarClass} absolute {hasTitleClass} w-full overflow-y-auto p-2" use:useActions={use}>
+  <main class="library-surface relative col-start-2 min-w-0">
+    <div
+      class="inhouse-page-scroll {scrollbarClass} absolute {hasTitleClass} w-full overflow-y-auto p-2"
+      use:useActions={use}
+    >
       {@render children?.()}
     </div>
 
     {#if title || buttons}
-      <div class="inhouse-page-titlebar absolute flex h-16 w-full place-items-center justify-between border-b p-2 text-dark">
+      <div
+        class="inhouse-page-titlebar absolute flex h-16 w-full place-items-center justify-between border-b p-2 text-dark"
+      >
         <div class="flex items-center gap-2">
           {#if title}
             <div class="inhouse-page-title pe-8 outline-none" tabindex="-1" id={headerId}>{title}</div>
@@ -111,3 +116,39 @@
 {#if !hideNavbar}
   <MobileGlassNavigation />
 {/if}
+
+<style>
+  .library-layout {
+    background: var(--photos-chrome);
+  }
+  .library-surface {
+    background: var(--photos-surface);
+    min-height: 0;
+  }
+  @media (min-width: 768px) {
+    .library-surface {
+      border-radius: 24px;
+      overflow: clip;
+      margin-inline-end: 14px;
+      margin-bottom: 14px;
+    }
+    .inhouse-page-titlebar {
+      height: 64px;
+      border-bottom: 0;
+      padding-inline: 24px;
+    }
+    .inhouse-page-title {
+      font-size: 1.5rem;
+      letter-spacing: -0.02em;
+      font-weight: 450;
+    }
+    .inhouse-page-scroll {
+      padding-inline: 16px;
+    }
+  }
+  @media (min-width: 768px) and (max-width: 849px) {
+    .library-surface {
+      margin-inline-start: 14px;
+    }
+  }
+</style>

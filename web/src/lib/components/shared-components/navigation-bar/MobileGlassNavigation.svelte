@@ -3,16 +3,8 @@
   import { Route } from '$lib/route';
   import { featureFlagsManager } from '$lib/managers/feature-flags-manager.svelte';
   import { sidebarStore } from '$lib/stores/sidebar.svelte';
-  import { openFileUploadDialog } from '$lib/utils/file-uploader';
   import { Icon } from '@immich/ui';
-  import {
-    mdiCloudUploadOutline,
-    mdiImageAlbum,
-    mdiImageMultiple,
-    mdiImageMultipleOutline,
-    mdiMagnify,
-    mdiViewGridOutline,
-  } from '@mdi/js';
+  import { mdiImageAlbum, mdiImageMultiple, mdiImageMultipleOutline, mdiMagnify, mdiViewGridOutline } from '@mdi/js';
   import { t } from 'svelte-i18n';
 
   const isPhotos = $derived(page.url.pathname === Route.photos() || page.url.pathname.startsWith('/photos/'));
@@ -20,7 +12,7 @@
   const isAlbums = $derived(page.url.pathname.startsWith(Route.albums()));
 </script>
 
-<nav class="mobile-glass-nav" class:drawer-open={sidebarStore.isOpen} aria-label={$t('primary')}>
+<nav class="mobile-navigation" class:drawer-open={sidebarStore.isOpen} aria-label={$t('primary')}>
   <a class:active={isPhotos} href={Route.photos()} data-sveltekit-preload-data="hover">
     <Icon icon={isPhotos ? mdiImageMultiple : mdiImageMultipleOutline} size="24" />
     <span>{$t('photos')}</span>
@@ -32,16 +24,6 @@
       <span>{$t('search')}</span>
     </a>
   {/if}
-
-  <button
-    type="button"
-    class="backup-action"
-    aria-label="Backup local photos and videos"
-    onclick={() => void openFileUploadDialog({ mediaOnly: true })}
-  >
-    <span class="backup-icon"><Icon icon={mdiCloudUploadOutline} size="21" /></span>
-    <span>{$t('backup')}</span>
-  </button>
 
   <a class:active={isAlbums} href={Route.albums()} data-sveltekit-preload-data="hover">
     <Icon icon={mdiImageAlbum} size="24" />
@@ -55,133 +37,80 @@
 </nav>
 
 <style>
-  .mobile-glass-nav {
+  .mobile-navigation {
+    display: none;
     position: fixed;
     z-index: 40;
-    right: 0.75rem;
-    bottom: calc(0.35rem + env(safe-area-inset-bottom));
-    left: 0.75rem;
-    display: none;
-    min-height: 3.75rem;
+    inset-inline: 0;
+    bottom: 0;
     grid-auto-flow: column;
     grid-auto-columns: minmax(0, 1fr);
-    align-items: center;
-    overflow: hidden;
-    padding: 0.25rem;
-    border: 1px solid rgb(255 255 255 / 48%);
-    border-radius: 1.35rem;
-    background: linear-gradient(180deg, rgb(255 255 255 / 22%), transparent 55%), rgb(250 248 245 / 78%);
-    box-shadow:
-      0 10px 32px rgb(20 10 5 / 16%),
-      inset 0 1px 0 rgb(255 255 255 / 58%),
-      inset 0 -1px 0 rgb(255 255 255 / 12%);
-    -webkit-backdrop-filter: saturate(165%) blur(30px);
-    backdrop-filter: saturate(165%) blur(30px);
-    isolation: isolate;
+    min-height: 74px;
+    padding: 6px env(safe-area-inset-right) calc(0.5rem + env(safe-area-inset-bottom)) env(safe-area-inset-left);
+    background: var(--photos-chrome);
+    color: var(--photos-secondary);
   }
-
-  .mobile-glass-nav::before {
-    position: absolute;
-    z-index: -1;
-    inset: 0;
-    border-radius: inherit;
-    background: radial-gradient(90% 55% at 50% 0%, rgb(255 255 255 / 24%), transparent 70%);
-    content: '';
-    pointer-events: none;
-  }
-
   a,
   button {
-    position: relative;
-    display: flex;
     min-width: 0;
-    min-height: 3.2rem;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 0.08rem;
-    border: 0;
-    border-radius: 1.05rem;
-    background: transparent;
-    color: color-mix(in srgb, rgb(var(--immich-fg)) 72%, transparent);
-    font: inherit;
-    font-size: 0.64rem;
-    font-weight: 560;
-    letter-spacing: -0.01em;
-    transition:
-      color 180ms ease,
-      transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1),
-      background-color 180ms ease;
-    -webkit-tap-highlight-color: transparent;
-  }
-
-  :global(.dark) a,
-  :global(.dark) button {
-    color: rgb(var(--immich-dark-fg) / 72%);
-  }
-
-  :global(.dark) .mobile-glass-nav {
-    border-color: rgb(255 255 255 / 15%);
-    background: linear-gradient(180deg, rgb(255 255 255 / 9%), transparent 55%), rgb(27 21 17 / 82%);
-    box-shadow:
-      0 12px 36px rgb(0 0 0 / 32%),
-      inset 0 1px 0 rgb(255 255 255 / 16%);
-  }
-
-  a:active,
-  button:active {
-    transform: scale(0.94);
-  }
-
-  .active {
-    background: color-mix(in srgb, rgb(var(--immich-primary)) 14%, transparent);
-    color: rgb(var(--immich-primary));
-  }
-
-  .backup-action {
-    color: rgb(var(--immich-primary));
-  }
-
-  .backup-icon {
+    min-height: 60px;
     display: grid;
-    width: 2rem;
-    height: 2rem;
-    place-items: center;
-    margin-top: -0.2rem;
-    border-radius: 0.72rem;
-    background: rgb(var(--immich-primary));
-    color: white;
-    box-shadow: 0 5px 14px rgb(var(--immich-primary) / 28%);
+    grid-template-rows: 32px auto;
+    gap: 4px;
+    align-content: center;
+    justify-items: center;
+    align-items: center;
+    font-weight: 500;
+    line-height: 1.3;
+    font-size: 0.75rem;
+    color: inherit;
+    text-decoration: none;
+    text-align: center;
+    overflow-wrap: anywhere;
   }
-
+  .mobile-navigation :global(svg) {
+    width: 60px;
+    height: 32px;
+    padding: 4px 18px;
+    border-radius: 100px;
+  }
+  .active {
+    font-weight: 650;
+    color: var(--photos-text);
+  }
+  .active :global(svg) {
+    background: var(--photos-active);
+    color: var(--photos-on-active);
+  }
+  a:focus-visible,
+  button:focus-visible {
+    outline: 2px solid var(--photos-blue);
+    outline-offset: -2px;
+    border-radius: 18px;
+  }
   @media (max-width: 767px) {
-    .mobile-glass-nav {
+    .mobile-navigation:not(.drawer-open) {
       display: grid;
     }
-
-    .mobile-glass-nav.drawer-open {
-      transform: translateY(calc(120% + env(safe-area-inset-bottom)));
-      opacity: 0;
-      pointer-events: none;
-    }
   }
-
-  @media (prefers-reduced-transparency: reduce) {
-    .mobile-glass-nav {
-      background: rgb(var(--immich-bg));
-      -webkit-backdrop-filter: none;
-      backdrop-filter: none;
+  @media (max-height: 400px) and (max-width: 767px) {
+    .mobile-navigation {
+      min-height: 52px;
+      padding-block: 4px;
     }
-
-    :global(.dark) .mobile-glass-nav {
-      background: rgb(var(--immich-dark-bg));
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
     a,
     button {
-      transition: none;
+      min-height: 44px;
+      display: flex;
+      justify-content: center;
+    }
+    a > span,
+    button > span {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
     }
   }
 </style>

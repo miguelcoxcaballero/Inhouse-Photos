@@ -143,4 +143,42 @@ describe(PairingService.name, () => {
       'Pairing invite is no longer available',
     );
   });
+
+  it('separates the local browser request from credentials and requires both confirmations', async () => {
+    const { invite, requestId } = service.startBrowser(auth, details);
+    expect(requestId).toMatch(/^[a-f0-9]{32}$/);
+    expect(requestId).not.toBe(invite);
+    await expect(service.claim(invite, 'Phone', details.clientIp)).rejects.toThrow(BadRequestException);
+    await expect(service.claim(requestId, 'Phone', details.clientIp)).rejects.toThrow(BadRequestException);
+    const browser = { requestId };
+    const claim = await service.claim(browser, 'Browser', details.clientIp);
+    await expect(service.claim(browser, 'Other', details.clientIp)).rejects.toThrow(BadRequestException);
+    expect(() => service.confirmPc(auth, invite, claim.code)).toThrow(BadRequestException);
+    expect(() => service.confirmPhone(invite, claim.claimToken, claim.code, details.clientIp)).toThrow(
+      BadRequestException,
+    );
+    expect(() => service.confirmPhone(browser, 'x'.repeat(43), claim.code, details.clientIp)).toThrow(
+      BadRequestException,
+    );
+    const status = service.confirmPhone(browser, claim.claimToken, claim.code, details.clientIp);
+    expect(status.status).toBe('phone-confirmed');
+    await expect(service.redeem(browser, claim.claimToken, details)).rejects.toThrow(BadRequestException);
+    expect(service.confirmPc(auth, invite, claim.code).status).toBe('ready');
+    await expect(service.redeem(invite, claim.claimToken, details)).rejects.toThrow(BadRequestException);
+    const user = await service.redeem(browser, claim.claimToken, details);
+    expect(user.userId).toBe(auth.user.id);
+    await expect(service.redeem(browser, claim.claimToken, details)).rejects.toThrow(BadRequestException);
+    expect(sessionRepository.create).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps cancelled desktop requests and phone invitations out of browser sign-in', async () => {
+    const mobile = service.start(auth, details);
+    await expect(service.claim({ requestId: mobile.invite }, 'Browser', details.clientIp)).rejects.toThrow(
+      BadRequestException,
+    );
+    const { invite, requestId } = service.startBrowser(auth, details);
+    service.cancel(auth, invite);
+    await expect(service.claim({ requestId }, 'Browser', details.clientIp)).rejects.toThrow(BadRequestException);
+    expect(sessionRepository.create).not.toHaveBeenCalled();
+  });
 });

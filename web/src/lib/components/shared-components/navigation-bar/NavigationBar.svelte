@@ -52,7 +52,7 @@
 <nav id="dashboard-navbar" class="inhouse-topbar h-(--navbar-height) w-full text-sm max-md:h-(--navbar-height-md)">
   <SkipLink text={$t('skip_to_content')} />
   <div
-    class="grid h-full grid-cols-[--spacing(32)_auto] items-center py-2 sidebar:grid-cols-[--spacing(64)_auto] {noBorder
+    class="grid h-full grid-cols-[17.5rem_minmax(0,1fr)] items-center py-2 sidebar:grid-cols-[--spacing(64)_auto] {noBorder
       ? ''
       : 'border-b'}"
   >
@@ -74,14 +74,14 @@
             event.stopPropagation();
           }
         }}
-        class="sidebar:hidden max-md:hidden"
+        class="shrink-0 max-md:hidden sidebar:hidden"
       />
       <a data-sveltekit-preload-data="hover" href={Route.photos()} aria-label="Inhouse Photos">
         <InhouseBrand />
       </a>
     </div>
-    <div class="flex justify-between gap-4 pe-6 lg:gap-8">
-      <div class="hidden w-full max-w-5xl flex-1 sm:block tall:ps-0">
+    <div class="flex min-w-0 justify-between gap-4 pe-5 max-md:pe-3 lg:gap-8">
+      <div class="hidden w-full max-w-3xl flex-1 md:block tall:ps-0">
         {#if featureFlagsManager.value.search}
           <SearchBar grayTheme={true} />
         {/if}
@@ -92,7 +92,8 @@
           <Button
             leadingIcon={mdiTrayArrowUp}
             onclick={onUploadClick}
-            class="hidden lg:flex"
+            class="add-media hidden lg:flex"
+            shape="round"
             variant="ghost"
             size="medium"
             color="secondary"
@@ -157,7 +158,10 @@
             type="button"
             class="flex ps-2"
             onclick={() => (shouldShowAccountInfoPanel = !shouldShowAccountInfoPanel)}
-            title="{authManager.user.name} ({authManager.user.email})"
+            aria-expanded={shouldShowAccountInfoPanel}
+            title={authManager.user.email.endsWith('@inhouse.invalid')
+              ? authManager.user.name
+              : authManager.user.name + ' (' + authManager.user.email + ')'}
           >
             {#key authManager.user}
               <UserAvatar user={authManager.user} size="md" noTitle interactive />
@@ -174,22 +178,44 @@
 </nav>
 
 <style>
-  :global(.inhouse-topbar) {
+  .inhouse-topbar {
     position: relative;
     z-index: 30;
-    background: color-mix(in srgb, rgb(var(--immich-bg)) 86%, transparent);
-    -webkit-backdrop-filter: saturate(160%) blur(18px);
-    backdrop-filter: saturate(160%) blur(18px);
+    background: var(--photos-chrome);
+    color: var(--photos-secondary);
   }
-
-  :global(.dark .inhouse-topbar) {
-    background: color-mix(in srgb, rgb(var(--immich-dark-bg)) 84%, transparent);
+  .inhouse-topbar > div {
+    border-color: transparent;
   }
-
+  .inhouse-topbar :global(.add-media) {
+    min-height: 44px;
+    padding-inline: 18px;
+    font-size: 0.95rem;
+    color: var(--photos-text);
+    background: var(--photos-surface);
+  }
+  .inhouse-topbar :global(.add-media:hover) {
+    background: var(--photos-hover);
+  }
+  .inhouse-topbar :global(figure) {
+    border: 0;
+    box-shadow: none;
+    outline: 0 solid transparent;
+  }
+  .inhouse-topbar button:hover :global(figure) {
+    outline: 4px solid var(--photos-hover);
+  }
+  .inhouse-topbar a {
+    display: flex;
+    align-items: center;
+  }
   @media (max-width: 767px) {
-    :global(.inhouse-topbar > div) {
+    .inhouse-topbar > div {
       grid-template-columns: minmax(0, 1fr) auto;
       padding-top: env(safe-area-inset-top);
+    }
+    .inhouse-topbar {
+      background: var(--photos-surface);
     }
   }
 </style>

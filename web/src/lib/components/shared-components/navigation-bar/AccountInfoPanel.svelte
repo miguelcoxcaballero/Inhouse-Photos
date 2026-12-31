@@ -53,7 +53,9 @@
     </div>
     <div class="identity">
       <p>{authManager.user.name}</p>
-      <span>{authManager.user.email}</span>
+      {#if !authManager.user.email.endsWith('@inhouse.invalid')}
+        <span>{authManager.user.email}</span>
+      {/if}
     </div>
   </div>
 
@@ -109,18 +111,16 @@
     overflow: hidden;
     border: 1px solid rgb(var(--immich-fg) / 9%);
     border-radius: 1.4rem;
-    background: rgb(250 248 245 / 88%);
+    background: var(--photos-chrome);
     color: rgb(var(--immich-fg));
-    box-shadow: 0 20px 56px rgb(31 17 8 / 22%);
-    -webkit-backdrop-filter: saturate(170%) blur(28px);
-    backdrop-filter: saturate(170%) blur(28px);
+    box-shadow: 0 2px 8px rgb(31 31 31 / 17%);
   }
 
   :global(.dark) .account-sheet {
     border-color: rgb(255 255 255 / 11%);
-    background: rgb(28 21 17 / 90%);
+    background: var(--photos-soft);
     color: rgb(var(--immich-dark-fg));
-    box-shadow: 0 22px 64px rgb(0 0 0 / 42%);
+    box-shadow: 0 3px 12px rgb(0 0 0 / 32%);
   }
 
   .account-profile {

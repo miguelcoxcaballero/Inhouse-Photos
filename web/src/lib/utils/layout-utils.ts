@@ -27,6 +27,29 @@ export type CommonLayoutOptions = {
   heightTolerance: number;
 };
 
+// A small group can end up one image over the default row width.
+// Give it a single, slightly shorter row only when every item stays easy to
+// select. Keep the normal layout for large days, panoramas and thin portraits.
+export function fitDayRow(assets: TimelineAsset[], options: CommonLayoutOptions): CommonLayoutOptions {
+  if (assets.length < 3 || assets.length > 12 || options.rowWidth <= 0 || options.rowHeight <= 0) {
+    return options;
+  }
+  let total = 0;
+  let narrowest = Number.POSITIVE_INFINITY;
+  for (const { ratio } of assets) {
+    if (!Number.isFinite(ratio) || ratio <= 0) {
+      return options;
+    }
+    total += ratio;
+    narrowest = Math.min(narrowest, ratio);
+  }
+  const height = (options.rowWidth - options.spacing * (assets.length - 1)) / total;
+  if (height >= options.rowHeight || height < Math.max(64, options.rowHeight * 0.7) || height * narrowest < 48) {
+    return options;
+  }
+  return { ...options, rowHeight: height, heightTolerance: 0.01 };
+}
+
 export function getJustifiedLayoutFromAssets(
   assets: TimelineAsset[] | AssetResponseDto[],
   options: CommonLayoutOptions,
@@ -104,7 +127,8 @@ export function justifiedLayout(assets: (TimelineAsset | AssetResponseDto)[], op
     targetRowHeight: options.rowHeight,
     containerWidth: options.rowWidth,
     boxSpacing: options.spacing,
-    targetRowHeightTolerange: options.heightTolerance,
+    // Preserve the JS renderer’s 25% default outside the compact layout.
+    targetRowHeightTolerance: Math.min(0.25, options.heightTolerance),
     containerPadding: 0,
   };
 

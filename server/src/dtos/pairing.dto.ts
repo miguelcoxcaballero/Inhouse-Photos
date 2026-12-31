@@ -62,3 +62,10 @@ export class PairingPcConfirmDto extends createZodDto(PairingPcConfirmSchema) {}
 export class PairingStartResponseDto extends createZodDto(PairingStartResponseSchema) {}
 export class PairingClaimResponseDto extends createZodDto(PairingClaimResponseSchema) {}
 export class PairingStatusResponseDto extends createZodDto(PairingStatusResponseSchema) {}
+
+const BrowserRequestSchema = z.object({ requestId: z.string().regex(/^[a-f0-9]{32}$/) });
+const BrowserPollSchema = BrowserRequestSchema.extend({ claimToken: ClaimTokenSchema });
+
+export class BrowserRequestDto extends createZodDto(BrowserRequestSchema) {}
+export class BrowserPollDto extends createZodDto(BrowserPollSchema) {}
+export class BrowserConfirmDto extends createZodDto(BrowserPollSchema.extend({ code: CodeSchema })) {}

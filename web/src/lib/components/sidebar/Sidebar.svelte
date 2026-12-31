@@ -5,6 +5,7 @@
   import { mediaQueryManager } from '$lib/stores/media-query-manager.svelte';
   import { sidebarStore } from '$lib/stores/sidebar.svelte';
   import { onMount, type Snippet } from 'svelte';
+  import { t } from 'svelte-i18n';
 
   interface Props {
     ariaLabel?: string;
@@ -35,7 +36,7 @@
   <button
     type="button"
     class="inhouse-sidebar-scrim hidden max-md:block"
-    aria-label="Close library"
+    aria-label={$t('inhouse_menu_close')}
     onclick={closeSidebar}
   ></button>
 {/if}
@@ -44,7 +45,7 @@
   id="sidebar"
   aria-label={ariaLabel}
   tabindex="-1"
-  class="inhouse-sidebar relative z-1 w-0 immich-scrollbar overflow-x-hidden overflow-y-auto bg-light pt-8 transition-all duration-200 sidebar:w-64"
+  class="inhouse-sidebar relative z-1 w-0 immich-scrollbar overflow-x-hidden overflow-y-auto bg-light pt-2 transition-[width] duration-150 sidebar:w-64"
   class:inhouse-sidebar-open={sidebarStore.isOpen}
   class:inhouse-sidebar-closed={!sidebarStore.isOpen}
   class:shadow-2xl={isExpanded}
@@ -56,7 +57,41 @@
   use:clickOutside={{ onOutclick: closeSidebar, onEscape: closeSidebar }}
   use:focusTrap={{ active: isExpanded }}
 >
-  <div class="flex h-max min-h-full flex-col gap-1 pe-6">
+  <div class="flex h-max min-h-full flex-col gap-0.5 ps-3 pe-4">
     {@render children?.()}
   </div>
 </nav>
+
+<style>
+  .inhouse-sidebar {
+    background: var(--photos-chrome);
+    color: var(--photos-secondary);
+  }
+  .inhouse-sidebar :global(a) {
+    min-height: 46px;
+    padding-inline-start: 21px;
+    padding-inline-end: 10px;
+    border-radius: 99px;
+    font-size: 0.94rem;
+    font-weight: 500;
+    color: var(--photos-secondary);
+  }
+  .inhouse-sidebar :global(a:hover) {
+    color: var(--photos-text);
+    background: var(--photos-hover);
+  }
+  .inhouse-sidebar :global(a[aria-current='page']) {
+    color: var(--photos-on-active);
+    background: var(--photos-active);
+    font-weight: 575;
+  }
+  .inhouse-sidebar :global(a:focus-visible) {
+    outline: 2px solid var(--photos-blue);
+    outline-offset: -2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .inhouse-sidebar {
+      transition: none;
+    }
+  }
+</style>

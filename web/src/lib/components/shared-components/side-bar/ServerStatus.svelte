@@ -3,7 +3,6 @@
   import { userInteraction } from '$lib/stores/user.svelte';
   import { websocketStore } from '$lib/stores/websocket';
   import { semverToName } from '$lib/utils';
-  import { requestServerInfo } from '$lib/utils/auth';
   import {
     getAboutInfo,
     getVersionHistory,
@@ -25,7 +24,6 @@
       versions = userInteraction.versions;
       return;
     }
-    await requestServerInfo();
     [info, versions] = await Promise.all([getAboutInfo(), getVersionHistory()]);
     userInteraction.aboutInfo = info;
     userInteraction.versions = versions;
@@ -34,7 +32,7 @@
 </script>
 
 <div
-  class="flex min-w-52 place-content-center place-items-center justify-between overflow-hidden ps-5 pe-1 text-sm md:flex dark:text-immich-dark-fg"
+  class="flex min-w-44 items-center justify-between overflow-hidden ps-5 pe-3 text-xs text-immich-fg dark:text-immich-dark-fg"
 >
   {#if $connected}
     <div class="flex place-content-center place-items-center gap-2">

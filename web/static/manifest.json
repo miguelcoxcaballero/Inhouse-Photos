@@ -1,5 +1,5 @@
 {
-  "background_color": "#120c08",
+  "background_color": "#131314",
   "description": "Your private Inhouse photo and video library.",
   "dir": "auto",
   "display": "standalone",
@@ -44,5 +44,5 @@
     }
   ],
   "start_url": "/photos",
-  "theme_color": "#120c08"
+  "theme_color": "#131314"
 }

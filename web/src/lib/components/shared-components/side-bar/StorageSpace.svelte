@@ -34,7 +34,7 @@
 </script>
 
 <div
-  class="ms-4 min-w-52 rounded-lg bg-light-100 p-4 text-sm"
+  class="ms-5 me-3 mt-8 min-w-44 text-sm"
   title={$t('storage_usage', {
     values: {
       used: getByteUnitString(usedBytes, $locale, 3),
@@ -47,18 +47,18 @@
       size="tiny"
       class="bg-light-200"
       containerClass="gap-2 leading-6"
-      label={$t('storage')}
+      label={$t('inhouse_storage')}
       valueLabel={$t('storage_usage', {
         values: {
           used: getByteUnitString(usedBytes, $locale),
           available: getByteUnitString(availableBytes, $locale),
         },
       })}
-      value={usedBytes / availableBytes}
+      value={availableBytes > 0 ? usedBytes / availableBytes : 0}
       {thresholds}
     />
   {:else}
-    <p class="mb-4 font-medium text-immich-dark-gray dark:text-white">{$t('storage')}</p>
+    <p class="mb-4 font-medium text-immich-dark-gray dark:text-white">{$t('inhouse_storage')}</p>
     <LoadingSpinner />
   {/if}
 </div>

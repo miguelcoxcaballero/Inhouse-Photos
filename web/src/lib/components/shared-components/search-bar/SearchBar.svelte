@@ -271,7 +271,7 @@
     role="search"
   >
     <div use:focusOutside={{ onFocusOut: closeDropdown }} tabindex="-1">
-      <label for="main-search-bar" class="sr-only">{$t('search_your_photos')}</label>
+      <label for="main-search-bar" class="sr-only">{$t('inhouse_search_photos')}</label>
       <input
         type="text"
         name="q"
@@ -281,7 +281,7 @@
         {grayTheme ? 'dark:bg-immich-dark-gray' : 'dark:bg-immich-dark-bg'}
         {showSuggestions && isSearchSuggestions ? 'rounded-t-3xl' : 'rounded-3xl bg-gray-200'}
         {searchStore.isSearchEnabled ? 'border-gray-200 bg-white dark:border-gray-700' : 'border-transparent'}"
-        placeholder={$t('search_your_photos')}
+        placeholder={$t('inhouse_search_photos')}
         required
         pattern="^(?!m:$).*$"
         bind:value
@@ -320,7 +320,8 @@
 
     <div
       id={searchTypeId}
-      class="absolute inset-y-0 inset-e-16 flex items-center max-md:hidden"
+      class="search-options absolute inset-y-0 inset-e-16 flex items-center max-md:hidden"
+      class:inactive={!searchStore.isSearchEnabled && !value && !showSearchTypeDropdown}
       class:inset-e-28={value.length > 0}
     >
       <div class="relative" use:focusOutside={{ onFocusOut: closeSearchTypeDropdown }}>
@@ -397,3 +398,51 @@
     />
   </div>
 </div>
+
+<style>
+  #main-search-bar {
+    height: 50px;
+    border: 1px solid transparent;
+    color: var(--photos-text);
+    font-size: 1.02rem;
+    background: var(--photos-soft);
+    transition:
+      background-color 0.12s,
+      box-shadow 0.12s;
+  }
+  #main-search-bar::placeholder {
+    color: var(--photos-secondary);
+    opacity: 1;
+  }
+  #main-search-bar:hover {
+    background: var(--photos-hover);
+  }
+  #main-search-bar:focus,
+  #main-search-bar[aria-expanded='true'] {
+    background: var(--photos-surface);
+    border-color: var(--photos-line);
+    outline: none;
+    box-shadow: 0 1px 3px rgb(31 31 31 / 10%);
+  }
+  #main-search-bar:focus-visible {
+    border-color: var(--photos-blue);
+  }
+  form:not(:focus-within) .search-options.inactive {
+    visibility: hidden;
+  }
+  @media (min-width: 768px) {
+    #main-search-bar:focus,
+    #main-search-bar:not(:placeholder-shown) {
+      padding-inline-end: min(42%, 14rem);
+    }
+  }
+  @media (min-width: 768px) and (max-width: 1100px) {
+    .search-options {
+      display: none;
+    }
+    #main-search-bar:focus,
+    #main-search-bar:not(:placeholder-shown) {
+      padding-inline-end: 6rem;
+    }
+  }
+</style>

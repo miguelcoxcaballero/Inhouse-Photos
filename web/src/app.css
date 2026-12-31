@@ -19,7 +19,7 @@
 }
 
 @theme {
-  --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'GoogleSans', 'Segoe UI', sans-serif;
+  --font-sans: 'GoogleSans', 'Segoe UI', system-ui, sans-serif;
   --font-mono: 'GoogleSansCode', monospace;
 
   --spacing-18: 4.5rem;
@@ -66,29 +66,56 @@
 
 @layer base {
   :root {
-    /* light */
-    --immich-primary: 217 119 54;
-    --immich-bg: 250 248 245;
-    --immich-fg: 35 25 19;
-
-    /* dark */
-    --immich-dark-primary: 236 143 82;
-    --immich-dark-bg: 18 12 8;
-    --immich-dark-fg: 244 236 230;
-    --immich-dark-gray: 39 29 23;
-
-    /* Inhouse copper scale used by the shared Immich UI component library. */
-    --immich-ui-primary-50: #fff8f2;
-    --immich-ui-primary-100: #ffead9;
-    --immich-ui-primary-200: #ffd0ad;
-    --immich-ui-primary-300: #f9ad78;
-    --immich-ui-primary-400: #ed8e4f;
-    --immich-ui-primary-500: #d97736;
-    --immich-ui-primary-600: #bd5d25;
-    --immich-ui-primary-700: #98451f;
-    --immich-ui-primary-800: #79391f;
-    --immich-ui-primary-900: #62311d;
-    --immich-ui-primary-950: #35170c;
+    --photos-chrome: #f0f4f9;
+    --photos-surface: #fff;
+    --photos-soft: #e9eef6;
+    --photos-hover: #e2e7ef;
+    --photos-active: #c2e7ff;
+    --photos-on-active: #001d35;
+    --photos-blue: #0b57d0;
+    --photos-blue-hover: #0849b3;
+    --photos-on-blue: #fff;
+    --photos-text: #1f1f1f;
+    --photos-secondary: #444746;
+    --photos-line: #c4c7c5;
+    --immich-primary: 11 87 208;
+    --immich-bg: 255 255 255;
+    --immich-fg: 31 31 31;
+    --immich-dark-primary: 168 199 250;
+    --immich-dark-bg: 19 19 20;
+    --immich-dark-fg: 227 227 227;
+    --immich-dark-gray: 40 42 44;
+    --immich-ui-light: var(--photos-surface);
+    --immich-ui-dark: var(--photos-text);
+    --immich-ui-primary-50: #edf4ff;
+    --immich-ui-primary-100: #d3e3fd;
+    --immich-ui-primary-200: #b4d1ff;
+    --immich-ui-primary-300: #8ab4f8;
+    --immich-ui-primary-400: #4285f4;
+    --immich-ui-primary-500: var(--photos-blue);
+    --immich-ui-primary-600: #0849b3;
+    --immich-ui-primary-700: #0b4095;
+    --immich-ui-primary-800: #0a3273;
+    --immich-ui-primary-900: #072650;
+    --immich-ui-primary-950: #021634;
+  }
+  :root.dark {
+    --photos-chrome: #131314;
+    --photos-surface: #1e1f20;
+    --photos-soft: #282a2c;
+    --photos-hover: #333537;
+    --photos-active: #004a77;
+    --photos-on-active: #c2e7ff;
+    --photos-blue: #a8c7fa;
+    --photos-blue-hover: #c3dcff;
+    --photos-on-blue: #062e6f;
+    --photos-text: #e3e3e3;
+    --photos-secondary: #c4c7c5;
+    --photos-line: #5f6368;
+    --immich-ui-light: var(--photos-surface);
+    --immich-ui-dark: var(--photos-text);
+    --immich-ui-primary-500: var(--photos-blue);
+    --immich-ui-primary-600: #c3dcff;
   }
 
   button:not(:disabled),
@@ -101,10 +128,9 @@
   @font-face {
     font-family: 'GoogleSans';
     src: url('$lib/assets/fonts/GoogleSans/GoogleSans.ttf') format('truetype-variations');
-    font-weight: 410 900;
+    font-weight: 400 900;
+    font-display: swap;
     font-style: normal;
-    ascent-override: 106.25%;
-    size-adjust: 106.25%;
   }
 
   @font-face {
@@ -116,11 +142,11 @@
 
   :root {
     font-family: var(--font-sans);
-    letter-spacing: 0.1px;
+    letter-spacing: normal;
 
     /* Used by layouts to ensure proper spacing between navbar and content */
-    --navbar-height: calc(4.5rem + 4px);
-    --navbar-height-md: calc(4.1rem + env(safe-area-inset-top));
+    --navbar-height: 4.5rem;
+    --navbar-height-md: calc(4rem + env(safe-area-inset-top));
   }
 
   :root.dark {
@@ -236,8 +262,6 @@
       height: 100%;
       border: 0;
       background: rgb(0 0 0 / 38%);
-      -webkit-backdrop-filter: blur(1px);
-      backdrop-filter: blur(1px);
     }
 
     .inhouse-sidebar-open {
@@ -249,29 +273,9 @@
       height: 100%;
       padding-top: 1rem !important;
       border: 0 !important;
-      border-right: 1px solid rgb(var(--immich-fg) / 9%) !important;
       border-radius: 0 1.5rem 1.5rem 0;
-      background: color-mix(in srgb, rgb(var(--immich-bg)) 88%, transparent) !important;
-      box-shadow: 24px 0 64px rgb(24 12 5 / 24%);
-      -webkit-backdrop-filter: saturate(180%) blur(28px);
-      backdrop-filter: saturate(180%) blur(28px);
-    }
-
-    .dark .inhouse-sidebar-open {
-      border-right-color: rgb(var(--immich-dark-fg) / 10%) !important;
-      background: color-mix(in srgb, rgb(var(--immich-dark-bg)) 88%, transparent) !important;
-    }
-  }
-
-  @media (prefers-reduced-transparency: reduce) and (max-width: 767px) {
-    .inhouse-sidebar-open {
-      background: rgb(var(--immich-bg)) !important;
-      -webkit-backdrop-filter: none;
-      backdrop-filter: none;
-    }
-
-    .dark .inhouse-sidebar-open {
-      background: rgb(var(--immich-dark-bg)) !important;
+      background: var(--photos-chrome) !important;
+      box-shadow: 0 4px 16px rgb(31 31 31 / 18%);
     }
   }
 

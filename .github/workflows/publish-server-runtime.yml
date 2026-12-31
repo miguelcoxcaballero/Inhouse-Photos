@@ -2,6 +2,12 @@ name: Publish verified Inhouse Photos server runtime
 
 on:
   workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish this verified engine as a prerelease
+        required: false
+        type: boolean
+        default: false
 
 concurrency:
   group: inhouse-server-runtime-release
@@ -11,8 +17,8 @@ permissions:
   contents: write
 
 env:
-  RUNTIME_VERSION: 3.1.97
-  RUNTIME_TAG: server-runtime-v3.1.97
+  RUNTIME_VERSION: 3.1.113
+  RUNTIME_TAG: server-runtime-v3.1.113
 
 jobs:
   windows-updater:
@@ -42,9 +48,13 @@ jobs:
       - name: Build the changed runtime modules
         run: |
           npm install --global pnpm@11.13.1
-          pnpm --filter immich... --filter @immich/sdk... install --frozen-lockfile
-          rm -rf server/dist
+          pnpm --filter immich... --filter immich-web... --filter @immich/sdk... install --frozen-lockfile
+          test ! -e server/dist && test ! -e web/build
           pnpm --filter @immich/sdk --filter @immich/plugin-sdk --filter immich build
+          IMMICH_BUILD="$RUNTIME_VERSION" pnpm --filter immich-web build
+          node desktop/verify-gallery-build.cjs
+          pnpm --filter immich test run src/services/pairing.service.spec.ts src/controllers/pairing.controller.spec.ts src/services/auth.service.spec.ts src/services/metadata.service.spec.ts
+          pnpm --filter immich-web test run src/lib/utils/layout-utils.spec.ts src/lib/managers/timeline-manager/timeline-manager.svelte.spec.ts src/lib/components/sidebar/Sidebar.spec.ts
           node --test desktop/server-runtime-queue-handoff.test.cjs server/test/benchmarks/runtime-smoke.test.cjs
           python3 desktop/build-server-runtime.test.py
           pwsh -NoProfile -File desktop/server-runtime-update.tests.ps1
@@ -58,6 +68,12 @@ jobs:
           git fetch --depth=1 origin 67b8d77eb710211b13dc7a7ef469054b98962657
           python3 desktop/build-server-runtime.py .runtime/inhouse-server-3.1.0-pairing-20260929.tar.gz server/dist .runtime/release --source-commit "$GITHUB_SHA" --version "$RUNTIME_VERSION" --image "inhouse-photos-server:v$RUNTIME_VERSION"
           docker load --input ".runtime/release/inhouse-server-$RUNTIME_VERSION.tar.gz"
+          python3 - <<'PY'
+          import json, subprocess
+          manifest = json.load(open('.runtime/release/server-runtime-update.json'))
+          identity = subprocess.check_output(['docker', 'image', 'inspect', '--format', '{{.Id}}', manifest['image']], text=True).strip()
+          assert identity in {manifest['imageId'], manifest['imageConfigId']}, 'Unexpected image identity'
+          PY
           cp server/test/benchmarks/storage-saver.cjs .runtime/validation/benchmark.cjs
           cd server
           node <<'JS'
@@ -92,27 +108,23 @@ jobs:
           RUNTIME_TEST_PROJECT: inhouse-runtime-test-backlog
           RUNTIME_TEST_PORT: 19284
         run: node server/test/benchmarks/durable-backlog-smoke.cjs
-      - name: Package and publish the installable update
+      - name: Package the installable update
+        run: |
+          python3 desktop/package-server-runtime.py .runtime/release .runtime/performance/results.json
+          cat .runtime/release/SHA256SUMS.txt
+      - name: Publish only after application, migration and gallery checks
+        if: inputs.publish && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/qa/photos-runtime')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          python3 desktop/package-server-runtime.py .runtime/release .runtime/performance/results.json
-          python3 - <<'PY'
-          from pathlib import Path
-          import json
-          r=json.loads(Path('.runtime/performance/results.json').read_text())
-          notes=Path('desktop/RELEASE-runtime-3.1.97.md').read_text()
-          notes=notes.replace('{{ENCODED_SPEEDUP}}',f"{r['encodedBatchSpeedup']:.2f}".replace('.',','))
-          notes=notes.replace('{{BATCH_SPEEDUP}}',f"{r['batchSpeedup']:.2f}".replace('.',','))
-          notes=notes.replace('{{CPUS}}',str(r['cpus']))
-          Path('.runtime/release/RELEASE.md').write_text(notes)
-          PY
+          cp desktop/RELEASE-runtime-3.1.113.md .runtime/release/RELEASE.md
           if gh release view "$RUNTIME_TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft > .runtime/is-draft; then
-            test "$(cat .runtime/is-draft)" = true
+            echo "An existing release is immutable. Choose a new version." >&2
+            exit 1
           else
             gh release create "$RUNTIME_TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Inhouse Photos - motor $RUNTIME_VERSION" --draft --prerelease --notes-file .runtime/release/RELEASE.md
           fi
-          gh release upload "$RUNTIME_TAG" --repo "$GITHUB_REPOSITORY" --clobber ".runtime/release/Inhouse-Photos-Server-Runtime-$RUNTIME_VERSION.zip" .runtime/release/server-runtime-update.json .runtime/release/storage-saver-performance.json .runtime/release/runtime-smoke-results.json .runtime/release/durable-backlog-results.json .runtime/release/SHA256SUMS.txt
+          gh release upload "$RUNTIME_TAG" --repo "$GITHUB_REPOSITORY" ".runtime/release/Inhouse-Photos-Server-Runtime-$RUNTIME_VERSION.zip" .runtime/release/server-runtime-update.json .runtime/release/storage-saver-performance.json .runtime/release/runtime-smoke-results.json .runtime/release/durable-backlog-results.json .runtime/release/SHA256SUMS.txt
           gh release edit "$RUNTIME_TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --notes-file .runtime/release/RELEASE.md --draft=false --prerelease --latest=false
       - name: Remove the isolated test containers and volumes
         if: always()

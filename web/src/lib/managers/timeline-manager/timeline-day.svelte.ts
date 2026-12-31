@@ -1,7 +1,7 @@
 import { AssetOrder, AssetOrderBy } from '@immich/sdk';
 import { SvelteSet } from 'svelte/reactivity';
 import type { CommonLayoutOptions, CommonPosition } from '$lib/utils/layout-utils';
-import { getJustifiedLayoutFromAssets } from '$lib/utils/layout-utils';
+import { fitDayRow, getJustifiedLayoutFromAssets } from '$lib/utils/layout-utils';
 import { getOrderingDate, plainDateTimeCompare } from '$lib/utils/timeline-util';
 import { TUNABLES } from '$lib/utils/tunables';
 import type { TimelineMonth } from './timeline-month.svelte';
@@ -164,7 +164,7 @@ export class TimelineDay {
       return;
     }
     const assets = this.viewerAssets.map((viewerAsset) => viewerAsset.asset!);
-    const geometry = getJustifiedLayoutFromAssets(assets, options);
+    const geometry = getJustifiedLayoutFromAssets(assets, fitDayRow(assets, options));
     this.width = geometry.containerWidth;
     this.height = assets.length === 0 ? 0 : geometry.containerHeight;
     // TODO: lazily get positions instead of loading them all here
