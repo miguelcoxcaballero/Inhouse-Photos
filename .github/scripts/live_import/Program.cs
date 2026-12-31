@@ -45,8 +45,9 @@ try
   var status = await client.VerifyAccount(CancellationToken.None);
   Check(status == email, "Local account verified");
   var original = File.ReadAllBytes(args[1]);
-  var a = Path.Combine(temp.FullName, "part1.zip");
-  var b = Path.Combine(temp.FullName, "part2.zip");
+  var a = Path.Combine(temp.FullName, "takeout-20260815T134520Z-1-001.zip");
+  var b = Path.Combine(temp.FullName, "takeout-20260815T134520Z-1-002.zip");
+  const string folder = "Takeout/Google Fotos/Vacaciones/";
   const string file = "Mar y montaña (1).jpg";
   var metadata = JsonSerializer.SerializeToUtf8Bytes(new
   {
@@ -58,9 +59,14 @@ try
     favorited = true,
     people = new[] { new { name = "A" } }
   });
-  Part(a, ("Vacaciones/" + file, original), ("Vacaciones/metadata.json", Encoding.UTF8.GetBytes("{\"title\":\"Vacaciones\",\"description\":\"Marzo\"}")));
-  Part(b, ("Vacaciones/" + file + ".supplemental-metadata.json", metadata), ("Fotos de 2020/" + file, original));
-  using var takeout = Takeout.Scan(new[] { a, b }, CancellationToken.None);
+  Part(a, (folder + file, original), (folder + "metadata.json", Encoding.UTF8.GetBytes("{\"title\":\"Vacaciones\",\"description\":\"Marzo\"}")),
+       ("Takeout/Drive/Google Fotos/privado.jpg", original));
+  Part(b, (folder + "Mar y montaña .jpg.supplemental-metadata(1).json", metadata),
+       ("Takeout/Google Fotos/Fotos de 2020/" + file, original));
+  Part(Path.Combine(temp.FullName, "otro.zip"), ("foto.jpg", original));
+  var latest = TakeoutDownloads.Latest(temp.FullName, CancellationToken.None);
+  Check(latest.SequenceEqual(new[] { a, b }), "Only the latest Takeout archives in Downloads");
+  using var takeout = Takeout.Scan(latest, CancellationToken.None, requirePhotos: true);
   Check(takeout.Photos.Count == 2 && takeout.Matched == 1, "Cross-part sidecar, two copies of the same item");
   for (int pass = 0; pass < 2; pass++)
   {

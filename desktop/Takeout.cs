@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
@@ -8,6 +9,54 @@ using System.Text.RegularExpressions;
 using System.Threading;
 
 namespace InhousePhotos {
+  /// Search only on explicit request. Never recurse through the user's Downloads
+  /// folder, import loose files from it, or combine unrelated Takeout exports.
+  internal static class TakeoutDownloads {
+    static readonly Regex Part=new Regex(
+      @"\Atakeout-(?<date>[0-9]{8}T[0-9]{6}Z)(?:-(?<set>[0-9]{1,6}))?-(?<part>[0-9]{3,5})\.zip(?<partial>\.crdownload|\.part|\.download|\.tmp)?\z",
+      RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
+
+    internal static string[] Latest(string directory,CancellationToken token) {
+      token.ThrowIfCancellationRequested();
+      if(!Directory.Exists(directory)||(File.GetAttributes(directory)&FileAttributes.ReparsePoint)!=0)
+        throw new IOException("No se puede abrir Descargas. Usa Elegir ZIP para indicar dónde están los archivos.");
+      var found=new SortedDictionary<int,string>();
+      string newest=null,batch=null;
+      bool partial=false,ambiguous=false;
+      foreach(var path in Directory.EnumerateFiles(directory,"takeout-*",SearchOption.TopDirectoryOnly)) {
+        token.ThrowIfCancellationRequested();
+        var match=Part.Match(Path.GetFileName(path));
+        if(!match.Success)continue;
+        var date=match.Groups["date"].Value.ToUpperInvariant();
+        DateTime stamp;
+        if(!DateTime.TryParseExact(date,"yyyyMMdd'T'HHmmss'Z'",CultureInfo.InvariantCulture,DateTimeStyles.None,out stamp))continue;
+        int order=string.CompareOrdinal(date,newest);
+        if(order<0)continue;
+        if(order>0) {
+          found.Clear();newest=date;batch=match.Groups["set"].Value;
+          partial=false;ambiguous=false;
+        }
+        if(batch!=match.Groups["set"].Value)ambiguous=true;
+        int number=int.Parse(match.Groups["part"].Value,CultureInfo.InvariantCulture);
+        if(match.Groups["partial"].Success) {partial=true;continue;}
+        if(number<1||number>512||found.ContainsKey(number)) {ambiguous=true;continue;}
+        found[number]=path;
+      }
+      if(partial)throw new IOException("Google Takeout aún se está descargando. Espera a que terminen todas las partes y vuelve a buscar.");
+      if(ambiguous)throw new IOException("Hay varias series o nombres repetidos. Usa Elegir ZIP y selecciona solo las partes de una misma exportación.");
+      if(found.Count==0)throw new IOException("No hay archivos de Google Takeout en Descargas. Si los guardaste en otro lugar, usa Elegir ZIP.");
+      if(found.Keys.Last()!=found.Count)
+        throw new IOException("Faltan partes de la última exportación. Descarga los ZIP que faltan o usa Elegir ZIP.");
+      foreach(var path in found.Values) {
+        token.ThrowIfCancellationRequested();
+        var info=new FileInfo(path);
+        if(!info.Exists||(info.Attributes&FileAttributes.ReparsePoint)!=0||info.Length==0)
+          throw new IOException("Uno de los ZIP no está disponible o está vacío. Comprueba que se haya descargado por completo.");
+      }
+      return found.Values.ToArray();
+    }
+  }
+
   internal sealed class PhotoSource {
     internal string Name,Folder;
     internal long Length;
@@ -29,7 +78,7 @@ namespace InhousePhotos {
       "avif bmp gif jpeg jpg png webp heic heif hif insp jp2 jpe jxl mpo tif tiff "+
       "3gp 3gpp avi flv insv m2t m2ts m4v mkv mov mp4 mpe mpeg mpg mts mxf ts vob webm wmv").Split(' '),StringComparer.OrdinalIgnoreCase);
     static readonly Regex Numbered=new Regex(@"^(.+)(\.[a-z0-9]{2,5})(\(\d+\))$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
-    static readonly Regex Supplement=new Regex(@"\.supplemental-metadata$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
+    static readonly Regex DuplicateSuffix=new Regex(@"(\([0-9]+\))$",RegexOptions.CultureInvariant);
     static readonly Regex PhotoRoots=new Regex(@"^(?:google photos|google fotos|fotos de google|google foto|google foton|google фотографии|google フォト|google 相册|google 相簿|google 포토|zdjęcia google)$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
     readonly Dictionary<string,PhotoSource> byStem=new Dictionary<string,PhotoSource>(StringComparer.OrdinalIgnoreCase);
     readonly Dictionary<string,PhotoSource> byTitle=new Dictionary<string,PhotoSource>(StringComparer.OrdinalIgnoreCase);
@@ -37,6 +86,7 @@ namespace InhousePhotos {
     readonly List<ZipArchive> parts=new List<ZipArchive>();
     readonly HashSet<string> visited=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
     readonly CancellationToken cancel;
+    readonly bool requirePhotosRoot;
     readonly Action<int> progress;
     readonly List<PhotoSource> photos=new List<PhotoSource>();
     int entries;
@@ -54,14 +104,14 @@ namespace InhousePhotos {
       return name.Normalize(NormalizationForm.FormC);
     }
 
-    Takeout(CancellationToken token,Action<int> count){cancel=token;progress=count;}
-    public static Takeout Scan(IEnumerable<string> sources,CancellationToken token,Action<int> count=null) {
-      var index=new Takeout(token,count);
+    Takeout(CancellationToken token,Action<int> count,bool requirePhotos){cancel=token;progress=count;requirePhotosRoot=requirePhotos;}
+    public static Takeout Scan(IEnumerable<string> sources,CancellationToken token,Action<int> count=null,bool requirePhotos=false) {
+      var index=new Takeout(token,count,requirePhotos);
       try {
         foreach(var path in sources) {
           token.ThrowIfCancellationRequested();
           var full=Path.GetFullPath(path);
-          if(Directory.Exists(full))index.DirectoryFiles(full,full,0);
+          if(Directory.Exists(full))index.DirectorySource(full);
           else if(full.EndsWith(".zip",StringComparison.OrdinalIgnoreCase))index.Archive(full);
           else throw new IOException("Elige una carpeta de Takeout o sus archivos ZIP.");
         }
@@ -71,6 +121,37 @@ namespace InhousePhotos {
     }
 
     static bool LinkAt(string path){return (File.GetAttributes(path)&FileAttributes.ReparsePoint)!=0;}
+    void DirectorySource(string path) {
+      if(LinkAt(path)){Warnings++;return;}
+      var root=new DirectoryInfo(path);
+      // The chosen directory may itself be "Takeout", one level above it,
+      // or the contents of an export copied to a folder with a different name.
+      // Skip Drive, Mail and other products before descending into them.
+      if(!PhotoRoots.IsMatch(root.Name)) {
+        var nested=Path.Combine(path,"Takeout");
+        if(!root.Name.Equals("Takeout",StringComparison.OrdinalIgnoreCase)&&Directory.Exists(nested)) {
+          if(LinkAt(nested)){Warnings++;return;}
+          path=nested;root=new DirectoryInfo(nested);
+        }
+        var products=new List<string>();
+        foreach(var folder in Directory.EnumerateDirectories(path)) {
+          cancel.ThrowIfCancellationRequested();
+          if(PhotoRoots.IsMatch(Path.GetFileName(folder)))products.Add(folder);
+        }
+        if(products.Count>0) {
+          foreach(var product in products)DirectoryFiles(path,product,1);
+          return;
+        }
+        if(root.Name.Equals("Takeout",StringComparison.OrdinalIgnoreCase)) {
+          foreach(var archive in Directory.EnumerateFiles(path)) {
+            cancel.ThrowIfCancellationRequested();
+            if(archive.EndsWith(".zip",StringComparison.OrdinalIgnoreCase))Archive(archive);
+          }
+          return;
+        }
+      }
+      DirectoryFiles(path,path,0);
+    }
     void DirectoryFiles(string root,string folder,int depth) {
       cancel.ThrowIfCancellationRequested();
       if(depth>40||LinkAt(folder)){Warnings++;return;}
@@ -121,12 +202,16 @@ namespace InhousePhotos {
       return bytes;
     }
     static string Stem(string name) {
-      var stem=Supplement.Replace(name.Substring(0,name.Length-5),"");
+      var stem=name.Substring(0,name.Length-5);
+      // Both "image.jpg(1).supplemental-metadata" and
+      // "image.jpg.supplemental-metadata(1)" occur in multipart exports.
+      var duplicate=DuplicateSuffix.Match(stem);
+      if(duplicate.Success)stem=stem.Substring(0,duplicate.Index);
       // Long names sometimes lose the end of ".supplemental-metadata".
       int suffix=stem.LastIndexOf(".supp",StringComparison.OrdinalIgnoreCase);
       if(suffix>0&&".supplemental-metadata".StartsWith(stem.Substring(suffix),StringComparison.OrdinalIgnoreCase))
         stem=stem.Substring(0,suffix);
-      return Numbered.Replace(stem,"$1$3$2");
+      return Numbered.Replace(stem+duplicate.Value,"$1$3$2");
     }
     void Add(string relative,long length,DateTimeOffset time,Func<Stream> open) {
       if(++entries>MaxEntries)throw new IOException("Hay demasiadas entradas. Importa los ZIP en varios lotes.");
@@ -136,10 +221,12 @@ namespace InhousePhotos {
       var name=CleanName(segments.Last());
       var json=name.EndsWith(".json",StringComparison.OrdinalIgnoreCase);
       if(!json&&!Media(name))return;
-      int start=Array.FindIndex(segments,x=>PhotoRoots.IsMatch(x))+1;
-      // A combined Google export may include Drive, Mail, etc. Do not import
-      // those products when the export has an explicit Takeout root.
-      if(start==0&&segments.Length>=3&&segments[0].Equals("Takeout",StringComparison.OrdinalIgnoreCase))return;
+      int product=Array.FindIndex(segments,x=>PhotoRoots.IsMatch(x));
+      int takeout=Array.FindIndex(segments,x=>x.Equals("Takeout",StringComparison.OrdinalIgnoreCase));
+      // A folder named "Google Photos" inside Drive isn't the Photos product.
+      if(takeout>=0&&(product<0||takeout<product)&&product!=takeout+1)return;
+      if(requirePhotosRoot&&product!=0&&!(takeout==0&&product==1))return;
+      int start=product+1;
       if(start>=segments.Length)return;
       var folder=string.Join("/",segments.Skip(start).Take(segments.Length-start-1)).Normalize(NormalizationForm.FormC);
       if(length<=0||(json&&length>MaxJson)){Warnings++;return;}
@@ -166,14 +253,22 @@ namespace InhousePhotos {
     }
 
     void Link() {
+      // A numbered duplicate can have the original file's unnumbered title.
+      // Reserve exact filename matches before considering a title fallback.
+      var exact=new HashSet<PhotoSource>();
+      foreach(var photo in photos) {
+        cancel.ThrowIfCancellationRequested();
+        PhotoSource source;
+        if(byStem.TryGetValue(photo.Folder+"/"+photo.Name,out source)&&source!=null)exact.Add(source);
+      }
       foreach(var photo in photos) {
         cancel.ThrowIfCancellationRequested();
         albums.TryGetValue(photo.Folder,out photo.Album);
         string key=photo.Folder+"/"+photo.Name;
         PhotoSource sidecar;
-        bool found=byStem.TryGetValue(key,out sidecar)||byTitle.TryGetValue(key,out sidecar);
-        if(found&&sidecar==null){Warnings++;continue;} // Ambiguous. Never guess.
-        if(!found)continue;
+        bool direct=byStem.TryGetValue(key,out sidecar);
+        if(!direct&&!byTitle.TryGetValue(key,out sidecar))continue;
+        if(sidecar==null||(!direct&&exact.Contains(sidecar))){Warnings++;continue;}
         Matched++;
         photo.ReadMetadata=()=>{
           var bytes=ReadJson(sidecar);

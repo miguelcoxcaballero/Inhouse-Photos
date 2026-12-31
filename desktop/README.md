@@ -23,7 +23,7 @@ phone. The page supports expiry and cancellation. Manual address-and-password
 connection remains available under a secondary disclosure. New-server setup
 stores its already-verified admin session for this flow when possible.
 
-## Manager 3.1.112
+## Manager 3.1.113
 
 Quick setup uses a fresh child directory and an automatically generated local
 administrator account. A pending choice survives a Docker or WSL restart.
@@ -38,6 +38,15 @@ matching JSON retained in its own namespace. The local server owns duplicates
 and album memberships. Existing photos keep their metadata. A copy imported
 through the Google selector may lack geographic data. Prefer Takeout first
 for a complete library. The manager never deletes from Google Photos.
+
+Choose **Obtener mi copia** to open Google's Takeout export page. After saving the
+ZIP files, **Buscar en Descargas** identifies the newest dated Takeout series in
+the Windows Downloads folder. It checks for visible partial downloads and gaps in
+part numbers and reads only the Google Photos product. Compare the file count
+with Google's delivery notice, because an absent last part cannot be inferred
+from the files on disk. The manager only searches on request. It waits for
+confirmation before uploading. Manual ZIP and extracted-folder selection also
+work when the browser saves elsewhere or renames the files.
 
 The optional Picker requires a Google Cloud desktop OAuth client with Photos
 Picker API enabled. Import its downloaded JSON in the Windows prompt. The client
