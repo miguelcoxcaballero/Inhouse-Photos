@@ -93,18 +93,32 @@ class SharpPreviewCache {
     }
   }
 
-  SharpPreviewLease take(List<Object> keys) {
+  SharpPreviewLease take(Iterable<Object> keys) {
+    // Building thousands of photo identity records is wasted on a cold
+    // start. Dense callers pass a lazy iterable so there is nothing to scan.
+    if (_index.isEmpty) {
+      return SharpPreviewLease({}, []);
+    }
     final clones = <int, ui.Image>{};
     final cells = <int, SharpPreviewCell>{};
-    for (var i = 0; i < keys.length; i++) {
-      final id = _index[keys[i]];
-      final sheet = _sheets.remove(id);
-      if (sheet == null || id == null) {
+    int? lastSheet;
+    for (final (i, key) in keys.indexed) {
+      final id = _index[key];
+      if (id == null) {
         continue;
       }
-      _sheets[id] = sheet;
+      final sheet = _sheets[id];
+      if (sheet == null) {
+        continue;
+      }
+      // Adjacent cells usually share one sheet, already last in the LRU.
+      if (id != lastSheet) {
+        _sheets.remove(id);
+        _sheets[id] = sheet;
+        lastSheet = id;
+      }
       final image = clones.putIfAbsent(id, sheet.image.clone);
-      cells[i] = SharpPreviewCell(image, sheet.cells[keys[i]]!);
+      cells[i] = SharpPreviewCell(image, sheet.cells[key]!);
     }
     return SharpPreviewLease(cells, clones.values.toList());
   }

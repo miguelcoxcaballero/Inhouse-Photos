@@ -17,6 +17,14 @@ Future<ui.Image> _image(int size) async {
 }
 
 void main() {
+  test('an empty preview cache skips the per-asset key calculation', () {
+    final cache = SharpPreviewCache();
+    final keys = Iterable<Object>.generate(4808, (_) => fail('cold grid must skip preview lookups'));
+    final lease = cache.take(keys);
+    expect(lease.cells, isEmpty);
+    lease.dispose();
+  });
+
   TestWidgetsFlutterBinding.ensureInitialized();
   test('local preview survives upload metadata changes but not a local edit', () {
     LocalAsset asset({String? remoteId, DateTime? adjustedAt, DateTime? updatedAt}) => LocalAsset(

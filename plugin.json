@@ -11,7 +11,7 @@
     },
     {
       "path": "windows-server-update.json",
-      "sha256": "bc6ead44bfc34f36b20f4e94cb82181cb027af250ff9d14e4136587ad486ad36"
+      "sha256": "a7d4acf70f49d8413c2f0ee99c84397a60b8800b3b3bec0a9a2d8ed5266a706b"
     },
     {
       "path": "ios-update.json",
@@ -25,7 +25,7 @@
   "components": {
     "deployment": 4,
     "integration": 7,
-    "mobile": 499,
+    "mobile": 503,
     "portal": 41,
     "server": 88,
     "services": 24,
@@ -657,7 +657,7 @@
     {
       "mode": "100644",
       "path": "downloads/public-site/download-catalogue.js",
-      "sha256": "4fe232d3dbab75b07c7e391544b7beacf6459a3c206dc821a6264edc96fd728c"
+      "sha256": "33942ecfd1c4bff548b3bf1ef2861490cfb11937f2422e58098d1386cf3cdf21"
     },
     {
       "mode": "100644",
@@ -667,7 +667,7 @@
     {
       "mode": "100644",
       "path": "downloads/public-site/index.html",
-      "sha256": "97c0490dc6b0e32903f7a54197d74eea2134cddc4cb729b6f14db799a027e91a"
+      "sha256": "75e850bab226b1f79f730159b0518b6e3b3772b0275644a36cde39f5e604758e"
     },
     {
       "mode": "100644",
@@ -692,7 +692,7 @@
     {
       "mode": "100644",
       "path": "downloads/public-site/servidor/index.html",
-      "sha256": "3681d258cb34dd36b449165c61c7b37353dc9455bc0641d7b4bf4f707f0ed831"
+      "sha256": "ef34811b60bb29a6344a8bc2fe133c50a9245def8aefc1b49d498e807659fc6d"
     },
     {
       "mode": "100644",
@@ -1507,7 +1507,7 @@
     {
       "mode": "100644",
       "path": "mobile/lib/presentation/widgets/images/sharp_preview_cache.dart",
-      "sha256": "bf9aa136e67a830aa01427692304c8f724d8b76e7bbee0d131b3c0bd61461b33"
+      "sha256": "746bcd7529f0653a095657b2d5d3b2cd2cb5bc3749973a592aea40e5b484875e"
     },
     {
       "mode": "100644",
@@ -1532,7 +1532,7 @@
     {
       "mode": "100644",
       "path": "mobile/lib/presentation/widgets/timeline/timeline_placeholder.dart",
-      "sha256": "96afb507b8125dc7e7fcea70175665edd235b67f466871742a25b5f531cb6304"
+      "sha256": "62efdc700fd2cbf9998e440bee3b7a8f963c762f9df672b98176bf29e96fafb1"
     },
     {
       "mode": "100644",
@@ -1747,7 +1747,7 @@
     {
       "mode": "100644",
       "path": "mobile/test/presentation/widgets/images/sharp_preview_cache_test.dart",
-      "sha256": "527a3da654272e45237a7c995b9a9639edf3fc12c0a2c4e17d9881a86fd043b0"
+      "sha256": "20dd11fde4c313d25ca1126357e6850bdd5256dc3667219c227bcdac5ccf3054"
     },
     {
       "mode": "100644",
@@ -1766,8 +1766,18 @@
     },
     {
       "mode": "100644",
+      "path": "mobile/test/presentation/widgets/timeline/app_startup_test.dart",
+      "sha256": "7ef2791fcd91adc5b09753e618b85decc71a5c5afbf8e0a2cccad36a580b88c7"
+    },
+    {
+      "mode": "100644",
       "path": "mobile/test/presentation/widgets/timeline/dense_atlas_cache_test.dart",
       "sha256": "5133465e11c898f76f9e8affa1a147949d38d7f8479ef3fdd645024c0da5f6f3"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/test/presentation/widgets/timeline/dense_chunk_store_test.dart",
+      "sha256": "2399649f1bd8510046031646b8ff64ec8236c33258165fb0a038157a982537e0"
     },
     {
       "mode": "100644",
@@ -1776,8 +1786,13 @@
     },
     {
       "mode": "100644",
+      "path": "mobile/test/presentation/widgets/timeline/dense_tap_test.dart",
+      "sha256": "9e93d155d343243bedd94473bfb90a3a2dc3fcc6db16c0e7161140a54c9d2ec6"
+    },
+    {
+      "mode": "100644",
       "path": "mobile/test/presentation/widgets/timeline/dense_thumbnail_queue_test.dart",
-      "sha256": "df3c5deb5f304c1917ee9d4d122a8a3e771cfa4f6e776eb732f2cfe7a72d9e3d"
+      "sha256": "88063e3509fa0379edea46e97ef7eff64ce8f699e44dab14ebc442850d1eaa26"
     },
     {
       "mode": "100644",
@@ -1972,7 +1987,7 @@
     {
       "mode": "100644",
       "path": "portal/download-catalogue.js",
-      "sha256": "4fe232d3dbab75b07c7e391544b7beacf6459a3c206dc821a6264edc96fd728c"
+      "sha256": "33942ecfd1c4bff548b3bf1ef2861490cfb11937f2422e58098d1386cf3cdf21"
     },
     {
       "mode": "100644",
@@ -1987,7 +2002,7 @@
     {
       "mode": "100644",
       "path": "portal/index.html",
-      "sha256": "97c0490dc6b0e32903f7a54197d74eea2134cddc4cb729b6f14db799a027e91a"
+      "sha256": "75e850bab226b1f79f730159b0518b6e3b3772b0275644a36cde39f5e604758e"
     },
     {
       "mode": "100644",
@@ -2012,7 +2027,7 @@
     {
       "mode": "100644",
       "path": "portal/servidor/index.html",
-      "sha256": "3681d258cb34dd36b449165c61c7b37353dc9455bc0641d7b4bf4f707f0ed831"
+      "sha256": "ef34811b60bb29a6344a8bc2fe133c50a9245def8aefc1b49d498e807659fc6d"
     },
     {
       "mode": "100644",
@@ -2344,9 +2359,9 @@
       "sha256": "1659ee179e9a9de49f6bc9c5d4962dbf556eddabdc3abde6a3a427bbd5885856"
     },
     {
-      "count": 237,
+      "count": 238,
       "path": "patches/mobile.patch",
-      "sha256": "4e21c4cf32273a4044c0c4b2f5a27b257eb46decd247a837e955ad306948b758"
+      "sha256": "25ac423c86b174563a8a21f59196b895e288e386f5cfcfe937475e6eee616082"
     },
     {
       "count": 69,
@@ -2386,7 +2401,7 @@
     "web/src/routes/admin/system-settings/NewVersionCheckSettings.svelte",
     "web/static/feature-panel.png"
   ],
-  "source": "2fa7c69a9913e7c88e453a3b941fc816ef246078",
-  "tree": "99d1062d499ee9e5fb1a546174da3733ab1f56c2",
-  "version": "1.0.1"
+  "source": "f6216aa562a0e5d902447a300036b20ed66fc646",
+  "tree": "98e31323863d3061e98819a56b6e3cda09c31bff",
+  "version": "1.0.2"
 }
