@@ -25,7 +25,7 @@ Para traer solo algunas fotos, usa **Elegir fotos y vídeos**. Las tres vías co
 
 ## Immich y el complemento de Inhouse
 
-La [versión del motor original y la del complemento](inhouse/versions.json) se eligen por separado. El [ZIP del complemento](https://github.com/miguelcoxcaballero/Inhouse-Photos/releases/tag/inhouse-plugin-v1.0.4) permite reconstruir la aplicación con su diseño y funciones. Para cambiar solo una versión, consulta [la guía de compilación y actualización](inhouse/README.md). Las versiones instaladas en el móvil y el ordenador siguen usando sus actualizadores habituales.
+La [versión del motor original y la del complemento](inhouse/versions.json) se eligen por separado. El [ZIP del complemento](https://github.com/miguelcoxcaballero/Inhouse-Photos/releases/tag/inhouse-plugin-v1.0.5) permite reconstruir la aplicación con su diseño y funciones. Para cambiar solo una versión, consulta [la guía de compilación y actualización](inhouse/README.md). Las versiones instaladas en el móvil y el ordenador siguen usando sus actualizadores habituales.
 
 ## Building
 
