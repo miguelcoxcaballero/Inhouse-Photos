@@ -1,16 +1,18 @@
 # Traer toda tu biblioteca de Google Fotos
 
-1. En el PC, abre **Importar → Toda la biblioteca → Conectar con Google**.
-2. En [Google Takeout](https://takeout.google.com/settings/takeout/custom/photos), selecciona Google Fotos con todos los álbumes. Elige **Añadir a Drive**, formato **ZIP** y **Crear exportación**.
-3. Cuando llegue el correo de Google, pulsa **Buscar en Drive**. Si aparece el selector de carpetas, elige **Mi unidad → Takeout**. Comprueba el número de archivos y pulsa **Importar**.
+1. Inicia sesión en [Drive para ordenadores](https://www.google.com/drive/download/). Abre **Importar → Toda la biblioteca → Conectar con Google** en Inhouse Photos.
+2. Pulsa **Crear e importar**. En [Google Takeout](https://takeout.google.com/settings/takeout/custom/photos) selecciona Google Fotos con todos los álbumes. Elige **Añadir a Drive**, formato **ZIP** y **Crear exportación**.
+3. Deja Fotos abierto. Puedes minimizar la ventana. Fotos esperará los ZIP y los guardará en tu biblioteca del PC.
 
-Esta opción usa [Drive para ordenadores](https://www.google.com/drive/download/). Entra con la misma cuenta que usaste en Takeout. Google necesita espacio en Drive para la copia.
+**Si ya tienes una copia**, pulsa **Usar una copia anterior**. Si el gestor no detecta una única unidad de Drive, pulsa **Buscar en Drive** cuando Google te avise y elige **Mi unidad → Takeout**. Comprueba el número de archivos y pulsa **Importar**.
+
+Usa la misma cuenta en Drive y Takeout. Necesitas espacio en Drive y en tu PC. La espera dura hasta siete días y termina si cancelas o cierras la aplicación. Puedes retomar una copia ya entregada.
 
 **Si prefieres no usar Drive**, pide a Google el enlace por correo, deja todos los ZIP en Descargas sin descomprimirlos y pulsa **Usar archivos ZIP → Buscar en Descargas**.
 
 ## Conexión directa
 
-Una vez configurada, pulsa **Continuar con Google**. Si ya hay una copia, puedes importarla o pedir otra. Para una nueva, sigue el paso 2 y deja la ventana abierta. Fotos espera la entrega y descarga los ZIP. Puedes minimizar la ventana.
+Una vez configurada, pulsa **Continuar con Google**. Si ya hay una copia, puedes importarla o pedir otra. Para una nueva, pulsa **Abrir Google Takeout**, elige **Añadir a Drive** y confirma la exportación. Fotos espera la entrega y descarga los ZIP. Puedes minimizar la ventana.
 
 Google pide permiso de lectura de todo Drive. Fotos solo busca tus ZIP de Takeout. Los originales y la exportación se conservan en Google. En el PC necesitas espacio para los ZIP temporales y las fotos. Los temporales se eliminan al terminar o cancelar.
 

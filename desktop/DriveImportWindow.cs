@@ -12,26 +12,76 @@ namespace InhousePhotos {
       ReleaseFiles();
       Heading("Toda la biblioteca","Google Takeout conserva las fechas y ubicaciones disponibles.");
       Option("cloud","Conectar con Google","Recibir la copia en Drive",()=>{
-        if(config==null)MountedDriveGuide();else DriveGuide();
+        if(config==null)CheckMountedDrive();else DriveGuide();
       });
       body.Children.Add(Ui.Divider(new Thickness(64,0,4,0)));
       Option("folder","Usar archivos ZIP","Desde este PC",()=>TakeoutGuide());
       Choice(body,"Volver",Sources,"Link");
     }
 
-    // A user without a developer client can use Google's official Windows
-    // sign-in and file provider. Only inspect a folder the user selected.
-    void MountedDriveGuide(string error=null) {
-      Heading("Google Drive","En Google Takeout, elige «Añadir a Drive» y crea la exportación.");
-      Choice(body,"Abrir Google Takeout",()=>SafeOpen(GooglePhotos.TakeoutUrl),"Primary","external");
+    // A user without a developer client can use Google's own file provider.
+    // A single standard Google Drive mount also works before Takeout exists.
+    async void CheckMountedDrive() {
+      await Run("Buscando Google Drive…",async token=>{
+        string home=null;
+        try {home=await Task.Run(()=>TakeoutDownloads.MountedHome(token),token);}
+        catch(IOException){}catch(UnauthorizedAccessException){}
+        token.ThrowIfCancellationRequested();
+        MountedDriveGuide(null,home);
+      });
+    }
+    void MountedDriveGuide(string error=null,string home=null) {
+      Heading("Google Drive","En Google Takeout, elige «Añadir a Drive» y pulsa «Crear exportación».");
+      if(home==null)Choice(body,"Abrir Google Takeout",()=>SafeOpen(GooglePhotos.TakeoutUrl),"Primary","external");
+      else Choice(body,"Crear e importar",()=>StartMounted(home),"Primary","external");
       body.Children.Add(Ui.Divider(new Thickness(0,22,0,16)));
-      body.Children.Add(Ui.Secondary(error??"Cuando Google te avise, abre la copia con Drive para ordenadores."));
+      body.Children.Add(Ui.Secondary(error??(home==null?"Usa Drive para ordenadores para abrir la copia.":"Fotos esperará la copia en Drive y la guardará en este PC.")));
       var actions=new WrapPanel();body.Children.Add(actions);
-      Choice(actions,"Buscar en Drive",SearchDrive,"Secondary","folder");
-      Choice(actions,"Instalar Drive",()=>SafeOpen("https://www.google.com/drive/download/"),"Link","external");
+      Choice(actions,home==null?"Buscar en Drive":"Usar una copia anterior",SearchDrive,"Secondary","folder");
+      if(home==null)Choice(actions,"Instalar Drive",()=>SafeOpen("https://www.google.com/drive/download/"),"Link","external");
       var footer=new DockPanel{Margin=new Thickness(0,20,0,0),LastChildFill=false};body.Children.Add(footer);
       DockPanel.SetDock(Choice(footer,"Volver",WholeLibrary,"Link"),Dock.Left);
-      DockPanel.SetDock(Choice(footer,"Conexión directa",()=>Configure(true),"Link"),Dock.Right);
+      if(config==null)DockPanel.SetDock(Choice(footer,"Conexión directa",()=>Configure(true),"Link"),Dock.Right);
+    }
+    async void StartMounted(string home) {
+      string endpoint=prefs.LocalEndpoint;
+      await Run("Comprobando Google Drive…",async token=>{
+        using(var library=Client()) {
+          await library.VerifyAccount(token);
+          var delivery=await Task.Run(()=>new MountedTakeout(home,DateTime.UtcNow,token),token);
+          token.ThrowIfCancellationRequested();
+          Open(GooglePhotos.TakeoutUrl);
+          Busy("Esperando la copia de Google. Puedes minimizar esta ventana.");
+          Choice(body,"Ver Google Takeout",()=>SafeOpen(GooglePhotos.TakeoutUrl),"Link","external");
+          var until=DateTime.UtcNow.AddDays(7);
+          while(DateTime.UtcNow<until) {
+            var paths=await Task.Run(()=>{
+              if(!string.Equals(home,TakeoutDownloads.MountedHome(token),StringComparison.OrdinalIgnoreCase))
+                throw new StopImport("Google Drive ha cambiado. Vuelve a elegir tu copia.");
+              return delivery.Ready(DateTime.UtcNow,token);
+            },token);
+            if(paths==null) {
+              ShowWaiting(delivery.Count,token);
+              await Task.Delay(TimeSpan.FromSeconds(45),token);
+              continue;
+            }
+            Busy("Ordenando tus fotos…");
+            using(var photos=await Task.Run(()=>Takeout.Scan(paths,token,n=>Progress(n,0,"Leyendo fechas y álbumes"),true),token)) {
+              // Keep waiting if a part was added while indexing. Reopen the
+              // complete set together to link metadata from other ZIPs.
+              if(!await Task.Run(()=>delivery.Unchanged(token),token)) {
+                Busy("Comprobando los ZIP nuevos…");
+                continue;
+              }
+              await SaveFromDrive(library,photos,endpoint,token);
+            }
+            Busy("Comprobando la copia…");
+            DriveResult(paths.Length,await Task.Run(()=>delivery.Unchanged(token),token));
+            return;
+          }
+          throw new StopImport("La copia aún no está disponible. Vuelve a buscarla cuando Google te avise.");
+        }
+      });
     }
 
     async void SearchDrive() {
@@ -51,7 +101,7 @@ namespace InhousePhotos {
       var actions=new WrapPanel{Margin=new Thickness(0,16,0,0)};body.Children.Add(actions);
       Choice(actions,"Continuar con Google",StartDrive,"Primary","external");
       Choice(actions,"Volver",WholeLibrary,"Link");
-      Choice(body,"Usar Drive para ordenadores",()=>MountedDriveGuide(),"Link").Margin=new Thickness(0,24,0,0);
+      Choice(body,"Usar Drive para ordenadores",CheckMountedDrive,"Link").Margin=new Thickness(0,24,0,0);
     }
 
     async Task<bool> AskDrive(string heading,string detail,string approve,string alternate,CancellationToken token) {
@@ -86,7 +136,7 @@ namespace InhousePhotos {
           ". Comprueba el número de ZIP en el correo de Google.":". Todavía faltan partes de la copia."),
           existing.Complete?"Importar":"Esperar", "Crear otra copia",token)) {
           if(existing.Complete)return existing;
-          return await WaitForDrive(drive,null,token);
+          return await WaitForDrive(drive,existing,token,true);
         }
       }
       await AskDrive("Crear una copia","Elige «Añadir a Drive» y pulsa «Crear exportación». Necesitas espacio en Drive. Fotos la importará cuando esté lista.",
@@ -96,14 +146,18 @@ namespace InhousePhotos {
       return await WaitForDrive(drive,existing,token);
     }
 
-    async Task<DriveBatch> WaitForDrive(GooglePhotos drive,DriveBatch previous,CancellationToken token) {
+    void ShowWaiting(int n,CancellationToken token) {
+      Dispatcher.Invoke(()=>{
+        if(token.IsCancellationRequested)return;
+        meter.IsIndeterminate=true;
+        status.Text=n<0?"Esperando conexión…":n==0?"Google puede tardar varias horas.":"Comprobando "+ZipCount(n)+"…";
+      });
+    }
+
+    async Task<DriveBatch> WaitForDrive(GooglePhotos drive,DriveBatch previous,CancellationToken token,bool sameExport=false) {
       Busy("Esperando la copia de Google. Puedes minimizar esta ventana.");
       Choice(body,"Ver Google Takeout",()=>SafeOpen(GooglePhotos.TakeoutUrl),"Link","external");
-      return await drive.WaitForTakeout(previous,n=>{
-        Dispatcher.Invoke(()=>{
-          if(!token.IsCancellationRequested)status.Text=n<0?"Esperando conexión…":n==0?"Google puede tardar varias horas.":"Comprobando "+ZipCount(n)+"…";
-        });
-      },token);
+      return await drive.WaitForTakeout(previous,n=>ShowWaiting(n,token),token,sameExport);
     }
 
     string DriveTemporaryFolder() {
@@ -118,6 +172,24 @@ namespace InhousePhotos {
         error is NotSupportedException) {
         return PickerConfiguration.DirectoryPath;
       }
+    }
+
+    async Task SaveFromDrive(ImmichImports library,Takeout photos,string endpoint,CancellationToken token) {
+      if(photos.Photos.Count==0)throw new StopImport("La copia no incluye Google Fotos. Selecciona Google Fotos en Takeout.");
+      // An export can take days. Recheck both the local installation and the
+      // account before sending a single byte to the library.
+      await PairingClient.VerifyLibrary(prefs,endpoint);
+      await library.VerifyAccount(token);
+      Busy("Guardando en este PC…");
+      report=new ImportReport();
+      await Task.Run(()=>library.FromTakeout(photos,report,(n,name)=>Progress(n,photos.Photos.Count,name),token),token);
+    }
+    void DriveResult(int count,bool unchanged) {
+      if(!unchanged) {
+        Result("La copia ha cambiado","Vuelve a importar para incluir los ZIP nuevos. Se omitirán los duplicados.");return;
+      }
+      Result(report.Failures==0?"Importación terminada":"Importación con incidencias",
+        ZipCount(count)+" de Google Takeout. Los originales siguen en Google.");
     }
 
     async void StartDrive() {
@@ -136,25 +208,18 @@ namespace InhousePhotos {
               Busy("Descargando tu copia de Google Drive…");
               var disk=new DriveInfo(Path.GetPathRoot(folder));
               using(var copies=await Task.Run(()=>drive.DownloadTakeout(batch,()=>disk.AvailableFreeSpace,
-                  (part,bytes)=>DownloadProgress(part,bytes,batch),token),token)) {
+                  (part,bytes)=>DownloadProgress(part,bytes,batch),token,async (fresh,ct)=>{
+                    batch=await drive.WaitForTakeout(fresh,n=>ShowWaiting(n,ct),ct,true);
+                    return batch;
+                  }),token)) {
+                batch=copies.Inventory;
                 Busy("Ordenando tus fotos…");
                 using(var photos=await Task.Run(()=>Takeout.FromDrive(copies.Parts,token,n=>Progress(n,0,"Leyendo fechas y álbumes")),token)) {
-                  if(photos.Photos.Count==0)throw new StopImport("La copia no incluye Google Fotos. Selecciona Google Fotos en Takeout.");
-                  // A signed-in export can take days. Recheck the managed
-                  // library before sending a single byte to the local service.
-                  await PairingClient.VerifyLibrary(prefs,endpoint);
-                  await library.VerifyAccount(token);
-                  Busy("Guardando en este PC…");
-                  report=new ImportReport();
-                  await Task.Run(()=>library.FromTakeout(photos,report,(n,name)=>Progress(n,photos.Photos.Count,name),token),token);
+                  await SaveFromDrive(library,photos,endpoint,token);
                 }
               }
               Busy("Comprobando la copia…");
-              if(!batch.Matches(await drive.LatestTakeout(token))) {
-                Result("La copia ha cambiado","Google ha actualizado los ZIP. Vuelve a importar para recoger los cambios.");return;
-              }
-              Result(report.Failures==0?"Importación terminada":"Importación con incidencias",
-                ZipCount(batch.Files.Length)+" de Google Takeout. Los originales siguen en Google.");
+              DriveResult(batch.Files.Length,batch.Matches(await drive.LatestTakeout(token)));
             } finally {await drive.Finish();}
           }
         } finally {

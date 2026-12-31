@@ -64,8 +64,12 @@ confirmation before uploading. Manual ZIP and extracted-folder selection also
 work when the browser saves elsewhere or renames the files.
 
 [Full-library import](GOOGLE.md) uses Google's Takeout delivery to Drive.
-On a PC with Drive for desktop, a user-initiated search checks for a single
-mounted Takeout folder or asks for a folder. The optional direct flow requires
+For a single standard Drive for desktop mount, **Crear e importar** records
+the previous delivery, opens Takeout and waits for a new batch in the mounted
+Takeout directory. It handles initial folder creation, gaps and file changes,
+then checks the inventory before and after saving. An existing delivery can
+be selected manually, including on custom mounts and multiple accounts.
+The optional direct flow requires
 a desktop OAuth client with Google Drive API enabled. Google Photos Picker
 uses the same client with the Picker API enabled. Each flow requests only
 its own read-only permission. The Drive scope allows reading the whole
@@ -73,10 +77,11 @@ Drive. The product limits queries to owned, non-trashed Takeout filenames
 and only downloads the selected archive series. It never follows redirects
 with the bearer grant or edits Drive or Google Photos.
 
-The direct flow can wait up to seven days in the foreground for a new export.
+Both Drive flows can wait up to seven days while the import window stays open.
 Takeout does not expose a final part count. The importer checks consecutive
 parts, stability for a new delivery, Drive blob sizes and checksums, and the
-inventory after download and upload. A later partial delivery can safely be
+inventory after download and upload. The direct connection reuses verified
+ZIPs if additional parts arrive mid-download. Later deliveries can safely be
 imported again. Private temporary handles are closed on every exit path.
 The client configuration stays in current-user DPAPI. Google grants live
 only in memory.

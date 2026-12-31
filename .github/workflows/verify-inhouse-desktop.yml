@@ -47,6 +47,7 @@ jobs:
           Check-Window $app '--render-whole-preview previews/whole.png'
           Check-Window $app '--render-drive-preview previews/drive.png'
           Check-Window $app '--render-drivepc-preview previews/drivepc.png'
+          Check-Window $app '--render-mounted-preview previews/mounted.png'
           Check-Window $app '--render-takeout-preview previews/takeout.png'
           Check-Window $app '--render-update-preview previews/update.png'
           Check-Window $app '--render-browser-preview previews/browser.png'
@@ -102,7 +103,7 @@ jobs:
           set -euo pipefail
           folder=docs/screenshots/windows
           mkdir -p "$folder"
-          for view in Inicio start installer import whole drive drivepc takeout update browser Conectar QR Configuración Discos Protección Migracion CopiaEnCurso; do
+          for view in Inicio start installer import whole drive drivepc mounted takeout update browser Conectar QR Configuración Discos Protección Migracion CopiaEnCurso; do
             file="$RUNNER_TEMP/photos-ui/$view.png"
             test "$(file --brief --mime-type "$file")" = image/png
             cp "$file" "$folder/$view.png"

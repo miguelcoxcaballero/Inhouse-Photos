@@ -19,6 +19,12 @@ namespace InhousePhotos {
     // Only consider the standard mounted Google Drive, on demand. Users
     // with a custom mount or several accounts choose a folder themselves.
     internal static string MountedDrive(CancellationToken token) {
+      var home=MountedHome(token);
+      if(home==null)return null;
+      var takeout=Path.Combine(home,"Takeout");
+      return Directory.Exists(takeout)&&(File.GetAttributes(takeout)&FileAttributes.ReparsePoint)==0?takeout:null;
+    }
+    internal static string MountedHome(CancellationToken token) {
       var candidates=new List<string>();
       foreach(var drive in DriveInfo.GetDrives()) {
         token.ThrowIfCancellationRequested();
@@ -28,27 +34,39 @@ namespace InhousePhotos {
           candidates.Add(drive.RootDirectory.FullName);
         } catch(IOException){}catch(UnauthorizedAccessException){}
       }
-      return MountedFolder(candidates);
+      return MountedHome(candidates);
     }
-    internal static string MountedFolder(IEnumerable<string> roots) {
+    internal static string MountedHome(IEnumerable<string> roots) {
       string result=null;
       foreach(var root in roots)foreach(string label in new[]{"My Drive","Mi unidad"}) {
-        string home=Path.Combine(root,label),takeout=Path.Combine(home,"Takeout");
-        if(!Directory.Exists(home)||!Directory.Exists(takeout))continue;
-        if((File.GetAttributes(home)&FileAttributes.ReparsePoint)!=0||
-           (File.GetAttributes(takeout)&FileAttributes.ReparsePoint)!=0)continue;
-        if(result!=null&&!string.Equals(result,takeout,StringComparison.OrdinalIgnoreCase))return null;
-        result=takeout;
+        string home=Path.Combine(root,label);
+        if(!Directory.Exists(home)||(File.GetAttributes(home)&FileAttributes.ReparsePoint)!=0)continue;
+        if(result!=null&&!string.Equals(result,home,StringComparison.OrdinalIgnoreCase))return null;
+        result=home;
       }
       return result;
     }
 
+    internal sealed class Delivery {
+      internal DateTime Created;
+      internal string Group;
+      internal int LastPart;
+      internal string[] Files;
+      internal string Pending;
+      internal string Revision;
+    }
     internal static string[] Latest(string directory,CancellationToken token) {
+      var delivery=Inspect(directory,token);
+      if(delivery==null)throw new IOException("No hay archivos de Google Takeout en Descargas. Si los guardaste en otro lugar, usa Elegir ZIP.");
+      if(delivery.Pending!=null)throw new IOException(delivery.Pending);
+      return delivery.Files;
+    }
+    internal static Delivery Inspect(string directory,CancellationToken token) {
       token.ThrowIfCancellationRequested();
       if(!Directory.Exists(directory)||(File.GetAttributes(directory)&FileAttributes.ReparsePoint)!=0)
         throw new IOException("No se puede abrir Descargas. Usa Elegir ZIP para indicar dónde están los archivos.");
       var found=new SortedDictionary<int,string>();
-      string newest=null,batch=null;
+      Delivery latest=null;
       bool partial=false,ambiguous=false;
       foreach(var path in Directory.EnumerateFiles(directory,"takeout-*",SearchOption.TopDirectoryOnly)) {
         token.ThrowIfCancellationRequested();
@@ -56,31 +74,82 @@ namespace InhousePhotos {
         if(!match.Success)continue;
         var date=match.Groups["date"].Value.ToUpperInvariant();
         DateTime stamp;
-        if(!DateTime.TryParseExact(date,"yyyyMMdd'T'HHmmss'Z'",CultureInfo.InvariantCulture,DateTimeStyles.None,out stamp))continue;
-        int order=string.CompareOrdinal(date,newest);
-        if(order<0)continue;
-        if(order>0) {
-          found.Clear();newest=date;batch=match.Groups["set"].Value;
+        if(!DateTime.TryParseExact(date,"yyyyMMdd'T'HHmmss'Z'",CultureInfo.InvariantCulture,
+          DateTimeStyles.AssumeUniversal|DateTimeStyles.AdjustToUniversal,out stamp))continue;
+        if(latest!=null&&stamp<latest.Created)continue;
+        if(latest==null||stamp>latest.Created) {
+          found.Clear();latest=new Delivery{Created=stamp,Group=match.Groups["set"].Value};
           partial=false;ambiguous=false;
         }
-        if(batch!=match.Groups["set"].Value)ambiguous=true;
+        if(latest.Group!=match.Groups["set"].Value)ambiguous=true;
         int number=int.Parse(match.Groups["part"].Value,CultureInfo.InvariantCulture);
+        latest.LastPart=Math.Max(number,latest.LastPart);
+        if(number<1||number>512) {ambiguous=true;continue;}
         if(match.Groups["partial"].Success) {partial=true;continue;}
-        if(number<1||number>512||found.ContainsKey(number)) {ambiguous=true;continue;}
+        if(found.ContainsKey(number)) {ambiguous=true;continue;}
         found[number]=path;
       }
-      if(partial)throw new IOException("Google Takeout aún se está descargando. Espera a que terminen todas las partes y vuelve a buscar.");
+      if(latest==null)return null;
       if(ambiguous)throw new IOException("Hay varias series o nombres repetidos. Usa Elegir ZIP y selecciona solo las partes de una misma exportación.");
-      if(found.Count==0)throw new IOException("No hay archivos de Google Takeout en Descargas. Si los guardaste en otro lugar, usa Elegir ZIP.");
-      if(found.Keys.Last()!=found.Count)
-        throw new IOException("Faltan partes de la última exportación. Descarga los ZIP que faltan o usa Elegir ZIP.");
+      latest.Files=found.Values.ToArray();
+      if(partial)latest.Pending="Google Takeout aún se está descargando. Espera a que terminen todas las partes y vuelve a buscar.";
+      else if(latest.LastPart!=found.Count)
+        latest.Pending="Faltan partes de la última exportación. Descarga los ZIP que faltan o usa Elegir ZIP.";
+      var revision=new StringBuilder();
       foreach(var path in found.Values) {
         token.ThrowIfCancellationRequested();
         var info=new FileInfo(path);
-        if(!info.Exists||(info.Attributes&FileAttributes.ReparsePoint)!=0||info.Length==0)
-          throw new IOException("Uno de los ZIP no está disponible o está vacío. Comprueba que se haya descargado por completo.");
+        if(!info.Exists||(info.Attributes&FileAttributes.ReparsePoint)!=0)
+          throw new IOException("Uno de los ZIP no está disponible. Comprueba que se haya descargado por completo.");
+        if(info.Length==0)latest.Pending="Uno de los ZIP está vacío. Espera a que se complete la descarga.";
+        revision.Append(info.Name).Append('|').Append(info.Length).Append('|').Append(info.LastWriteTimeUtc.Ticks).Append(';');
       }
-      return found.Values.ToArray();
+      latest.Revision=revision.ToString();
+      return latest;
+    }
+  }
+
+  // Drive for desktop signs in with Google's own UI. Watch only a new export
+  // in the single known account the user selected. No service, saved grants
+  // or background watcher survives closing the import window.
+  internal sealed class MountedTakeout {
+    readonly string home,directory;
+    readonly DateTime after;
+    TakeoutDownloads.Delivery expected;
+    int lastPart;
+    DateTime stableSince;
+    string revision;
+    internal int Count {get{return expected==null?0:expected.Files.Length;}}
+    internal MountedTakeout(string home,DateTime now,CancellationToken token) {
+      this.home=home;
+      directory=Path.Combine(home,"Takeout");
+      var old=Inspect(token);
+      after=now.AddMinutes(-5);
+      if(old!=null&&old.Created>after)after=old.Created;
+    }
+    TakeoutDownloads.Delivery Inspect(CancellationToken token) {
+      token.ThrowIfCancellationRequested();
+      if(!Directory.Exists(home)||(File.GetAttributes(home)&FileAttributes.ReparsePoint)!=0)
+        throw new IOException("Conecta Google Drive y vuelve a buscar tu copia.");
+      if(!Directory.Exists(directory))return null;
+      return TakeoutDownloads.Inspect(directory,token);
+    }
+    internal string[] Ready(DateTime now,CancellationToken token) {
+      var next=Inspect(token);
+      if(next==null||next.Created<=after){revision=null;return null;}
+      if((expected!=null&&(next.Created!=expected.Created||next.Group!=expected.Group))||next.Created>now.AddMinutes(5))
+        throw new IOException("Comprueba qué copia quieres importar. Elige los ZIP de una sola exportación.");
+      expected=next;
+      lastPart=Math.Max(lastPart,next.LastPart);
+      if(next.Pending!=null||next.Files.Length<lastPart){revision=null;return null;}
+      if(revision!=next.Revision){stableSince=now;revision=next.Revision;return null;}
+      if(now-stableSince<TimeSpan.FromMinutes(3)){if(now<stableSince)stableSince=now;return null;}
+      return next.Files;
+    }
+    internal bool Unchanged(CancellationToken token) {
+      if(expected==null||revision==null)return false;
+      var next=Inspect(token);
+      return next!=null&&next.Pending==null&&next.Created==expected.Created&&next.Group==expected.Group&&next.Revision==revision;
     }
   }
 

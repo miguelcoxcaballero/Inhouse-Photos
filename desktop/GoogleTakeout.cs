@@ -28,6 +28,10 @@ namespace InhousePhotos {
     public DriveCapabilities capabilities {get;set;}
     internal long Length {get{return long.Parse(size,CultureInfo.InvariantCulture);}}
     internal string Digest {get{return string.IsNullOrEmpty(sha256Checksum)?md5Checksum:sha256Checksum;}}
+    internal bool SameFile(DriveArchive other) {
+      return other!=null&&id==other.id&&name==other.name&&size==other.size&&
+        version==other.version&&Digest==other.Digest;
+    }
     internal void Validate() {
       long bytes;
       if(!ownedByMe||trashed||capabilities==null||!capabilities.canDownload||
@@ -56,13 +60,29 @@ namespace InhousePhotos {
       Bytes=Files.Sum(x=>x.Length);
     }
 
-    internal bool Matches(DriveBatch other) {
-      if(other==null||other.Created!=Created||other.Files.Length!=Files.Length)return false;
-      for(int i=0;i<Files.Length;i++) {
-        var a=Files[i];var b=other.Files[i];
-        if(a.id!=b.id||a.name!=b.name||a.size!=b.size||a.version!=b.version||a.Digest!=b.Digest)return false;
+    // Reuse downloaded parts only when each one is still in this exact
+    // export, including its Drive object ID, revision, name and checksum.
+    internal bool Includes(DriveBatch other) {
+      if(other==null||other.Created!=Created||other.Files.Length>Files.Length)return false;
+      var inventory=Files.ToDictionary(x=>x.id,StringComparer.Ordinal);
+      foreach(var a in other.Files) {
+        DriveArchive b;
+        if(!inventory.TryGetValue(a.id,out b)||!a.SameFile(b))return false;
       }
       return true;
+    }
+    internal bool Matches(DriveBatch other) {
+      return other!=null&&Files.Length==other.Files.Length&&Includes(other);
+    }
+    internal DriveBatch Remember(DriveBatch other) {
+      var known=Files.ToDictionary(x=>x.id,StringComparer.Ordinal);
+      foreach(var item in other.Files) {
+        DriveArchive original;
+        if(known.TryGetValue(item.id,out original)&&!original.SameFile(item))
+          throw new StopImport("Google ha cambiado la copia. Vuelve a conectar para comprobarla.");
+        known[item.id]=item;
+      }
+      return Latest(known.Values);
     }
 
     internal static DriveBatch Latest(IEnumerable<DriveArchive> archives) {
@@ -97,11 +117,28 @@ namespace InhousePhotos {
   // inventory check after download and after the library accepts the photos.
   internal sealed class DriveArrival {
     readonly DateTime previous;
-    DriveBatch candidate;
+    DriveBatch expected,candidate;
     DateTime unchanged;
-    internal DriveArrival(DriveBatch baseline) {previous=baseline==null?DateTime.MinValue:baseline.Created;}
+    internal DriveArrival(DriveBatch baseline,bool sameExport=false) {
+      previous=baseline==null||sameExport?DateTime.MinValue:baseline.Created;
+      if(sameExport)expected=baseline??throw new ArgumentNullException(nameof(baseline));
+    }
+    internal void Interrupted(){candidate=null;}
+    internal bool Relevant(DriveBatch found) {
+      return found!=null&&found.Created>previous&&(expected==null||found.Created==expected.Created);
+    }
     internal bool Ready(DriveBatch found,DateTime now) {
-      if(found==null||!found.Complete||found.Created<=previous){candidate=null;return false;}
+      if(expected!=null&&found!=null&&found.Created>expected.Created)
+        throw new StopImport("Hay una copia más reciente. Vuelve a conectar para elegirla.");
+      if(!Relevant(found)){Interrupted();return false;}
+      // A poll can miss a part or even return an older export. Never shrink
+      // the set we have seen, including after a network interruption.
+      if(expected!=null&&!found.Includes(expected)) {
+        expected=expected.Remember(found);
+        Interrupted();return false;
+      }
+      expected=found;
+      if(!found.Complete){Interrupted();return false;}
       if(!found.Matches(candidate)){candidate=found;unchanged=now;return false;}
       return now-unchanged>=TimeSpan.FromMinutes(3);
     }
@@ -109,6 +146,7 @@ namespace InhousePhotos {
 
   internal sealed class DriveCopies:IDisposable {
     readonly List<Stream> parts=new List<Stream>();
+    internal DriveBatch Inventory {get;set;}
     internal IEnumerable<Stream> Parts {get{return parts;}}
     internal FileStream Create(string directory) {
       var path=Path.Combine(directory,Guid.NewGuid().ToString("N")+".tmp");
@@ -148,8 +186,8 @@ namespace InhousePhotos {
       return DriveBatch.Latest(entries);
     }
 
-    internal async Task<DriveBatch> WaitForTakeout(DriveBatch previous,Action<int> progress,CancellationToken token) {
-      var arrival=new DriveArrival(previous);
+    internal async Task<DriveBatch> WaitForTakeout(DriveBatch previous,Action<int> progress,CancellationToken token,bool sameExport=false) {
+      var arrival=new DriveArrival(previous,sameExport);
       var until=DateTime.UtcNow.AddDays(7);
       int failures=0;
       while(DateTime.UtcNow<until) {
@@ -161,18 +199,20 @@ namespace InhousePhotos {
         } catch(Exception ex) when(ex is HttpRequestException||ex is OperationCanceledException) {
           token.ThrowIfCancellationRequested();
           if(++failures>40)throw new StopImport("No se puede conectar con Drive. Vuelve a intentarlo cuando tengas conexión.");
-          arrival=new DriveArrival(previous);
+          arrival.Interrupted();
           progress?.Invoke(-1);
           await Task.Delay(TimeSpan.FromSeconds(45),token).ConfigureAwait(false);
           continue;
         }
         if(arrival.Ready(next,DateTime.UtcNow))return next;
-        progress?.Invoke(next!=null&&(previous==null||next.Created>previous.Created)?next.Files.Length:0);
+        progress?.Invoke(arrival.Relevant(next)?next.Files.Length:0);
         await Task.Delay(TimeSpan.FromSeconds(45),token).ConfigureAwait(false);
       }
       throw new StopImport("La copia aún no está disponible. Vuelve a conectar cuando Google te avise.");
     }
-internal async Task<DriveCopies> DownloadTakeout(DriveBatch batch,Func<long> freeSpace,Action<int,long> progress,CancellationToken token) {
+
+    internal async Task<DriveCopies> DownloadTakeout(DriveBatch batch,Func<long> freeSpace,Action<int,long> progress,
+      CancellationToken token,Func<DriveBatch,CancellationToken,Task<DriveBatch>> waitForMore=null) {
       if(!wholeLibrary||batch==null||!batch.Complete)
         throw new StopImport("Faltan partes de la copia. Espera al aviso de Google.");
       token.ThrowIfCancellationRequested();
@@ -181,16 +221,30 @@ internal async Task<DriveCopies> DownloadTakeout(DriveBatch batch,Func<long> fre
       var local=new DriveCopies();
       try {
         long done=0;
-        for(int i=0;i<batch.Files.Length;i++) {
-          var part=batch.Files[i];part.Validate();
-          token.ThrowIfCancellationRequested();
-          var output=local.Create(staging);
-          await DownloadArchive(part,output,freeSpace,n=>progress?.Invoke(i+1,done+n),token).ConfigureAwait(false);
-          done+=part.Length;
+        for(int i=0;;) {
+          for(;i<batch.Files.Length;i++) {
+            var part=batch.Files[i];part.Validate();
+            token.ThrowIfCancellationRequested();
+            var output=local.Create(staging);
+            await DownloadArchive(part,output,freeSpace,n=>progress?.Invoke(i+1,done+n),token).ConfigureAwait(false);
+            done+=part.Length;
+          }
+          var fresh=await LatestTakeout(token).ConfigureAwait(false);
+          if(batch.Matches(fresh)) {
+            local.Inventory=batch;
+            return local;
+          }
+          if(waitForMore==null||fresh==null||!fresh.Includes(batch))
+            throw new StopImport("La copia de Google ha cambiado. Vuelve a conectar para comprobarla.");
+          // A later ZIP arrived while earlier ones were downloading. The
+          // original contiguous prefix stays open and is never fetched twice.
+          var expanded=await waitForMore(fresh,token).ConfigureAwait(false);
+          if(expanded==null||!expanded.Complete||!expanded.Includes(fresh))
+            throw new StopImport("Faltan partes de la copia. Espera al aviso de Google.");
+          if(freeSpace()-Reserve<expanded.Bytes-done)
+            throw new StopImport("No hay espacio para el resto de la copia de Google.");
+          batch=expanded;
         }
-        if(!batch.Matches(await LatestTakeout(token).ConfigureAwait(false)))
-          throw new StopImport("La copia de Google ha cambiado. Vuelve a conectar para incluir las partes nuevas.");
-        return local;
       } catch {local.Dispose();throw;}
     }
 

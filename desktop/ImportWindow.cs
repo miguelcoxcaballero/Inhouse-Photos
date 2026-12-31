@@ -102,6 +102,7 @@ namespace InhousePhotos {
         account=new PairingSession{UserEmail="Mi biblioteca"};
         if(sampleStep=="whole")WholeLibrary();
         else if(sampleStep=="drive")DriveGuide();
+        else if(sampleStep=="mounted")MountedDriveGuide(null,@"G:\Mi unidad");
         else if(sampleStep=="drivepc")MountedDriveGuide();
         else if(takeoutGuide)TakeoutGuide();else Sources();
       }

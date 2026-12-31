@@ -74,20 +74,56 @@ static partial class Tests {
     }
   }
 
+  static async Task CheckMountedDelivery(string home,string first,string second) {
+    var opened=new DateTime(2026,12,24,13,21,0,DateTimeKind.Utc);
+    var folder=Path.Combine(home,"Takeout");
+    var delivery=new MountedTakeout(home,opened,default);
+    Check(delivery.Ready(opened,default)==null,"first export has no Takeout folder yet");
+    Directory.CreateDirectory(folder);
+    string Part(int part,string stamp="20261224T132130Z")=>Path.Combine(folder,"takeout-"+stamp+"-3-"+part.ToString("000")+".zip");
+    File.Copy(first,Part(1,"20251224T132130Z"));
+    Check(delivery.Ready(opened.AddMinutes(1),default)==null,"ignore an older export that syncs later");
+    var unfinished=Part(2)+".part";
+    File.Copy(second,unfinished);
+    File.Copy(first,Part(1));
+    Check(delivery.Ready(opened.AddMinutes(2),default)==null,"wait for local streaming");
+    File.Delete(unfinished);
+    Check(delivery.Ready(opened.AddMinutes(3),default)==null&&delivery.Ready(opened.AddMinutes(10),default)==null,
+      "keep the highest known part across directory changes");
+    File.Copy(second,Part(2));
+    Check(delivery.Ready(opened.AddMinutes(11),default)==null,"start stable interval");
+    File.SetLastWriteTimeUtc(Part(1),opened.AddMinutes(12));
+    Check(delivery.Ready(opened.AddMinutes(14),default)==null,"stability resets on write");
+    var files=delivery.Ready(opened.AddMinutes(17),default);
+    Check(files.SequenceEqual(new[]{Part(1),Part(2)})&&delivery.Unchanged(default),"select exactly the new complete set");
+    using(var index=Takeout.Scan(files,default,null,true)) {
+      Check(index.Matched==1&&index.Photos.Count==2&&index.Photos[0].Metadata().Favorite,"read a split mounted export");
+    }
+    var same=new MountedTakeout(home,opened.AddMinutes(1),default);
+    Check(same.Ready(opened.AddMinutes(2),default)==null&&same.Ready(opened.AddMinutes(6),default)==null,
+      "do not import an existing recent export as new");
+    File.Copy(first,Part(3));
+    Check(!delivery.Unchanged(default)&&delivery.Ready(opened.AddMinutes(19),default)==null,"late ZIP invalidates index");
+    File.Copy(first,Part(1,"20261224T134501Z"));
+    await Expect<IOException>(()=>Task.FromResult(delivery.Ready(opened.AddHours(1),default)),"do not switch series during a delivery");
+    await Expect<OperationCanceledException>(()=>Task.FromResult(delivery.Ready(opened,new CancellationToken(true))),"stop folder polling");
+  }
+
   static async Task DriveChecks(string root,string first,string second) {
     var mount=Directory.CreateDirectory(Path.Combine(root,"drive-mounted")).FullName;
     var another=Directory.CreateDirectory(Path.Combine(root,"drive-other")).FullName;
     Directory.CreateDirectory(Path.Combine(mount,"private","Takeout"));
-    Check(TakeoutDownloads.MountedFolder(new[]{mount})==null,"do not search arbitrary folders");
-    var approved=Directory.CreateDirectory(Path.Combine(mount,"Mi unidad","Takeout")).FullName;
-    Check(TakeoutDownloads.MountedFolder(new[]{mount})==approved,"Drive for desktop, Spanish mount");
+    Check(TakeoutDownloads.MountedHome(new[]{mount})==null,"do not search arbitrary folders");
+    var approved=Directory.CreateDirectory(Path.Combine(mount,"Mi unidad")).FullName;
+    Check(TakeoutDownloads.MountedHome(new[]{mount})==approved,"Drive for desktop, Spanish mount");
     Directory.CreateDirectory(Path.Combine(another,"My Drive","Takeout"));
-    Check(TakeoutDownloads.MountedFolder(new[]{mount,another})==null,"ask instead of guessing between accounts");
+    Check(TakeoutDownloads.MountedHome(new[]{mount,another})==null,"ask instead of guessing between accounts");
     var folder=Directory.CreateDirectory(Path.Combine(root,"drive-staging")).FullName;
     var bytes=new[]{File.ReadAllBytes(first),File.ReadAllBytes(second)};
     var api=new DriveApi(bytes){Interrupted=true};
     var config=new DesktopClient{client_id="123-test.apps.googleusercontent.com",client_secret="synthetic-private-value"};
     var now=DateTime.UtcNow;
+    await CheckMountedDelivery(approved,first,second);
     var partOne=DriveBatch.Latest(new[]{api.Item(1)});
     var partTwo=DriveBatch.Latest(new[]{api.Item(2)});
     var both=DriveBatch.Latest(new[]{api.Item(2),api.Item(1)});
@@ -98,6 +134,20 @@ static partial class Tests {
     Check(!userWaiting.Ready(partTwo,now)&&!userWaiting.Ready(partTwo,now.AddMinutes(10)),"do not accept gaps");
     Check(!userWaiting.Ready(partOne,now)&&!userWaiting.Ready(both,now.AddMinutes(2))&&
       !userWaiting.Ready(both,now.AddMinutes(4))&&userWaiting.Ready(both,now.AddMinutes(5)),"stability resets on late part");
+    var waitingForRest=new DriveArrival(partTwo,true);
+    Check(!waitingForRest.Ready(earlier,now)&&!waitingForRest.Ready(earlier,now.AddHours(1)),
+      "an incomplete approved batch cannot revert to an older export");
+    Check(!waitingForRest.Ready(partOne,now)&&!waitingForRest.Ready(partOne,now.AddHours(1)),
+      "a partial inventory cannot forget a missing part");
+    Check(!waitingForRest.Ready(both,now),"wait for all parts to stabilise");
+    waitingForRest.Interrupted();
+    Check(!waitingForRest.Ready(both,now.AddMinutes(10))&&waitingForRest.Ready(both,now.AddMinutes(13)),
+      "a disconnected interval never counts as stable");
+    await Expect<StopImport>(()=>Task.FromResult(new DriveArrival(earlier,true).Ready(both,now)),
+      "do not silently switch exports after approval");
+    var replacement=api.Item(2);replacement.version="13";
+    await Expect<StopImport>(()=>Task.FromResult(waitingForRest.Ready(DriveBatch.Latest(new[]{api.Item(1),replacement}),now)),
+      "refuse a replaced archive while waiting");
     await Expect<StopImport>(()=>Task.FromResult(DriveBatch.Latest(new[]{api.Item(1),api.Item(1)})),"ambiguous copy");
     var mixed=api.Item(2);mixed.name=mixed.name.Replace("-3-002","-4-002");
     await Expect<StopImport>(()=>Task.FromResult(DriveBatch.Latest(new[]{api.Item(1),mixed})),"mixed export group");
@@ -131,6 +181,22 @@ static partial class Tests {
         Check(report.Imported==1&&report.Duplicates==1&&report.Albums==1&&report.Failures==0,"Drive to local library and album");
       }
       Check(!Directory.EnumerateFiles(folder).Any(),"successful download removes temporary files");
+      int before=api.Media,extensions=0;
+      using(var late=await drive.DownloadTakeout(partOne,()=>long.MaxValue,null,default,(fresh,ct)=>{
+        extensions++;
+        Check(fresh.Matches(both),"late second ZIP discovered");
+        return Task.FromResult(both);
+      })) {
+        Check(extensions==1&&api.Media==before+2&&late.Inventory.Matches(both)&&late.Parts.Count()==2,
+          "append late parts without fetching any ZIP twice");
+        using var joined=Takeout.FromDrive(late.Parts,default);
+        Check(joined.Matched==1&&joined.Photos[0].Metadata().Favorite,"late sidecar recognised before import");
+      }
+      await Expect<StopImport>(()=>drive.DownloadTakeout(partOne,()=>long.MaxValue,null,default,
+        (next,ct)=>Task.FromResult(earlier)),"never append a different export");
+      await Expect<StopImport>(()=>drive.DownloadTakeout(partOne,()=>long.MaxValue,null,default,
+        (next,ct)=>Task.FromResult(partOne)),"do not lose a newly observed part");
+      Check(!Directory.EnumerateFiles(folder).Any(),"late files cleaned on success or error");
       using var cancelled=new CancellationTokenSource();
       await Expect<OperationCanceledException>(()=>drive.DownloadTakeout(both,()=>long.MaxValue,(i,n)=>cancelled.Cancel(),cancelled.Token),"cancel batch");
       await Expect<OperationCanceledException>(()=>drive.WaitForTakeout(both,null,cancelled.Token),"cancel pending export");
