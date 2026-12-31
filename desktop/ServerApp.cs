@@ -21,7 +21,7 @@ using System.Windows.Markup;
 using System.Windows.Threading;
 
 [assembly: System.Reflection.AssemblyTitle("Inhouse Photos Server")]
-[assembly: System.Reflection.AssemblyVersion("3.1.113.0")]
+[assembly: System.Reflection.AssemblyVersion("3.1.114.0")]
 
 namespace InhousePhotos {
   public sealed class Preferences {
@@ -473,12 +473,14 @@ namespace InhousePhotos {
         if(setupStep<0||setupStep>4)throw new ArgumentOutOfRangeException("step");
         previewApp.Dispatcher.BeginInvoke(new Action(()=>{setupWindow.PreviewStep(setupStep);SavePreview((FrameworkElement)setupWindow.Content,700,780,setupScale,args[1]);previewApp.Shutdown();}));return previewApp.Run();
       }
-      if(args.Length>=2&&args.Length<=3&&(args[0]=="--render-installer-preview"||args[0]=="--render-storage-preview"||args[0]=="--render-import-preview"||args[0]=="--render-whole-preview"||args[0]=="--render-drive-preview"||args[0]=="--render-drivepc-preview"||args[0]=="--render-mounted-preview"||args[0]=="--render-takeout-preview"||args[0]=="--render-browser-preview"||args[0]=="--render-update-preview")) {
+      if(args.Length>=2&&args.Length<=3&&(args[0]=="--render-installer-preview"||args[0]=="--render-storage-preview"||args[0]=="--render-import-preview"||args[0]=="--render-choice-preview"||args[0]=="--render-downloaded-preview"||args[0]=="--render-whole-preview"||args[0]=="--render-drive-preview"||args[0]=="--render-drivepc-preview"||args[0]=="--render-mounted-preview"||args[0]=="--render-takeout-preview"||args[0]=="--render-browser-preview"||args[0]=="--render-update-preview")) {
         Ui.ReduceMotion=true;
         var previewApp=new Application();var scale=args.Length==3?PreviewScale(args[2]):1;
         Window previewWindow;
         if(args[0]=="--render-installer-preview")previewWindow=new SetupProgram.SetupWindow();
         else if(args[0]=="--render-import-preview")previewWindow=new ImportWindow(new Preferences(),true);
+        else if(args[0]=="--render-choice-preview")previewWindow=new ImportWindow(new Preferences(),true,false,"choice");
+        else if(args[0]=="--render-downloaded-preview")previewWindow=new ImportWindow(new Preferences(),true,false,"downloaded");
         else if(args[0]=="--render-whole-preview")previewWindow=new ImportWindow(new Preferences(),true,false,"whole");
         else if(args[0]=="--render-drive-preview")previewWindow=new ImportWindow(new Preferences(),true,false,"drive");
         else if(args[0]=="--render-mounted-preview")previewWindow=new ImportWindow(new Preferences(),true,false,"mounted");
@@ -531,9 +533,9 @@ namespace InhousePhotos {
           if(!sampleImport.Favorite||sampleImport.Position?.latitude!=-41||
              !Encoding.UTF8.GetString(sampleImport.Sidecar()).Contains("1969-12-31T23:59:59Z"))return 61;
           var checkedAt=DateTime.UtcNow;
-          var reminder=new PostponedUpdate{Version="3.1.112",UntilUtc=checkedAt.AddDays(14).Ticks};
-          if(!reminder.Suppresses("3.1.112",checkedAt)||reminder.Suppresses("3.1.113",checkedAt)||
-             reminder.Suppresses("3.1.112",checkedAt.AddDays(14)))return 62;
+          var reminder=new PostponedUpdate{Version="3.1.113",UntilUtc=checkedAt.AddDays(14).Ticks};
+          if(!reminder.Suppresses("3.1.113",checkedAt)||reminder.Suppresses("3.1.114",checkedAt)||
+             reminder.Suppresses("3.1.113",checkedAt.AddDays(14)))return 62;
           if(RuntimeUpdates.SelfTest()!=0)return 59;
           if(SystemUpdates.SelfTest()!=0)return 60;
           var phoneTest=PrivatePhone.SelfTest();if(phoneTest!=0)return phoneTest;

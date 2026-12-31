@@ -100,7 +100,9 @@ namespace InhousePhotos {
       Closed+=(s,e)=>ReleaseFiles();
       if(sample) {
         account=new PairingSession{UserEmail="Mi biblioteca"};
-        if(sampleStep=="whole")WholeLibrary();
+        if(sampleStep=="choice")WebSelection();
+        else if(sampleStep=="downloaded")WebSelection(true);
+        else if(sampleStep=="whole")WholeLibrary();
         else if(sampleStep=="drive")DriveGuide();
         else if(sampleStep=="mounted")MountedDriveGuide(null,@"G:\Mi unidad");
         else if(sampleStep=="drivepc")MountedDriveGuide();
@@ -146,15 +148,6 @@ namespace InhousePhotos {
         var detail=Ui.Secondary(description);detail.Margin=new Thickness(0,0,0,18);body.Children.Add(detail);
       }
     }
-    StackPanel Card(string title,string description) {
-      var inside=new StackPanel{Margin=new Thickness(0,6,0,14)};
-      body.Children.Add(inside);
-      inside.Children.Add(Ui.Subtitle(title));
-      if(!String.IsNullOrEmpty(description)){
-        var text=Ui.Secondary(description);text.Margin=new Thickness(0,5,0,0);inside.Children.Add(text);
-      }
-      return inside;
-    }
     void Option(string icon,string title,string detail,Action pick) {
       var row=Ui.ListRow(null,title,detail);
       var mark=new Border{Background=Ui.AccentTint,CornerRadius=new CornerRadius(22),Width=44,Height=44,Child=Ui.Icon(icon,23,Ui.Accent),VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Left};
@@ -171,13 +164,36 @@ namespace InhousePhotos {
       Heading("Importar de Google Fotos","Los originales se quedan en Google.");
       Option("folder","Toda la biblioteca","Con Google o archivos ZIP",WholeLibrary);
       body.Children.Add(Ui.Divider(new Thickness(64,0,4,0)));
-      Option("photo","Elegir fotos y vídeos","Con el selector de Google Fotos",()=>{
-        if(config==null)Configure();else ConfirmSelection();
+      Option("photo","Elegir fotos y vídeos",config==null?"Desde Google Fotos o este PC":"Con el selector de Google Fotos",()=>{
+        if(config==null)WebSelection();else ConfirmSelection();
       });
       var footer=new WrapPanel{HorizontalAlignment=HorizontalAlignment.Right,Margin=new Thickness(0,20,0,0)};
       body.Children.Add(footer);
       if(config!=null)Choice(footer,"Configurar Google",()=>Configure(false,false),"Link").Margin=new Thickness(0,12,20,0);
       Choice(footer,"Cerrar",Close,"Link").IsCancel=true;
+    }
+    void WebSelection(bool opened=false) {
+      Heading("Elegir fotos y vídeos",opened
+        ?"Cuando termine la descarga, elige las fotos, los vídeos o el ZIP."
+        :"En Google Fotos, selecciona lo que quieras y pulsa «Descargar».");
+      if(!opened) {
+        Choice(body,"Abrir Google Fotos",()=>{if(SafeOpen("https://photos.google.com/"))WebSelection(true);},"Primary","external");
+        body.Children.Add(Ui.Divider(new Thickness(0,22,0,16)));
+        body.Children.Add(Ui.Secondary("¿Ya los tienes en este PC?"));
+      }
+      Choice(body,"Elegir archivos",PickSelection,opened?"Primary":"Secondary","folder");
+      if(opened)Choice(body,"Volver a Google Fotos",()=>SafeOpen("https://photos.google.com/"),"Link","external");
+      var footer=new DockPanel{Margin=new Thickness(0,20,0,0),LastChildFill=false};body.Children.Add(footer);
+      DockPanel.SetDock(Choice(footer,"Volver",Sources,"Link"),Dock.Left);
+      if(config==null)DockPanel.SetDock(Choice(footer,"Conexión directa",()=>Configure(),"Link"),Dock.Right);
+    }
+    void PickSelection() {
+      var dialog=new OpenFileDialog{
+        Multiselect=true,Title="Elige fotos, vídeos o un archivo ZIP",Filter=Takeout.SelectionFilter,
+        CheckFileExists=true,DereferenceLinks=false,RestoreDirectory=true
+      };
+      try {dialog.InitialDirectory=DownloadsDirectory();}catch(IOException){}
+      if(dialog.ShowDialog(this)==true)Scan(dialog.FileNames,selection:true);
     }
     void ConfirmSelection() {
       Heading("Elegir fotos y vídeos","Selecciona hasta 2.000 elementos en Google Fotos.");
@@ -185,10 +201,11 @@ namespace InhousePhotos {
       var controls=new WrapPanel();body.Children.Add(controls);
       Choice(controls,"Conectar con Google",StartGoogle,"Primary","external");
       Choice(controls,"Volver",Sources,"Link");
+      Choice(body,"Usar archivos descargados",()=>WebSelection(true),"Link");
     }
-    void SafeOpen(string url) {
-      try {Open(url);}
-      catch {MessageBox.Show(this,"No se pudo abrir el navegador. Comprueba la aplicación predeterminada de Windows.",Title);}
+    bool SafeOpen(string url) {
+      try {Open(url);return true;}
+      catch {MessageBox.Show(this,"No se pudo abrir el navegador. Comprueba la aplicación predeterminada de Windows.",Title);return false;}
     }
     [DllImport("shell32.dll",ExactSpelling=true)]
     static extern int SHGetKnownFolderPath(ref Guid folder,uint flags,IntPtr token,out IntPtr value);
@@ -230,7 +247,7 @@ namespace InhousePhotos {
           config=selected;if(!proceed)Sources();else if(drive)DriveGuide();else ConfirmSelection();
         } catch {errors.Text="No se pudo usar ese archivo. Comprueba que sea el JSON de un cliente de escritorio.";}
       },"Primary","folder");
-      Choice(actions,"Volver",Sources,"Link");
+      Choice(actions,"Volver",()=>{if(!proceed)Sources();else if(drive)MountedDriveGuide();else WebSelection();},"Link");
     }
     void Login(string problem=null) {
       ReleaseFiles();
@@ -309,7 +326,7 @@ namespace InhousePhotos {
       var path=FolderPicker.Choose(this,"Elige la carpeta de Google Takeout",false);
       if(path!=null)Scan(new[]{path});
     }
-    async void Scan(string[] sources,bool automatic=false,string driveFolder=null) {
+    async void Scan(string[] sources,bool automatic=false,string driveFolder=null,bool selection=false) {
       await Run("Buscando fotos y vídeos…",async token=>{
         if(automatic) {
           try {
@@ -321,19 +338,23 @@ namespace InhousePhotos {
           }
           catch(UnauthorizedAccessException) {TakeoutGuide("Usa Elegir ZIP para abrir tus archivos.");return;}
         }
-        index=await Task.Run(()=>Takeout.Scan(sources,token,count=>Progress(count,0,"Analizando Takeout"),automatic),token);
+        index=await Task.Run(()=>selection
+          ?Takeout.Selection(sources,token,count=>Progress(count,0,"Leyendo los archivos"))
+          :Takeout.Scan(sources,token,count=>Progress(count,0,"Analizando Takeout"),automatic),token);
         token.ThrowIfCancellationRequested();
-        if(index.Photos.Count==0){Result("No encontramos fotos","Elige todos los ZIP de Takeout o la carpeta donde se han descomprimido las fotos y los vídeos.");return;}
-        Heading("Revisa la importación",automatic
-          ? (sources.Length==1?"Hay un ZIP":"Hay "+sources.Length+" ZIP")+" de Takeout. Comprueba el número en el correo de Google."
-          : "Se omitirán los duplicados.");
+        if(index.Photos.Count==0){Result("No encontramos fotos",selection
+          ?"Elige las fotos, los vídeos o el ZIP que descargaste."
+          :"Elige los ZIP de Google Fotos o la carpeta de Takeout.");return;}
+        var size=Backend.Size(index.Bytes);
+        var number=index.Photos.Count;
+        Heading(number==1?"Importar 1 archivo":"Importar "+number.ToString("N0",System.Globalization.CultureInfo.GetCultureInfo("es-ES"))+" archivos",
+          size+" · Se omitirán los duplicados.");
         if(automatic) {
-          var source=Ui.Caption(Path.GetFileName(sources[0])+(sources.Length>1?"  …  "+Path.GetFileName(sources[sources.Length-1]):""));
+          var parts=sources.Length+" ZIP";
+          var source=Ui.Secondary(parts+" · Comprueba el número en el correo de Google.");
           source.Margin=new Thickness(0,0,0,14);body.Children.Add(source);
         }
-        var summary=Card(index.Photos.Count+" fotos y vídeos · "+Backend.Size(index.Bytes),
-          index.Matched+" con metadatos de Google. Los originales conservan sus datos internos. La biblioteca detectará los archivos que ya tenga.");
-        if(index.Warnings>0)summary.Children.Add(Ui.Body(index.Warnings+" avisos al analizar la exportación. Los datos ambiguos o ilegibles se omitirán.",Ui.Accent));
+        if(index.Warnings>0)body.Children.Add(Ui.Body("Hay datos que no se han podido leer. Revisa la copia de Google.",Ui.Critical));
         body.Children.Add(Ui.Caption("Destino · "+account.UserEmail+" · "+libraryRoot));
         var actions=new WrapPanel();body.Children.Add(actions);
         Choice(actions,"Importar",StartTakeout,"Primary");

@@ -20,7 +20,13 @@ Compara el número de ZIP con el correo de Google. La entrega puede llegar por p
 
 ## Traer solo algunas fotos
 
-En **Importar → Elegir fotos y vídeos**, selecciona hasta 2.000 elementos por sesión. El selector de Google omite la ubicación y puede convertir los vídeos. Para conservar los originales y sus datos, usa Takeout.
+1. Abre **Importar → Elegir fotos y vídeos → Abrir Google Fotos**.
+2. Selecciona las fotos y pulsa **Descargar** en el menú de Google Fotos.
+3. Vuelve a Inhouse, pulsa **Elegir archivos** y selecciona las fotos, los vídeos o el ZIP. Pulsa **Importar**.
+
+Esta opción conserva los datos que ya contienen los archivos. Para incluir los cambios de fecha y ubicación hechos en Google Fotos, usa Takeout.
+
+Si tienes configurada la **Conexión directa**, verás **Conectar con Google**. El selector permite elegir hasta 2.000 elementos por sesión. Google omite la ubicación y puede convertir los vídeos. La opción **Usar archivos descargados** sigue disponible.
 
 ## Configuración para quien administra la aplicación
 
