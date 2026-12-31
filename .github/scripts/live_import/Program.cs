@@ -20,6 +20,11 @@ static void Part(string path, params (string filename, byte[] data)[] files)
     stream.Write(entry.data);
   }
 }
+if (args is ["--scale"])
+{
+  LibraryScale.Verify();
+  return;
+}
 if (args.Length != 3 || Environment.GetEnvironmentVariable("INHOUSE_ISOLATED_IMPORT") != "1" || !int.TryParse(args[0], out var port) || port < 1024 || port > 65535)
   throw new Exception("Use a new disposable Immich instance on a dynamically assigned loopback port");
 var address = "http://127.0.0.1:" + port;
