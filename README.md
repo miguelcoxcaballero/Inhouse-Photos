@@ -2,7 +2,7 @@
 
 Guarda las fotos y los vídeos del móvil en tu ordenador.
 
-[Descargar Inhouse Photos](https://inhouse.miguelcoxcaballero.com/fotos/) · [Instalador de Windows](https://github.com/miguelcoxcaballero/Inhouse-Photos/releases/download/server-v3.1.112/Inhouse-Photos-Server-Full-Setup.exe) · [Android 3.1.104 · B](https://github.com/miguelcoxcaballero/Inhouse-Photos/releases/download/v3.1.104-a/Inhouse-Photos.apk) · [Android 3.1.111 · A](https://github.com/miguelcoxcaballero/Inhouse-Photos/releases/download/v3.1.111-a/Inhouse-Photos.apk)
+[Descargar Inhouse Photos](https://inhouse.miguelcoxcaballero.com/fotos/) · [Instalador de Windows](https://github.com/miguelcoxcaballero/Inhouse-Photos/releases/download/server-v3.1.113/Inhouse-Photos-Server-Full-Setup.exe) · [Android 3.1.104 · B](https://github.com/miguelcoxcaballero/Inhouse-Photos/releases/download/v3.1.104-a/Inhouse-Photos.apk) · [Android 3.1.111 · A](https://github.com/miguelcoxcaballero/Inhouse-Photos/releases/download/v3.1.111-a/Inhouse-Photos.apk)
 
 ## Primeros pasos
 
@@ -12,7 +12,7 @@ Guarda las fotos y los vídeos del móvil en tu ordenador.
 
 Para ver tu biblioteca, pulsa **Abrir Fotos**. Para guardar otra copia en un segundo disco, abre **Copias**.
 
-¿Ya usas Fotos? Pulsa **Actualizar** en el aviso o en **Ajustes**. Si te pide una carpeta, pulsa **Ya tengo una biblioteca**.
+¿Ya usas Fotos? Pulsa **Actualizar** en el aviso. Si no aparece, abre **Ajustes → Buscar actualizaciones**. Si te pide una carpeta, pulsa **Ya tengo una biblioteca**.
 
 ## Importar desde Google Fotos
 

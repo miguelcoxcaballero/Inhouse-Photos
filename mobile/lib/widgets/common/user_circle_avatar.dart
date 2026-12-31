@@ -5,28 +5,38 @@ import 'package:immich_mobile/domain/models/user.model.dart';
 import 'package:immich_mobile/entities/store.entity.dart';
 import 'package:immich_mobile/presentation/widgets/images/remote_image_provider.dart';
 
-// ignore: must_be_immutable
 class UserCircleAvatar extends ConsumerWidget {
   final UserDto user;
-  double size;
-  bool hasBorder;
-  double opacity;
+  final double size;
+  final bool hasBorder;
+  final double opacity;
 
-  UserCircleAvatar({super.key, this.size = 44, this.hasBorder = false, this.opacity = 1, required this.user});
+  const UserCircleAvatar({super.key, this.size = 44, this.hasBorder = false, this.opacity = 1, required this.user});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final userAvatarColor = user.avatarColor.toColor().withValues(alpha: opacity);
-    final profileImageUrl =
-        '${Store.get(StoreKey.serverEndpoint)}/users/${user.id}/profile-image?d=${user.profileChangedAt.millisecondsSinceEpoch}';
-
     final textColor = (user.avatarColor.toColor().computeLuminance() > 0.5 ? Colors.black : Colors.white).withValues(
       alpha: opacity,
     );
 
-    final textIcon = DefaultTextStyle(
-      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: textColor),
-      child: Text(user.name[0].toUpperCase()),
+    final name = user.name.trim();
+    final fallback = Center(
+      child: name.isEmpty
+          ? Icon(Icons.person_outline_rounded, size: size * .60, color: textColor)
+          : FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                name.characters.first.toUpperCase(),
+                maxLines: 1,
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                  fontSize: size * .46,
+                  fontWeight: FontWeight.w500,
+                  color: textColor,
+                  height: 1.15,
+                ),
+              ),
+            ),
     );
 
     return Tooltip(
@@ -47,13 +57,16 @@ class UserCircleAvatar extends ConsumerWidget {
                     fit: BoxFit.cover,
                     width: size,
                     height: size,
-                    image: RemoteImageProvider(url: profileImageUrl),
-                    errorBuilder: (context, error, stackTrace) => textIcon,
+                    image: RemoteImageProvider(
+                      url:
+                          '${Store.get(StoreKey.serverEndpoint)}/users/${user.id}/profile-image?d=${user.profileChangedAt.millisecondsSinceEpoch}',
+                    ),
+                    errorBuilder: (context, error, stackTrace) => fallback,
                     color: Colors.white.withValues(alpha: opacity),
                     colorBlendMode: BlendMode.modulate,
                   ),
                 )
-              : Center(child: textIcon),
+              : fallback,
         ),
       ),
     );

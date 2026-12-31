@@ -5,9 +5,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:immich_mobile/extensions/build_context_extensions.dart';
 import 'package:immich_mobile/extensions/theme_extensions.dart';
+import 'package:immich_mobile/widgets/backup/backup_status.dart';
 
-/// [syncing] spins the ring without the rising photos: nothing is being uploaded yet.
-enum BackupCloudState { off, idle, syncing, uploading, done, error }
+export 'package:immich_mobile/widgets/backup/backup_status.dart' show BackupCloudState;
 
 /// Cloud at the top of the backup page. While files upload, small photo-toned
 /// squares rise from both sides into it. Turning backup on or off pops the cloud;
