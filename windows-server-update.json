@@ -1,8 +1,8 @@
 {
-    "Version":  "3.1.115",
-    "InstallerUrl":  "https://github.com/miguelcoxcaballero/Inhouse-Photos/releases/download/server-v3.1.115/Inhouse-Photos-Server-Setup.exe",
-    "Sha256":  "783634ddf3ee99d4a3f3a96b2e58a04565df7c01848516aac0c7b1becc0579f8",
-    "Notes":  "Importa toda tu biblioteca desde Drive, incluso por partes.",
-    "FullInstallerUrl":  "https://github.com/miguelcoxcaballero/Inhouse-Photos/releases/download/server-v3.1.115/Inhouse-Photos-Server-Full-Setup.exe",
-    "FullInstallerSha256":  "52fde70593853fd20a37af629dec8328f26c7eb1975a4f0b7ddd93b5943ad4d0"
+    "Version":  "3.1.116",
+    "InstallerUrl":  "https://github.com/miguelcoxcaballero/Inhouse-Photos/releases/download/server-v3.1.116/Inhouse-Photos-Server-Setup.exe",
+    "Sha256":  "ead3bc32265cbb8886897ff006ce8900357941bf162a947aa0067dc449898cd0",
+    "Notes":  "Importa toda tu biblioteca de Google Fotos con ayuda paso a paso.",
+    "FullInstallerUrl":  "https://github.com/miguelcoxcaballero/Inhouse-Photos/releases/download/server-v3.1.116/Inhouse-Photos-Server-Full-Setup.exe",
+    "FullInstallerSha256":  "00bf706654138b7f5ef9bd257f34a2240a851dffd3d210d6a3c57a1761b8c7a6"
 }
