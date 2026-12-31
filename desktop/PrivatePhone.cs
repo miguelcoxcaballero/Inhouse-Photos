@@ -156,17 +156,10 @@ namespace InhousePhotos {
     bool closed;
 
     internal bool Active {get{return child!=null;}}
-    static async Task VerifyLibrary(Preferences p,PrivatePhoneConsent approved) {
-      Backend.ValidateManagedConfiguration(p);
-      var receipt=Backend.Json.Deserialize<AdoptionReceipt>(File.ReadAllText(p.ReceiptPath));
-      Backend.AssertManagedIdentity(p,receipt.Containers,await Backend.InspectServer(p));
-      var mapped=(await Backend.Compose(p,"port immich-server 2283",10)).Trim();
-      if("http://"+mapped!=approved.Local)throw new IOException("No se ha podido confirmar el puerto local de la biblioteca.");
-    }
     internal async Task<bool> StillApproved(Preferences p) {
       if(!Running(p))return false;
       var approved=active;
-      await VerifyLibrary(p,approved);
+      await PairingClient.VerifyLibrary(p,approved.Local);
       if(!Running(p)||approved!=active)return false;
       PrivatePhoneConsent current;
       var status=await ReadCli(ClientStatus);
@@ -184,7 +177,7 @@ namespace InhousePhotos {
         if(closed||epoch!=generation||Running(p))return;
         if(child!=null)EndProcess();
         // Never switch networks, computers, installations or ports silently.
-        await VerifyLibrary(p,approved);
+        await PairingClient.VerifyLibrary(p,approved.Local);
         if(!await Backend.Ping(p.LocalEndpoint))throw new IOException("Abre primero la biblioteca en el PC.");
         if(await Check(p)!=NetworkStep.Ready||!approved.Same(Proposal)||!approved.Matches(p))
           throw new IOException("La red ha cambiado. Compruébala de nuevo.");

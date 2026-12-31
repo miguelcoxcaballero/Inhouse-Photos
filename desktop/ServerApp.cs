@@ -473,13 +473,17 @@ namespace InhousePhotos {
         if(setupStep<0||setupStep>4)throw new ArgumentOutOfRangeException("step");
         previewApp.Dispatcher.BeginInvoke(new Action(()=>{setupWindow.PreviewStep(setupStep);SavePreview((FrameworkElement)setupWindow.Content,700,780,setupScale,args[1]);previewApp.Shutdown();}));return previewApp.Run();
       }
-      if(args.Length>=2&&args.Length<=3&&(args[0]=="--render-installer-preview"||args[0]=="--render-storage-preview"||args[0]=="--render-import-preview"||args[0]=="--render-takeout-preview"||args[0]=="--render-update-preview")) {
+      if(args.Length>=2&&args.Length<=3&&(args[0]=="--render-installer-preview"||args[0]=="--render-storage-preview"||args[0]=="--render-import-preview"||args[0]=="--render-takeout-preview"||args[0]=="--render-browser-preview"||args[0]=="--render-update-preview")) {
         Ui.ReduceMotion=true;
         var previewApp=new Application();var scale=args.Length==3?PreviewScale(args[2]):1;
         Window previewWindow;
         if(args[0]=="--render-installer-preview")previewWindow=new SetupProgram.SetupWindow();
         else if(args[0]=="--render-import-preview")previewWindow=new ImportWindow(new Preferences(),true);
         else if(args[0]=="--render-takeout-preview")previewWindow=new ImportWindow(new Preferences(),true,true);
+        else if(args[0]=="--render-browser-preview"){
+          previewWindow=new Window{Width=408,Height=227};Ui.Apply(previewWindow);
+          previewWindow.Content=new Border{Background=Ui.Paper,Child=ServerWindow.BrowserPermission("246810",accepted=>{})};
+        }
         else if(args[0]=="--render-update-preview"){
           previewWindow=new Window{Width=448,Height=228};Ui.Apply(previewWindow);
           previewWindow.Content=new Border{Background=Ui.Paper,Child=ServerWindow.OfferBody(Backend.Version,"Una forma más fácil de guardar e importar tus fotos.",accepted=>{})};

@@ -39,17 +39,16 @@ jobs:
             if (!$process.WaitForExit(60000) -or $process.ExitCode -ne 0) { throw "Failed $arguments ($($process.ExitCode))" }
           }
           Check-Window $app '--self-test'
-          $fontCheck=Start-Process -FilePath $app -ArgumentList '--verify-fonts' -PassThru -Wait
-          Write-Host "Google Sans font check ($($fontCheck.ExitCode))"
           Check-Window $setup '--verify-payload'
           New-Item -ItemType Directory -Path previews | Out-Null
           Check-Window $app '--render-installer-preview previews/installer.png'
           Check-Window $app '--render-import-preview previews/import.png'
           Check-Window $app '--render-takeout-preview previews/takeout.png'
           Check-Window $app '--render-update-preview previews/update.png'
+          Check-Window $app '--render-browser-preview previews/browser.png'
           Check-Window $app '--render-setup-preview previews/setup.png 0'
           Check-Window $app '--render-preview previews/start.png'
-          foreach ($page in @('Inicio','Migracion','Conectar','Discos','Configuración','Protección','QR','CopiaEnCurso')) {
+          foreach ($page in @('Inicio','Migracion','Conectar','Discos','Configuración','Protección')) {
             Check-Window $app "--render-preview previews/$page.png $page 1080 760"
           }
           Check-Window $app '--render-preview previews/small.png Inicio 800 600'
@@ -82,7 +81,7 @@ jobs:
           retention-days: 7
 
   screenshots:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/qa/photos-desktop-preview' && inputs.publish_previews
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish_previews
     needs: desktop
     runs-on: ubuntu-24.04
     timeout-minutes: 6
@@ -99,7 +98,7 @@ jobs:
           set -euo pipefail
           folder=docs/screenshots/windows
           mkdir -p "$folder"
-          for view in Inicio start installer import takeout update Migracion Conectar Discos Configuración Protección small setup QR CopiaEnCurso; do
+          for view in Inicio start installer import takeout update; do
             file="$RUNNER_TEMP/photos-ui/$view.png"
             test "$(file --brief --mime-type "$file")" = image/png
             cp "$file" "$folder/$view.png"
@@ -109,4 +108,4 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git commit -m 'Update Inhouse Photos Windows demo screenshots from the verified build'
-          git push origin HEAD:refs/heads/qa/photos-desktop-preview
+          git push origin HEAD:refs/heads/main

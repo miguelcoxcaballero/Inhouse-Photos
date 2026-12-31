@@ -20,6 +20,7 @@ namespace InhousePhotos {
   }
   public sealed class PairingInvite {
     public string Invite {get;set;}
+    internal string BrowserRequest {get;set;}
     public DateTime ExpiresUtc {get;set;}
   }
   public sealed class PairingState {
@@ -161,6 +162,30 @@ namespace InhousePhotos {
       var token=Required(result,"accessToken");var userEmail=Required(result,"userEmail");
       SaveSession(prefs,token,userEmail);
       return new PairingSession{ServerKey=ServerKey(prefs),AccessToken=token,UserEmail=userEmail};
+    }
+    internal static async Task VerifyLibrary(Preferences p,string expected) {
+      Backend.ValidateManagedConfiguration(p);
+      var receipt=Backend.Json.Deserialize<AdoptionReceipt>(File.ReadAllText(p.ReceiptPath));
+      Backend.AssertManagedIdentity(p,receipt.Containers,await Backend.InspectServer(p));
+      var mapped=(await Backend.Compose(p,"port immich-server 2283",10)).Trim();
+      if(!PrivatePhone.IsLocalService(expected)||p.LocalEndpoint!=expected||"http://"+mapped!=expected)throw new IOException("No se ha podido confirmar el puerto local de la biblioteca.");
+    }
+
+    internal static string BrowserUrl(string local,string requestId) {
+      if(!PrivatePhone.IsLocalService(local)||!Regex.IsMatch(requestId??"",@"\A[a-f0-9]{32}\z"))throw new IOException("Vuelve a abrir Fotos desde el gestor.");
+      // The random request locator has no authority. The admin invite, session,
+      // six digits and browser confirmation token are never part of this URL.
+      return local+"/auth/login#desktop="+requestId;
+    }
+
+    internal static async Task<PairingInvite> StartBrowser(Preferences prefs,PairingSession session) {
+      if(session==null||session.ServerKey!=ServerKey(prefs))throw new PairingAuthenticationException();
+      var result=await Post(prefs,"/api/auth/pairing/browser/start",new{},session.AccessToken);
+      var invite=Required(result,"invite");
+      var requestId=Required(result,"requestId");
+      if(!InvitePattern.IsMatch(invite))throw new IOException("Vuelve a abrir tu biblioteca.");
+      BrowserUrl(prefs.LocalEndpoint,requestId);
+      return new PairingInvite{Invite=invite,BrowserRequest=requestId,ExpiresUtc=Expiry(result)};
     }
     public static async Task<PairingInvite> Start(Preferences prefs,PairingSession session) {
       var result=await Post(prefs,"/api/auth/pairing/start",new{},session.AccessToken);

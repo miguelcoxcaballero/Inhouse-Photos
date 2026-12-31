@@ -215,7 +215,7 @@ namespace InhousePhotos {
         else if(!lastLocal.HasValue||!lastVerified.HasValue){lastHealthCheck=DateTime.MinValue;await Render();}
         else if(lastVerified==false){await Backend.ReverifyExisting(prefs,text=>Dispatcher.Invoke(()=>notice.Text=text));lastVerified=true;lastHealthCheck=DateTime.MinValue;await Render();}
         else if(lastLocal!=true){await Backend.StartManaged(prefs,text=>Dispatcher.Invoke(()=>notice.Text=text));lastLocal=true;lastHealthCheck=DateTime.MinValue;await Render();}
-        else Open(Backend.CanonicalEndpoint(lastEndpoint==true?prefs.Endpoint:prefs.LocalEndpoint));
+        else await OpenPhotos();
       },true);
       mainAction.Margin=new Thickness(0);mainAction.MinHeight=48;mainAction.FontSize=16;mainAction.Padding=new Thickness(26,0,26,0);
       if(diskIssue!=null)Ui.SetCaption(mainAction,"Ver almacenamiento");
