@@ -72,6 +72,10 @@ def describe(nodes):
 
 
 def dismiss(nodes):
+    if any("pixel launcher isn't responding" in label(n) for n in nodes):
+        record('Dismissing the emulator launcher warning')
+        tap(next(n for n in nodes if label(n) == 'wait'))
+        return True
     for item in nodes:
         if item.get('resource-id', '').endswith('/permission_deny_button') or label(item) in (
                 "don't allow", "not now", "later", "skip", "no thanks", "maybe later", "dismiss"):
@@ -81,18 +85,20 @@ def dismiss(nodes):
     return False
 
 
-def seek(test, name, timeout=40):
+def seek(test, name, timeout=40, minimum=1):
     end = time.monotonic() + timeout
     while time.monotonic() < end:
         nodes = dump()
         if dismiss(nodes):
             continue
         candidates = [item for item in nodes if test(item)]
-        if candidates:
+        if len(candidates) >= minimum:
             record('Found ' + name)
             return candidates
         describe(nodes)
         time.sleep(.5)
+    if name in ('manual sign-in', 'endpoint', 'email'):
+        (OUT/'onboarding.png').write_bytes(adb('exec-out', 'screencap', '-p'))
     raise RuntimeError('Could not find ' + name)
 
 
@@ -154,14 +160,14 @@ def exercise(port, password):
     adb('reverse', 'tcp:2283', 'tcp:' + port)
     try:
         start('before')
-        tap(seek(lambda item: 'use a password' in label(item) or 'with password' in label(item), 'manual sign-in')[0])
+        tap(seek(lambda item: 'password' in label(item) and not edit(item), 'manual sign-in')[0])
         tap(seek(edit, 'endpoint')[0])
-        shell('input', 'keycombination', '113', '29')
         enter('http://127.0.0.1:2283')
-        tap(seek(lambda item: edit(item) and 'email' in label(item), 'email')[0])
+        tap(seek(edit, 'email', minimum=2)[0])
         enter('test-photo@inhouse.invalid')
-        fields = seek(lambda item: edit(item) and (item.get('password') == 'true' or 'password' in label(item)), 'password')
-        tap(fields[0])
+        fields = seek(edit, 'password', minimum=2)
+        assert fields[1].get('password') == 'true' or 'password' in label(fields[1])
+        tap(fields[1])
         enter(password)
         assert gallery('before', time.monotonic(), login=True), 'Could not view the initial library'
         time.sleep(8)

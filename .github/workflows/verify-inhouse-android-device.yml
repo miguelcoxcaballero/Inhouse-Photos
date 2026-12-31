@@ -57,9 +57,13 @@ jobs:
           printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           python3 -c "from PIL import Image" || python3 -m pip install Pillow
           (cd .github/scripts/live_import && python3 - <<'PY'
-          from check import Path, tempfile, runtime
+          from check import Path, tempfile, runtime, services, pull_dependencies, json, os
           with tempfile.TemporaryDirectory() as path:
-              runtime(Path(path))
+              directory = Path(path)
+              spec = directory / "compose.json"
+              spec.write_text(json.dumps(services(runtime(directory))))
+              env = {k: v for k,v in os.environ.items() if k != "GH_TOKEN"}
+              pull_dependencies(["docker", "compose", "--project-name", "inhouse-fixture-pull", "--file", str(spec)], directory, env)
           PY
           )
           unset GH_TOKEN
