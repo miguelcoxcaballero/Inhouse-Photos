@@ -16,7 +16,8 @@ param(
   [string]$Manager3111InstallerPath,
   [string]$Manager3112InstallerPath,
   [string]$Manager3113InstallerPath,
-  [string]$Manager3114InstallerPath
+  [string]$Manager3114InstallerPath,
+  [string]$Manager3115InstallerPath
 )
 $ErrorActionPreference = 'Stop'
 if(-not $BuildDirectory){$BuildDirectory=Join-Path $PSScriptRoot 'dist'}
@@ -145,6 +146,7 @@ if ($Manager3111InstallerPath) { $fixtures += @{ path = $Manager3111InstallerPat
 if ($Manager3112InstallerPath) { $fixtures += @{ path = $Manager3112InstallerPath; version = '3.1.112'; sha256 = '6317d3e6d8664437d4a7c8f94900dede3bbcbb98a7b2d496497937ade7d0d158' } }
 if ($Manager3113InstallerPath) { $fixtures += @{ path = $Manager3113InstallerPath; version = '3.1.113'; sha256 = 'ad74bf66edc928646f09c6c998fda19f05b5d5d76a257bd6f47929c479d36993' } }
 if ($Manager3114InstallerPath) { $fixtures += @{ path = $Manager3114InstallerPath; version = '3.1.114'; sha256 = 'a39512cb796a420efd526eeb06a8951f8cef6854e0349e869eb24f310423ae88' } }
+if ($Manager3115InstallerPath) { $fixtures += @{ path = $Manager3115InstallerPath; version = '3.1.115'; sha256 = '783634ddf3ee99d4a3f3a96b2e58a04565df7c01848516aac0c7b1becc0579f8' } }
 $verifiedPreviousVersions = @()
 if ($SkipInstallationVerification -and $fixtures.Count -gt 0) {throw 'Cannot skip explicitly requested upgrade fixtures.'}
 $pointer = Join-Path (Split-Path -Parent $launcher) 'current.json'
@@ -162,7 +164,7 @@ for ($index = 0; $index -lt $fixtures.Count; $index++) {
   Invoke-CheckedExecutable $fixturePath @('--verify-payload') | Out-Null
   # Both recent managers support profile-isolated installation.
   # Its --install-current command would additionally download the full engine.
-  $fixtureInstall = if ($fixture.version -in @('3.1.99','3.1.111','3.1.112','3.1.113','3.1.114')) { '--install-manager-only-fixture' } else { '--install-current' }
+  $fixtureInstall = if ($fixture.version -in @('3.1.99','3.1.111','3.1.112','3.1.113','3.1.114','3.1.115')) { '--install-manager-only-fixture' } else { '--install-current' }
   Invoke-CheckedExecutable $fixturePath @($fixtureInstall) | Out-Null
   if (-not (Invoke-CheckedExecutable $fixturePath @('--verify-installed')).StartsWith("$($fixture.version) ")) {
     throw "The fixture did not install manager $($fixture.version)"
@@ -195,7 +197,7 @@ if ($fixtures.Count -eq 0 -and -not $SkipInstallationVerification) {
   }
 }
 
-$notes = 'Importa toda tu biblioteca desde Drive, incluso por partes.'
+$notes = 'Importa toda tu biblioteca de Google Fotos con ayuda paso a paso.'
 $notes = [Regex]::Unescape($notes)
 $manifest = [ordered]@{
   Version = $Version
@@ -249,6 +251,7 @@ $report = [ordered]@{
   upgradeFromManager1217Verified = $verifiedPreviousVersions -contains '1.2.17'
   verifiedFromManager3111 = $verifiedPreviousVersions -contains '3.1.111'
   verifiedFromManager3114 = $verifiedPreviousVersions -contains '3.1.114'
+  verifiedFromManager3115 = $verifiedPreviousVersions -contains '3.1.115'
   verifiedFromManager3113 = $verifiedPreviousVersions -contains '3.1.113'
   verifiedFromManager3112 = $verifiedPreviousVersions -contains '3.1.112'
   verifiedFromManager3199 = $verifiedPreviousVersions -contains '3.1.99'

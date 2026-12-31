@@ -4,6 +4,8 @@
 2. Pulsa **Crear e importar**. En [Google Takeout](https://takeout.google.com/settings/takeout/custom/photos) selecciona Google Fotos con todos los álbumes. Elige **Añadir a Drive**, formato **ZIP** y **Crear exportación**.
 3. Deja Fotos abierto. Puedes minimizar la ventana. Fotos esperará los ZIP y los guardará en tu biblioteca del PC.
 
+Durante la espera, pulsa [**Ver los pasos**](https://inhouse.miguelcoxcaballero.com/fotos/google/#copia) si necesitas consultar qué elegir en Google.
+
 **Si ya tienes una copia**, pulsa **Usar una copia anterior**. Si tienes varias cuentas, pulsa **Elegir Mi unidad** y selecciona la de Google Fotos. Puedes hacerlo antes de pedir la copia.
 
 Usa la misma cuenta en Drive y Takeout. Necesitas espacio en Drive y en el PC. Puedes [ver tus exportaciones](https://takeout.google.com/manage) mientras esperas. Fotos espera hasta siete días, o hasta que cierres la ventana.
