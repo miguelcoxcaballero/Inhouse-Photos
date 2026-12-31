@@ -38,6 +38,7 @@ import 'package:immich_mobile/routing/app_navigation_observer.dart';
 import 'package:immich_mobile/routing/router.dart';
 import 'package:immich_mobile/domain/services/local_thumbhash.service.dart';
 import 'package:immich_mobile/presentation/widgets/timeline/fixed/segment.model.dart';
+import 'package:immich_mobile/presentation/widgets/timeline/timeline_placeholder.dart';
 import 'package:immich_mobile/providers/infrastructure/asset.provider.dart';
 import 'package:immich_mobile/services/deep_link.service.dart';
 import 'package:immich_mobile/services/pairing.service.dart';
@@ -56,23 +57,54 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:logging/logging.dart';
 import 'package:timezone/data/latest.dart';
 
-void main() async {
-  try {
-    ImmichWidgetsBinding();
-    unawaited(BackgroundWorkerLockService(BackgroundWorkerLockApi()).lock());
-    await EasyLocalization.ensureInitialized();
-    final (drift, _) = await Bootstrap.initDomain();
-    // Worker setup has no dependency on the palette or download manager.
-    await Future.wait([
-      initApp(),
-      workerManagerPatch.init(dynamicSpawning: true, isolatesCount: max(Platform.numberOfProcessors - 1, 5)),
-    ]);
-    await migrateDatabaseIfNeeded(drift);
+void main() {
+  ImmichWidgetsBinding();
+  unawaited(BackgroundWorkerLockService(BackgroundWorkerLockApi()).lock());
+  runApp(const AppStartup(initialize: _startApp));
+}
 
-    runApp(ProviderScope(overrides: [driftProvider.overrideWith(driftOverride(drift))], child: const MainWidget()));
-  } catch (error, stack) {
-    runApp(BootstrapErrorWidget(error: error.toString(), stack: stack.toString()));
+/// Paint before SQLite, migrations and the download manager finish. There is
+/// only one boot attempt, even if the OS changes the window size or theme.
+class AppStartup extends StatefulWidget {
+  const AppStartup({super.key, required this.initialize});
+  final Future<Widget> Function() initialize;
+
+  @override
+  State<AppStartup> createState() => _AppStartupState();
+}
+
+class _AppStartupState extends State<AppStartup> {
+  late final Future<Widget> _app;
+
+  @override
+  void initState() {
+    super.initState();
+    _app = Future<Widget>.sync(widget.initialize);
   }
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<Widget>(
+    future: _app,
+    builder: (context, result) {
+      if (result.hasError) {
+        return BootstrapErrorWidget(error: result.error.toString(), stack: result.stackTrace.toString());
+      }
+      return result.data ?? const LaunchPlaceholder();
+    },
+  );
+}
+
+Future<Widget> _startApp() async {
+  await EasyLocalization.ensureInitialized();
+  final (drift, _) = await Bootstrap.initDomain();
+  // Worker setup has no dependency on the palette or download manager.
+  await Future.wait([
+    initApp(),
+    workerManagerPatch.init(dynamicSpawning: true, isolatesCount: max(Platform.numberOfProcessors - 1, 5)),
+  ]);
+  await migrateDatabaseIfNeeded(drift);
+
+  return ProviderScope(overrides: [driftProvider.overrideWith(driftOverride(drift))], child: const MainWidget());
 }
 
 Future<void> initApp() async {
@@ -86,8 +118,6 @@ Future<void> initApp() async {
       }),
     );
   }
-
-  await Future.wait([initializeDateFormatting(), DynamicTheme.fetchSystemPalette()]);
 
   final log = Logger("ImmichErrorLogger");
 
@@ -106,7 +136,16 @@ Future<void> initApp() async {
   };
 
   initializeTimeZones();
+  await Future.wait([initializeDateFormatting(), DynamicTheme.fetchSystemPalette(), _configureDownloads()]);
 
+  LicenseRegistry.addLicense(() async* {
+    for (final license in nonPubLicenses.entries) {
+      yield LicenseEntryWithLineBreaks([license.key], license.value);
+    }
+  });
+}
+
+Future<void> _configureDownloads() async {
   // Initialize the file downloader.
   final backupSpeed = SettingsRepository.instance.appConfig.backup.speed;
   final holdingQueue = switch (backupSpeed) {
@@ -121,12 +160,6 @@ Future<void> initApp() async {
   await FileDownloader().trackTasksInGroup(kDownloadGroupLivePhoto, markDownloadedComplete: false);
 
   unawaited(FileDownloader().trackTasks());
-
-  LicenseRegistry.addLicense(() async* {
-    for (final license in nonPubLicenses.entries) {
-      yield LicenseEntryWithLineBreaks([license.key], license.value);
-    }
-  });
 }
 
 class ImmichApp extends ConsumerStatefulWidget {

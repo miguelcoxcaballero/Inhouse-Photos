@@ -56,9 +56,12 @@ abstract final class Bootstrap {
     final settingsRepo = await SettingsRepository.ensureInitialized(drift);
     final logDb = await _initLogger(settingsRepository: settingsRepo, shouldBufferLogs: shouldBufferLogs);
 
-    await NetworkRepository.init();
-    // Remove once all asset operations are migrated to Native APIs
-    await PhotoManager.setIgnorePermissionCheck(true);
+    // Independent native channels, both required before the session resumes.
+    await Future.wait<void>([
+      NetworkRepository.init(),
+      // Remove once all asset operations are migrated to Native APIs
+      PhotoManager.setIgnorePermissionCheck(true),
+    ]);
     return (drift, logDb);
   }
 }

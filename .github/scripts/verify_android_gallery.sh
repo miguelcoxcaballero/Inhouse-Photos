@@ -27,30 +27,61 @@ adb shell wm size 1080x2280
 adb shell wm density 420
 abis="$(adb shell getprop ro.product.cpu.abilist | tr -d '\r')"
 echo "Device ABIs: $abis"
+function check_launch() {
+  local name="$1"
+  local version="$2"
+  echo "Cold launch: $name ($version)"
+  adb shell am start -W -S -n "$app/com.inhousesoftware.photos.MainActivity" | tee "$output/$name.txt"
+  grep -q 'Status: ok' "$output/$name.txt"
+  adb exec-out screencap -p > "$output/$name-launch.png"
+  sleep 4
+  adb exec-out screencap -p > "$output/$name-visible.png"
+  adb logcat -b crash -d > "$output/$name-crashes.txt"
+  if grep -Fq "Process: $app," "$output/$name-crashes.txt"; then
+    cat "$output/$name-crashes.txt"
+    exit 1
+  fi
+  adb shell pidof "$app"
+  adb shell am force-stop "$app"
+  java .github/scripts/CheckLaunch.java "$output/$name-launch.png" "$output/$name-visible.png"
+}
+
 # When the virtual device supports ARM translation, launch the exact signed
 # product first. Only an x64 debug build is used for the synthetic test suite.
 if [[ "$abis" == *arm64-v8a* ]]; then
+  app=com.inhousesoftware.photos
+  python3 - "$RUNNER_TEMP" <<'PY'
+import hashlib, json, pathlib, re, subprocess, sys
+catalogue = json.load(open("updates/A.json"))
+manifest = json.load(open("android-update.json"))
+previous = catalogue["releases"][1]
+assert catalogue["latest"]["apkSha256"] == manifest["sha256"]
+assert previous["versionCode"] < manifest["versionCode"]
+assert re.fullmatch(r"https://github\.com/miguelcoxcaballero/Inhouse-Photos/releases/download/v\d+\.\d+\.\d+-[ab]/Inhouse-Photos\.apk", previous["apkUrl"])
+apk = pathlib.Path(sys.argv[1]) / "before.apk"
+subprocess.run(["curl", "-fsSL", "--proto", "=https", "--retry", "3", "-o", str(apk), previous["apkUrl"]], check=True)
+assert hashlib.sha256(apk.read_bytes()).hexdigest() == previous["apkSha256"]
+print("Testing signed upgrade", previous["version"], "->", manifest["version"])
+PY
   expected=$(python3 -c 'import json; print(json.load(open("android-update.json"))["sha256"])')
   echo "$expected  Inhouse-Photos.apk" | sha256sum --check -
-  adb install Inhouse-Photos.apk
-  app=com.inhousesoftware.photos
+  adb install "$RUNNER_TEMP/before.apk"
+  check_launch previous "$(python3 -c 'import json; print(json.load(open("updates/A.json"))["releases"][1]["version"])')"
+  uid_before=$(adb shell pm list packages -U "$app")
+  test -n "$uid_before"
+  adb install -r Inhouse-Photos.apk
+  test "$(adb shell pm list packages -U "$app")" = "$uid_before"
+  version=$(python3 -c 'import json; print(json.load(open("android-update.json"))["version"])')
+  adb shell dumpsys package "$app" > "$RUNNER_TEMP/app.txt"
+  grep -F "versionName=$version" "$RUNNER_TEMP/app.txt"
+  check_launch upgrade "$version"
+  check_launch relaunch "$version"
 else
   (cd mobile && flutter build apk --debug --target-platform android-x64 --no-pub)
   adb install mobile/build/app/outputs/flutter-apk/app-debug.apk
   app=com.inhousesoftware.photos.debug
+  check_launch debug x64
 fi
-adb shell am start -W -S -n "$app/com.inhousesoftware.photos.MainActivity" | tee "$output/launch.txt"
-grep -q 'Status: ok' "$output/launch.txt"
-adb exec-out screencap -p > "$output/launch.png"
-sleep 4
-adb exec-out screencap -p > "$output/first-window.png"
-adb logcat -b crash -d > "$output/crashes.txt"
-if grep -q "Process: $app," "$output/crashes.txt"; then
-  cat "$output/crashes.txt"
-  exit 1
-fi
-adb shell pidof "$app"
-adb shell am force-stop "$app"
 cd mobile
 for scenario in dense_grid_flicker dense_grid_scrollback dense_grid_perf; do
   echo "::group::$scenario"

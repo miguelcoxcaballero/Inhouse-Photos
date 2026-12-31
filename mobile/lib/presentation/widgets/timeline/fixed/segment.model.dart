@@ -227,7 +227,7 @@ String denseContentSignature(List<BaseAsset> assets, {required int columnCount, 
   mixInt(targetPixels);
   for (final asset in assets) {
     mixString(asset.remoteId ?? asset.localId ?? asset.checksum ?? asset.heroTag);
-    mixInt(asset.updatedAt.toUtc().microsecondsSinceEpoch);
+    mixInt(asset.updatedAt.microsecondsSinceEpoch);
     mixInt(asset.width ?? 0);
     mixInt(asset.height ?? 0);
     mixString(denseThumbHashOf(asset));
@@ -242,13 +242,6 @@ String denseContentSignature(List<BaseAsset> assets, {required int columnCount, 
       ..write((lane & 0xFFFFFFFF).toRadixString(16).padLeft(8, '0'));
   }
   return buffer.toString();
-}
-
-class _DenseAtlasPixelsResult {
-  final Uint8List pixels;
-  final List<bool> covered;
-
-  const _DenseAtlasPixelsResult(this.pixels, this.covered);
 }
 
 class _DenseDiskAtlasEntry {
@@ -501,25 +494,21 @@ final _denseCellCache = _DenseCellCache();
 /// first generated - the colour is not part of the cache identity, so a panel
 /// baked under one theme was restored and treated as valid under another one
 /// forever. The painter fills those cells live instead, underneath the atlas.
-_DenseAtlasPixelsResult _buildDenseThumbhashAtlas(List<String?> hashes, int targetPixels, {required int columnCount}) {
+Uint8List _buildDenseThumbhashAtlas(List<String?> hashes, int targetPixels, {required int columnCount}) {
   final columns = columnCount;
   final rows = (hashes.length / columns).ceil();
   final atlasWidth = columns * targetPixels;
   final atlas = Uint8List(atlasWidth * rows * targetPixels * 4);
-  final covered = List<bool>.filled(hashes.length, false);
 
   for (var index = 0; index < hashes.length; index++) {
     final hash = hashes[index];
     Uint8List? tile;
     if (hash != null && hash.isNotEmpty) {
       tile = _denseCellCache.take(hash, targetPixels);
-      if (tile != null) {
-        covered[index] = true;
-      } else {
+      if (tile == null) {
         try {
           tile = decodeThumbHashCell(base64Decode(hash), targetPixels);
           _denseCellCache.put(hash, targetPixels, tile);
-          covered[index] = true;
         } catch (_) {
           // A malformed hash is filled later by the normal thumbnail path.
         }
@@ -529,16 +518,15 @@ _DenseAtlasPixelsResult _buildDenseThumbhashAtlas(List<String?> hashes, int targ
     if (tile == null) {
       continue;
     }
+    final stride = targetPixels * 4;
+    final first = ((index ~/ columns) * atlasWidth + index % columns) * stride;
     for (var y = 0; y < targetPixels; y++) {
-      final destinationX = (index % columns) * targetPixels;
-      final destinationY = (index ~/ columns) * targetPixels + y;
-      final destinationOffset = (destinationY * atlasWidth + destinationX) * 4;
-      final tileOffset = y * targetPixels * 4;
-      atlas.setRange(destinationOffset, destinationOffset + targetPixels * 4, tile, tileOffset);
+      final offset = first + y * atlasWidth * 4;
+      atlas.setRange(offset, offset + stride, tile, y * stride);
     }
   }
 
-  return _DenseAtlasPixelsResult(atlas, covered);
+  return atlas;
 }
 
 /// Starts the CPU-heavy placeholder work from a top-level lexical scope.
@@ -580,7 +568,7 @@ class _DenseAtlasWorkerPool {
 
   final int size;
   final List<SendPort> _workers = [];
-  final Map<int, Completer<_DenseAtlasPixelsResult>> _pending = {};
+  final Map<int, Completer<Uint8List>> _pending = {};
   Future<void>? _starting;
   ReceivePort? _responses;
   int _nextJobId = 0;
@@ -589,7 +577,7 @@ class _DenseAtlasWorkerPool {
     final responses = ReceivePort();
     _responses = responses;
     responses.listen((message) {
-      if (message is! List || message.length != 3) {
+      if (message is! List || message.length != 2) {
         return;
       }
       final completer = _pending.remove(message[0] as int);
@@ -597,12 +585,11 @@ class _DenseAtlasWorkerPool {
         return;
       }
       final pixels = message[1];
-      completer.complete(
-        _DenseAtlasPixelsResult(
-          pixels is TransferableTypedData ? pixels.materialize().asUint8List() : pixels as Uint8List,
-          (message[2] as List).cast<bool>(),
-        ),
-      );
+      if (pixels is TransferableTypedData) {
+        completer.complete(pixels.materialize().asUint8List());
+      } else {
+        completer.completeError(StateError('The thumbnail worker could not render this panel'));
+      }
     });
     for (var index = 0; index < size; index++) {
       final ready = ReceivePort();
@@ -626,7 +613,7 @@ class _DenseAtlasWorkerPool {
   /// stable units of content, so hashing their identity spreads work evenly
   /// while keeping each panel on one worker. Cost only shifts on the first
   /// decode; afterwards the work is a memcpy either way.
-  Future<_DenseAtlasPixelsResult> run({
+  Future<Uint8List> run({
     required List<String?> hashes,
     required int targetPixels,
     required int columnCount,
@@ -643,7 +630,7 @@ class _DenseAtlasWorkerPool {
       return _buildDenseThumbhashAtlas(hashes, targetPixels, columnCount: columnCount);
     }
     final id = _nextJobId++;
-    final completer = Completer<_DenseAtlasPixelsResult>();
+    final completer = Completer<Uint8List>();
     _pending[id] = completer;
     final worker = _workers[affinity.hashCode.abs() % _workers.length];
     worker.send(
@@ -671,18 +658,17 @@ void _denseAtlasWorkerMain(SendPort ready) {
       final result = _buildDenseThumbhashAtlas(message.hashes, message.targetPixels, columnCount: message.columnCount);
       message.reply.send([
         message.id,
-        TransferableTypedData.fromList([result.pixels]),
-        result.covered,
+        TransferableTypedData.fromList([result]),
       ]);
     } catch (_) {
-      message.reply.send([message.id, Uint8List(0), <bool>[]]);
+      message.reply.send([message.id, null]);
     }
   });
 }
 
 final _DenseAtlasWorkerPool _denseAtlasWorkers = _DenseAtlasWorkerPool(_denseMetadataAtlasConcurrency);
 
-Future<_DenseAtlasPixelsResult> _buildDenseThumbhashAtlasInBackground({
+Future<Uint8List> _buildDenseThumbhashAtlasInBackground({
   required List<String?> hashes,
   required int targetPixels,
   required int columnCount,
@@ -691,11 +677,12 @@ Future<_DenseAtlasPixelsResult> _buildDenseThumbhashAtlasInBackground({
 
 @visibleForTesting
 Uint8List buildDenseThumbhashAtlasPixels(List<String?> hashes, int targetPixels, {int? columnCount}) =>
-    _buildDenseThumbhashAtlas(hashes, targetPixels, columnCount: columnCount ?? hashes.length).pixels;
+    _buildDenseThumbhashAtlas(hashes, targetPixels, columnCount: columnCount ?? hashes.length);
 
-final Expando<_DenseAssetChunkStore> _denseAssetStores = Expando<_DenseAssetChunkStore>();
+final Expando<DenseAssetChunkStore> _denseAssetStores = Expando<DenseAssetChunkStore>();
 
-class _DenseAssetChunkStore {
+@visibleForTesting
+class DenseAssetChunkStore {
   // Both are derived from the live viewport by [configure] rather than being
   // guessed, because the right values differ by an order of magnitude between
   // three columns and forty-eight. Holding too few chunks meant one was evicted
@@ -708,8 +695,7 @@ class _DenseAssetChunkStore {
 
   /// Sizes the cache for the range the sliver actually keeps mounted.
   ///
-  /// The sliver holds one viewport of cache extent either side of the visible
-  /// one, so roughly three viewports of assets are live at any moment.
+  /// Leave headroom for reversing direction while requests are in flight.
   void configure({required int columnCount, required double viewportHeight, required double tileExtent}) {
     final chunkSize = denseTimelineAssetChunkSize(
       columnCount: columnCount,
@@ -749,6 +735,14 @@ class _DenseAssetChunkStore {
     _resolvedRows.clear();
   }
 
+  List<BaseAsset> _remember((int, int) key, List<BaseAsset> row) {
+    _resolvedRows[key] = row;
+    while (_resolvedRows.length > _maxResidentRows) {
+      _resolvedRows.remove(_resolvedRows.keys.first);
+    }
+    return row;
+  }
+
   List<BaseAsset>? getRow(TimelineService service, {required int index, required int count}) {
     _resetIfNeeded(service);
     if (count <= 0) {
@@ -759,6 +753,11 @@ class _DenseAssetChunkStore {
     if (resolvedRow != null) {
       _resolvedRows[rowKey] = resolvedRow;
       return resolvedRow;
+    }
+    // Retain one small row per revision. Repeated fling notifications can
+    // then skip comparing thousands of assets or pinning the whole buffer.
+    if (service.hasRange(index, count)) {
+      return _remember(rowKey, service.getAssets(index, count).toList(growable: false));
     }
     final result = <BaseAsset>[];
     var cursor = index;
@@ -777,7 +776,7 @@ class _DenseAssetChunkStore {
       result.addAll(chunk.getRange(offset, offset + take));
       cursor += take;
     }
-    return result;
+    return _remember(rowKey, result);
   }
 
   Future<List<BaseAsset>> loadRow(TimelineService service, {required int index, required int count}) {
@@ -802,8 +801,11 @@ class _DenseAssetChunkStore {
     late final Future<List<BaseAsset>> future;
     future = _loadRow(service, index: index, count: count).then(
       (assets) {
-        if (_revision == expectedRevision && identical(_rows[rowKey], future)) {
-          _resolvedRows[rowKey] = assets;
+        if (identical(_rows[rowKey], future)) {
+          _rows.remove(rowKey);
+          if (_revision == expectedRevision) {
+            _remember(rowKey, assets);
+          }
         }
         return assets;
       },
@@ -819,7 +821,6 @@ class _DenseAssetChunkStore {
     while (_rows.length > _maxResidentRows) {
       final oldest = _rows.keys.first;
       _rows.remove(oldest);
-      _resolvedRows.remove(oldest);
     }
     return future;
   }
@@ -840,22 +841,16 @@ class _DenseAssetChunkStore {
   }
 
   Future<List<BaseAsset>> _assembleRow(TimelineService service, {required int index, required int count}) async {
+    final expectedSize = _chunkSize;
+    final expectedRevision = _revision;
     final end = index + count;
-    final loadedChunks = <int, List<BaseAsset>>{};
+    final result = <BaseAsset>[];
     var cursor = index;
     while (cursor < end) {
-      final chunkStart = (cursor ~/ _chunkSize) * _chunkSize;
-      loadedChunks[chunkStart] = await _loadChunk(service, chunkStart);
-      cursor = math.min(end, chunkStart + _chunkSize);
-    }
-
-    final result = <BaseAsset>[];
-    cursor = index;
-    while (cursor < end) {
-      final chunkStart = (cursor ~/ _chunkSize) * _chunkSize;
-      final chunk = loadedChunks[chunkStart];
-      if (chunk == null) {
-        throw StateError('Dense timeline chunk was evicted before the row was assembled');
+      final chunkStart = (cursor ~/ expectedSize) * expectedSize;
+      final chunk = await _loadChunk(service, chunkStart);
+      if (_chunkSize != expectedSize || service.cacheRevision != expectedRevision) {
+        throw StateError('Dense timeline changed while assembling a row');
       }
       final offset = cursor - chunkStart;
       final take = math.min(end - cursor, chunk.length - offset);
@@ -890,14 +885,16 @@ class _DenseAssetChunkStore {
           .loadAssets(chunkStart, count)
           .then(
             (assets) {
-              if (_revision == expectedRevision && _chunks.containsKey(chunkStart)) {
+              if (_revision == expectedRevision && identical(_chunks[chunkStart], future)) {
                 _resolvedChunks[chunkStart] = assets;
               }
               return assets;
             },
             onError: (Object error, StackTrace stackTrace) {
-              _chunks.remove(chunkStart);
-              _resolvedChunks.remove(chunkStart);
+              if (identical(_chunks[chunkStart], future)) {
+                _chunks.remove(chunkStart);
+                _resolvedChunks.remove(chunkStart);
+              }
               Error.throwWithStackTrace(error, stackTrace);
             },
           );
@@ -1228,15 +1225,13 @@ class _FixedSegmentRow extends ConsumerWidget {
     required bool isInteracting,
     required bool isScrubbing,
   }) {
-    final denseStore = _denseAssetStores[timelineService] ??= _DenseAssetChunkStore();
+    final denseStore = _denseAssetStores[timelineService] ??= DenseAssetChunkStore();
     denseStore.configure(
       columnCount: columnCount,
       viewportHeight: ref.read(timelineArgsProvider).maxHeight,
       tileExtent: tileHeight,
     );
-    final resident = timelineService.hasRange(assetIndex, assetCount)
-        ? timelineService.getAssets(assetIndex, assetCount)
-        : denseStore.getRow(timelineService, index: assetIndex, count: assetCount);
+    final resident = denseStore.getRow(timelineService, index: assetIndex, count: assetCount);
 
     return FutureBuilder<List<BaseAsset>>(
       initialData: resident,
@@ -1256,7 +1251,6 @@ class _FixedSegmentRow extends ConsumerWidget {
         columnCount: columnCount,
         cacheSlot: cacheSlot,
         deferHighResolution: isInteracting,
-        onVisualReady: () {},
         onAssetTap: (index, asset) => _openAsset(context, ref, index, asset),
       ),
     );
@@ -1597,10 +1591,13 @@ class DenseThumbnailQueue {
   }
 
   void cancelPending() {
-    for (final item in _pending.toUnorderedList()) {
-      item.discard(notify: false);
-    }
+    // A memory warning can leave the owning panels on screen. They must
+    // release pending indexes so the visible cells can be requested again.
+    final removed = _pending.toUnorderedList();
     _pending.clear();
+    for (final item in removed) {
+      item.discard();
+    }
   }
 
   void _drain() {
@@ -1725,7 +1722,7 @@ class DenseTimelineTaskQueue {
 
   void cancelPending() {
     while (_pending.isNotEmpty) {
-      _pending.removeLast().cancel(false);
+      _pending.removeLast().cancel(true);
     }
   }
 
@@ -1874,7 +1871,6 @@ class _DenseAssetRow extends StatefulWidget {
   final int columnCount;
   final String cacheSlot;
   final bool deferHighResolution;
-  final VoidCallback onVisualReady;
   final _DenseAssetTap onAssetTap;
 
   const _DenseAssetRow({
@@ -1886,7 +1882,6 @@ class _DenseAssetRow extends StatefulWidget {
     required this.columnCount,
     required this.cacheSlot,
     required this.deferHighResolution,
-    required this.onVisualReady,
     required this.onAssetTap,
   });
 
@@ -1956,7 +1951,7 @@ class _DenseAssetRowState extends State<_DenseAssetRow> {
   double? _devicePixelRatio;
   Color _placeholderTone = const Color(0x00000000);
   Color _surfaceTone = const Color(0x00000000);
-  bool _repaintScheduled = false;
+  int? _repaintFrame;
   bool _metadataAtlasRequested = false;
   int _metadataRetries = 0;
   Timer? _metadataRetryTimer;
@@ -1984,10 +1979,12 @@ class _DenseAssetRowState extends State<_DenseAssetRow> {
   int _upgradeAttempts = 0;
   int _actualWorkGeneration = 0;
   int _generation = 0;
-  bool _didReportVisualReady = false;
-  final Set<int> _upgradeIndexes = {};
+  // Every actual cell needs a thumbnail. Keep the count, not a per-panel
+  // hash set containing every integer from zero to the last cell.
+  int get _upgradeCount => _assets?.length ?? 0;
+  bool get _allMerged => _mergedIndexes.length == _upgradeCount;
   final _window = ThumbnailWindow();
-  bool _refillScheduled = false;
+  int? _refillFrame;
   int _readyCount = 0;
   final Set<int> _pendingIndexes = {};
   final Set<int> _mergedIndexes = {};
@@ -2043,10 +2040,11 @@ class _DenseAssetRowState extends State<_DenseAssetRow> {
   }
 
   void _updateAssetKeys() {
-    _assetKeys = List<Object>.generate(
-      widget.itemCount,
-      (index) => timelineAssetLayoutKey(widget.firstAssetIndex + index),
-      growable: false,
+    // Regular scrolling reads only the length. Generate individual keys
+    // when a pinch actually asks for visible cell positions.
+    final first = widget.firstAssetIndex;
+    _assetKeys = UnmodifiableListView<Object>(
+      Iterable<Object>.generate(widget.itemCount, (index) => timelineAssetLayoutKey(first + index)),
     );
   }
 
@@ -2108,6 +2106,7 @@ class _DenseAssetRowState extends State<_DenseAssetRow> {
   /// build always follows, so the synchronous cache hits deliberately avoid
   /// `setState` and repaint through the painter's listenable instead.
   void _resetPanel() {
+    final wasComplete = _persistentExact;
     _unsubscribeFromImages(preserveAtlas: true);
     final generation = _generation;
     _targetPixels = denseTimelineTargetPixels(tileExtent: widget.tileExtent, devicePixelRatio: _devicePixelRatio ?? 1);
@@ -2117,10 +2116,7 @@ class _DenseAssetRowState extends State<_DenseAssetRow> {
     _metadataAtlasRequested = false;
     _metadataRetries = 0;
     _upgradeAttempts = 0;
-    _upgradeIndexes.clear();
-    _pendingIndexes.clear();
     _mergedIndexes.clear();
-    _didReportVisualReady = false;
 
     final assets = widget.assets ?? _assets;
     _assets = assets;
@@ -2129,10 +2125,6 @@ class _DenseAssetRowState extends State<_DenseAssetRow> {
       _baseAtlasKey = 0;
       _completeAtlasKey = 0;
       _partialAtlasKey = 0;
-      _images = const [];
-      _streams = const [];
-      _listeners = const [];
-      _completers = const [];
       if (_atlas == null) {
         final slot = _takeCachedAtlas(_slotAtlasKey);
         if (slot != null) {
@@ -2145,32 +2137,18 @@ class _DenseAssetRowState extends State<_DenseAssetRow> {
       return;
     }
 
-    _images = List<ImageInfo?>.filled(assets.length, null);
-    _sharpPreviews = sharpPreviewCache.take(assets.map(sharpPreviewKey).toList());
-    _streams = List<ImageStream?>.filled(assets.length, null);
-    _listeners = List<ImageStreamListener?>.filled(assets.length, null);
-    _completers = List<Completer<ImageInfo>?>.filled(assets.length, null);
     _contentSignature = denseContentSignature(assets, columnCount: widget.columnCount, targetPixels: _targetPixels);
-    final identity = Object.hashAll(assets.map((asset) => asset.heroTag));
+    final identity = _contentSignature;
     _baseAtlasKey = Object.hash('dense-base', _metadataPixels, widget.columnCount, identity);
     _completeAtlasKey = Object.hash('dense-complete', _targetPixels, widget.columnCount, identity);
     _partialAtlasKey = Object.hash('dense-partial', _targetPixels, widget.columnCount, identity);
-    final upgradeEveryCell = denseTimelineNeedsThumbnailUpgrade(_targetPixels);
-    for (var index = 0; index < assets.length; index++) {
-      // Every cell must carry a real thumbnail before the panel counts as
-      // final. The ThumbHash is only ever the instant first paint, and a cell
-      // with no ThumbHash at all has nothing else to show.
-      if (upgradeEveryCell || _thumbHashFor(assets[index]) == null) {
-        _upgradeIndexes.add(index);
-      }
-    }
 
     // The texture kept across this reset is already the finished panel for
     // exactly this content, so nothing has to be reloaded or recomposited.
-    if (_atlasIsFinalForContent) {
+    // A low-detail fallback may also measure exactly 32px per cell.
+    if (wasComplete && _atlasIsFinalForContent) {
       _persistentExact = true;
       _baseAtlasReady = true;
-      _mergedIndexes.addAll(_upgradeIndexes);
       _denseRowAtlasCache.put(_completeAtlasKey, _atlas!, signature: _contentSignature);
       return;
     }
@@ -2181,7 +2159,6 @@ class _DenseAssetRowState extends State<_DenseAssetRow> {
         _replaceAtlas(complete.image, signature: _contentSignature, cellPixels: complete.cellPixels);
         _persistentExact = true;
         _baseAtlasReady = true;
-        _mergedIndexes.addAll(_upgradeIndexes);
         _scheduleRepaint();
         return;
       }
@@ -2230,7 +2207,6 @@ class _DenseAssetRowState extends State<_DenseAssetRow> {
           _baseAtlasReady = true;
           if (slot.cellPixels == _targetPixels) {
             _persistentExact = true;
-            _mergedIndexes.addAll(_upgradeIndexes);
             _denseRowAtlasCache.put(_completeAtlasKey, _atlas!, signature: _contentSignature);
             return;
           }
@@ -2238,6 +2214,13 @@ class _DenseAssetRowState extends State<_DenseAssetRow> {
       }
     }
 
+    // A fully cached panel above needs just one texture. Only allocate
+    // per-cell image subscriptions and look up cross-zoom previews on a miss.
+    _images = List<ImageInfo?>.filled(assets.length, null);
+    _sharpPreviews = sharpPreviewCache.take(assets.map(sharpPreviewKey));
+    _streams = List<ImageStream?>.filled(assets.length, null);
+    _listeners = List<ImageStreamListener?>.filled(assets.length, null);
+    _completers = List<Completer<ImageInfo>?>.filled(assets.length, null);
     unawaited(_restoreThenBuild(generation, skipDiskRestore: restoredFromSlot));
     if (_sharpPreviews!.cells.isNotEmpty) {
       _scheduleRepaint();
@@ -2315,7 +2298,6 @@ class _DenseAssetRowState extends State<_DenseAssetRow> {
               _baseAtlasReady = true;
               if (cellPixels == _targetPixels) {
                 _persistentExact = true;
-                _mergedIndexes.addAll(_upgradeIndexes);
                 _denseRowAtlasCache.put(_completeAtlasKey, image, signature: _contentSignature);
                 // Seed the cross-zoom cache when a saved sharp sheet is read,
                 // rather than doing that work in the pinch capture callback.
@@ -2352,8 +2334,7 @@ class _DenseAssetRowState extends State<_DenseAssetRow> {
     // per-asset upgrade below is restricted to what is actually on screen.
     final priority = _viewportState().priority;
     final targetGeneration = generation ?? _generation;
-    if (!widget.deferHighResolution &&
-        ((_sharpPreviews?.cells.isNotEmpty ?? false) || _images.any((image) => image != null))) {
+    if (!widget.deferHighResolution && ((_sharpPreviews?.cells.isNotEmpty ?? false) || _readyCount > 0)) {
       unawaited(_buildCompositeAtlas(targetGeneration));
     }
     if (!_baseAtlasReady && !_metadataAtlasRequested) {
@@ -2394,7 +2375,7 @@ class _DenseAssetRowState extends State<_DenseAssetRow> {
 
   void _queueMissingActualThumbnails({int? generation}) {
     final assets = _assets;
-    if (_persistentExact || widget.deferHighResolution || assets == null || !mounted || _upgradeIndexes.isEmpty) {
+    if (_persistentExact || widget.deferHighResolution || assets == null || !mounted || assets.isEmpty) {
       return;
     }
     final viewport = _viewportState();
@@ -2414,8 +2395,7 @@ class _DenseAssetRowState extends State<_DenseAssetRow> {
     // Whatever goes wrong for one cell, the panel still gets another go.
     try {
       for (final index in _window.take(assets.length, _pendingIndexes.length)) {
-        if (!_upgradeIndexes.contains(index) ||
-            _mergedIndexes.contains(index) ||
+        if (_mergedIndexes.contains(index) ||
             _images[index] != null ||
             (_sharpPreviews?.cells[index]?.pixels ?? 0) >= _targetPixels) {
           continue;
@@ -2429,18 +2409,17 @@ class _DenseAssetRowState extends State<_DenseAssetRow> {
   }
 
   void _scheduleRefill(int generation) {
-    if (_refillScheduled ||
+    if (_refillFrame != null ||
         widget.deferHighResolution ||
         !_window.needsRefill(_images.length, _pendingIndexes.length)) {
       return;
     }
-    _refillScheduled = true;
     final work = _actualWorkGeneration;
-    SchedulerBinding.instance.scheduleFrameCallback((_) {
+    _refillFrame = SchedulerBinding.instance.scheduleFrameCallback((_) {
       if (!mounted || generation != _generation || work != _actualWorkGeneration) {
         return;
       }
-      _refillScheduled = false;
+      _refillFrame = null;
       _queueMissingActualThumbnails(generation: generation);
     });
   }
@@ -2511,7 +2490,7 @@ class _DenseAssetRowState extends State<_DenseAssetRow> {
         !mounted ||
         _upgradeRetryTimer != null ||
         _upgradeAttempts >= _maxUpgradeAttempts ||
-        _mergedIndexes.containsAll(_upgradeIndexes)) {
+        _allMerged) {
       return;
     }
     final backoff = _upgradeRetryDelay * (1 << _upgradeAttempts.clamp(0, 4));
@@ -2532,7 +2511,7 @@ class _DenseAssetRowState extends State<_DenseAssetRow> {
       }
       _upgradeAttempts++;
       _actualThumbnailRequestsReset();
-      _queueMissingActualThumbnails();
+      _queueVisibleOverviewWork();
     });
   }
 
@@ -2541,7 +2520,11 @@ class _DenseAssetRowState extends State<_DenseAssetRow> {
     // result instead of clearing an index the retry pass has just re-queued.
     _actualWorkGeneration++;
     _window.restart();
-    _refillScheduled = false;
+    final refill = _refillFrame;
+    if (refill != null) {
+      SchedulerBinding.instance.cancelFrameCallbackWithId(refill);
+      _refillFrame = null;
+    }
     _pendingIndexes.clear();
     for (final handle in _thumbnailHandles) {
       handle.cancel();
@@ -2557,23 +2540,10 @@ class _DenseAssetRowState extends State<_DenseAssetRow> {
     }
     _atlas?.dispose();
     _atlas = image;
-    _reportVisualReady();
   }
 
   bool get _atlasIsFinalForContent =>
       _atlas != null && _atlasSignature == _contentSignature && _atlasCellPixels == _targetPixels;
-
-  void _reportVisualReady() {
-    if (_didReportVisualReady || (_atlas == null && !_images.any((image) => image != null))) {
-      return;
-    }
-    _didReportVisualReady = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && (_atlas != null || _images.any((image) => image != null))) {
-        widget.onVisualReady();
-      }
-    });
-  }
 
   String? _thumbHashFor(BaseAsset asset) => denseThumbHashOf(asset);
 
@@ -2628,14 +2598,8 @@ class _DenseAssetRowState extends State<_DenseAssetRow> {
       if (!mounted || generation != _generation) {
         return;
       }
-      for (var index = 0; index < result.covered.length; index++) {
-        if (!result.covered[index]) {
-          _upgradeIndexes.add(index);
-        }
-      }
-
       final atlas = await _rasterizeAtlasPixels(
-        result.pixels,
+        result,
         width: metadataPixels * columnCount,
         height: metadataPixels * (hashes.length / columnCount).ceil(),
       );
@@ -2678,7 +2642,6 @@ class _DenseAssetRowState extends State<_DenseAssetRow> {
       // A malformed hash, codec failure, or platform atlas error must never
       // leave the panel as a permanent empty surface. Resolve real cached
       // thumbnails while a later metadata-atlas retry repairs the fast path.
-      _upgradeIndexes.addAll(Iterable<int>.generate(assets.length));
       // Same reasoning as the upgrade loop: the metadata retry is what repairs
       // the fast path, so resolving thumbnails must not be able to cost the
       // panel its retry. Without this, one throw here left a panel showing
@@ -2759,7 +2722,6 @@ class _DenseAssetRowState extends State<_DenseAssetRow> {
     }
     _images[index]?.dispose();
     _images[index] = image;
-    _reportVisualReady();
     // The painter already draws decoded cells over the fallback texture, so a
     // thumbnail can be on screen the frame after it resolves. Waiting for the
     // composite to run was what made sharpening take seconds; the composite is
@@ -2785,7 +2747,7 @@ class _DenseAssetRowState extends State<_DenseAssetRow> {
     // Until a cell is composited the painter draws it individually, so collapse
     // them as soon as a meaningful batch exists. Thumbnails normally arrive far
     // slower than this, but a warm disk cache can deliver a whole panel at once.
-    if ((_pendingIndexes.isEmpty && !_refillScheduled) || ready >= widget.columnCount * 2) {
+    if ((_pendingIndexes.isEmpty && _refillFrame == null) || ready >= widget.columnCount * 2) {
       _compositeTimer?.cancel();
       _compositeTimer = null;
       _compositeTier = 0;
@@ -2832,7 +2794,7 @@ class _DenseAssetRowState extends State<_DenseAssetRow> {
         generation != _generation) {
       return;
     }
-    if (!_images.any((image) => image != null) && (_sharpPreviews?.cells.isEmpty ?? true)) {
+    if (_readyCount == 0 && (_sharpPreviews?.cells.isEmpty ?? true)) {
       return;
     }
     _atlasBuilding = true;
@@ -2898,11 +2860,22 @@ class _DenseAssetRowState extends State<_DenseAssetRow> {
       merged.add(index);
     }
     final picture = recorder.endRecording();
-    final atlas = await picture.toImage(width, height);
-    picture.dispose();
+    final ui.Image atlas;
+    try {
+      atlas = await picture.toImage(width, height);
+    } catch (_) {
+      if (mounted && generation == _generation) {
+        _atlasBuilding = false;
+        // Keep displaying the individual thumbnails and let the existing
+        // bounded retry handle a temporary raster allocation failure.
+        _scheduleUpgradeRetry();
+      }
+      return;
+    } finally {
+      picture.dispose();
+    }
     if (!mounted || generation != _generation) {
       atlas.dispose();
-      _atlasBuilding = false;
       return;
     }
     // Only the cells actually drawn into this texture are released. Images
@@ -2926,7 +2899,7 @@ class _DenseAssetRowState extends State<_DenseAssetRow> {
       // eight could do the same.
       _upgradeAttempts = 0;
     }
-    final isComplete = _pendingIndexes.isEmpty && _mergedIndexes.containsAll(_upgradeIndexes);
+    final isComplete = _pendingIndexes.isEmpty && _allMerged;
     setState(() {
       _replaceAtlas(atlas, signature: isComplete ? _contentSignature : _provisionalSignature, cellPixels: targetPixels);
       _baseAtlasReady = true;
@@ -2982,7 +2955,7 @@ class _DenseAssetRowState extends State<_DenseAssetRow> {
     if (!mounted || generation != _generation || _persistentExact || atlas == null || _atlasBuilding) {
       return;
     }
-    if (_atlasCellPixels != _targetPixels || !_baseAtlasReady || !_mergedIndexes.containsAll(_upgradeIndexes)) {
+    if (_atlasCellPixels != _targetPixels || !_baseAtlasReady || !_allMerged) {
       _scheduleUpgradeRetry();
       return;
     }
@@ -3080,12 +3053,11 @@ class _DenseAssetRowState extends State<_DenseAssetRow> {
   }
 
   void _scheduleRepaint() {
-    if (_repaintScheduled) {
+    if (_repaintFrame != null) {
       return;
     }
-    _repaintScheduled = true;
-    SchedulerBinding.instance.scheduleFrameCallback((_) {
-      _repaintScheduled = false;
+    _repaintFrame = SchedulerBinding.instance.scheduleFrameCallback((_) {
+      _repaintFrame = null;
       if (mounted) {
         _repaint.value++;
       }
@@ -3111,25 +3083,25 @@ class _DenseAssetRowState extends State<_DenseAssetRow> {
       }
       _images[index]?.dispose();
     }
-    final length = _images.length;
     _readyCount = 0;
-    _images = List<ImageInfo?>.filled(length, null);
-    _streams = List<ImageStream?>.filled(length, null);
-    _listeners = List<ImageStreamListener?>.filled(length, null);
-    _completers = List<Completer<ImageInfo>?>.filled(length, null);
+    _images = const [];
+    _streams = const [];
+    _listeners = const [];
+    _completers = const [];
   }
 
   void _unsubscribeFromImages({bool preserveAtlas = false}) {
+    final repaint = _repaintFrame;
+    if (repaint != null) {
+      SchedulerBinding.instance.cancelFrameCallbackWithId(repaint);
+      _repaintFrame = null;
+    }
     _sharpPreviews?.dispose();
     _sharpPreviews = null;
     _generation++;
     _metadataRetryTimer?.cancel();
     _metadataRetryTimer = null;
     _cancelActualThumbnailWork();
-    _images = const [];
-    _streams = const [];
-    _listeners = const [];
-    _completers = const [];
     if (!preserveAtlas) {
       _atlas?.dispose();
       _atlas = null;
@@ -3192,8 +3164,8 @@ class _DenseAssetRowState extends State<_DenseAssetRow> {
           backgroundColor: _surfaceTone,
           placeholderColor: _placeholderTone,
           atlasHidesPlaceholder: _persistentExact && _atlas != null,
-          upgradeCells: _upgradeIndexes.length,
-          mergedCells: _mergedIndexes.length,
+          upgradeCells: _upgradeCount,
+          mergedCells: _persistentExact ? _upgradeCount : _mergedIndexes.length,
           pendingCells: _pendingIndexes.length,
           textDirection: textDirection,
           layoutAnimation: reflowActive ? layoutTransition?.animation : null,

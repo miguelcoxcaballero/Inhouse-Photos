@@ -1,0 +1,117 @@
+import 'dart:math' as math;
+
+import 'package:auto_route/auto_route.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:immich_mobile/domain/models/asset/base_asset.model.dart';
+import 'package:immich_mobile/domain/models/config/app_config.dart';
+import 'package:immich_mobile/domain/models/config/timeline_config.dart';
+import 'package:immich_mobile/domain/models/timeline.model.dart';
+import 'package:immich_mobile/domain/services/asset.service.dart';
+import 'package:immich_mobile/domain/services/timeline.service.dart';
+import 'package:immich_mobile/presentation/widgets/asset_viewer/viewer_asset_slot.dart';
+import 'package:immich_mobile/presentation/widgets/timeline/timeline.widget.dart';
+import 'package:immich_mobile/presentation/widgets/timeline/timeline_layout_transition.dart';
+import 'package:immich_mobile/providers/asset_viewer/asset_viewer.provider.dart';
+import 'package:immich_mobile/providers/infrastructure/asset.provider.dart';
+import 'package:immich_mobile/providers/infrastructure/settings.provider.dart';
+import 'package:immich_mobile/providers/infrastructure/timeline.provider.dart';
+import 'package:immich_mobile/routing/router.dart';
+
+import '../../../fixtures/asset.stub.dart';
+import '../../../widget_tester_extensions.dart';
+
+class _Assets extends Fake implements AssetService {
+  @override
+  Stream<BaseAsset?> watchAsset(BaseAsset asset) => const Stream.empty();
+}
+
+void main() {
+  testWidgets('a real 48-column tap opens the matching photo after its database window moved', (tester) async {
+    tester.view.devicePixelRatio = 3;
+    tester.view.physicalSize = const Size(1080, 2400);
+    addTearDown(tester.view.reset);
+
+    final photos = List<BaseAsset>.generate(12000, (i) => LocalAssetStub.image1.copyWith(id: 'photo-$i'));
+    var reads = 0;
+    final service = TimelineService((
+      assetSource: (i, n) async {
+        reads++;
+        return photos.sublist(i, math.min(i + n, photos.length));
+      },
+      bucketSource: () => Stream.value([TimeBucket(date: DateTime(2025), assetCount: photos.length)]),
+      assetSourceAfter: null,
+      origin: TimelineOrigin.main,
+    ));
+    addTearDown(service.dispose);
+    final slot = ViewerAssetSlot(service, () => fail('the asset was already under the finger'));
+    addTearDown(slot.dispose);
+    int? openedIndex;
+    final router = RootStackRouter.build(
+      routes: [
+        AutoRoute(
+          initial: true,
+          page: PageInfo(
+            'Timeline',
+            builder: (_) => const Timeline(
+              withScrubber: false,
+              readOnly: true,
+              groupBy: GroupAssetsBy.none,
+              bottomSheet: null,
+              appBar: SliverToBoxAdapter(child: SizedBox.shrink()),
+            ),
+          ),
+        ),
+        AutoRoute(
+          page: PageInfo(
+            AssetViewerRoute.name,
+            builder: (data) {
+              final args = data.argsAs<AssetViewerRouteArgs>();
+              return Consumer(
+                builder: (context, ref, _) {
+                  openedIndex = args.initialIndex;
+                  slot.select(args.initialIndex, tapped: ref.read(assetViewerProvider).currentAsset);
+                  return const SizedBox();
+                },
+              );
+            },
+          ),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+
+    await tester.pumpConsumerWidget(
+      MaterialApp.router(routerConfig: router.config()),
+      overrides: [
+        timelineServiceProvider.overrideWithValue(service),
+        assetServiceProvider.overrideWithValue(_Assets()),
+        appConfigProvider.overrideWithValue(const AppConfig(timeline: TimelineConfig(tilesPerRow: 48))),
+      ],
+      settle: false,
+    );
+    for (var frame = 0; frame < 6; frame++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    final panel = find.byType(TimelineDenseAssetLayoutMarker).first;
+    final row = tester.widget<TimelineDenseAssetLayoutMarker>(panel);
+    expect(row.columnCount, 48);
+    final origin = tester.getTopLeft(panel);
+    final hit = origin + Offset(39.5 * row.tileExtent, 1.5 * row.tileExtent);
+    const index = 48 + 39;
+    expect(row.assetKeys[index], timelineAssetLayoutKey(index));
+    await service.loadAssets(11000, 1);
+    expect(service.getAssetSafe(index), isNull);
+    final beforeTap = reads;
+    await tester.tapAt(hit);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(openedIndex, index);
+    expect(slot.asset, same(photos[index]));
+    expect(reads, beforeTap);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    expect(tester.binding.transientCallbackCount, 0);
+  });
+}
