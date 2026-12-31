@@ -196,8 +196,8 @@ namespace InhousePhotos {
       if(phones.Length==0) {
         // Fail closed: a network description alone is not physical proof of a
         // present handset. A historical MTP node must not keep USB connected.
-        return Status("no_device","No hay un móvil conectado por USB",
-          "Conecta un móvil desbloqueado con un cable de datos. Si sólo carga, Windows no puede detectar sus fotos ni crear una conexión por cable.",
+        return Status("no_device","Conecta el móvil por USB",
+          "Usa un cable de datos y desbloquea el móvil.",
           "Volver a comprobar",checkedAt);
       }
       var status=Status("connected_needs_unlock","Móvil conectado por USB","",null,checkedAt);
@@ -205,7 +205,7 @@ namespace InhousePhotos {
       status.DeviceName=status.Platform=="ios"?"iPhone o iPad":status.Platform=="android"?"Android":"Móviles";
       if(phones.Length>1) {
         status.State="multiple_devices";status.Title="Varios móviles conectados";
-        status.Message="Deja conectado sólo el móvil que quieres usar. Así no se preparará el cable de otro dispositivo.";
+        status.Message="Deja conectado solo el móvil que quieras usar.";
         status.Action="Volver a comprobar";return status;
       }
       var phone=phones[0];
@@ -221,12 +221,12 @@ namespace InhousePhotos {
         status.NeedsPreparation=preparation==null||!preparation.Prepared;
         if(!status.NeedsPreparation) {
           status.State="ready";status.Title="Conexión USB preparada";status.NetworkReady=true;
-          status.Message="Windows detecta la red del móvil por cable. Mantén abierta Inhouse Photos en el móvil; el icono de cable confirma cuándo la app está transfiriendo por USB.";
+          status.Message="Abre Fotos en el móvil. El icono del cable indica que la copia usa USB.";
           status.Action="Volver a comprobar";
         } else {
-          status.State="network_unprepared";status.Title="Cable detectado · falta preparar la conexión";
+          status.State="network_unprepared";status.Title="Prepara la conexión USB";
           status.Message=status.CanPrepare?
-            "La red USB ya está disponible. Prepararla conserva Internet por el Ethernet o Wi-Fi del PC; Windows pedirá permiso una sola vez.":
+            "Windows pedirá permiso para que el PC conserve su conexión a Internet.":
             (preparation!=null&&preparation.Code==13?
               "Conecta primero el PC a su Ethernet o Wi-Fi habitual. No se usará Internet ni los datos móviles del teléfono.":
               "Windows ve la red USB, pero no puede confirmar que sea seguro prepararla. No se ha cambiado la red del PC. Vuelve a comprobar el cable.");
@@ -235,23 +235,23 @@ namespace InhousePhotos {
         return status;
       }
       if(phone.DriverProblem) {
-        status.State="driver_issue";status.Title="Móvil detectado · Windows necesita un controlador";
+        status.State="driver_issue";status.Title="Windows necesita un controlador";
         status.Message=status.Platform=="ios"?
           "Desbloquea el iPhone y pulsa Confiar. Si sigue igual, instala o actualiza Dispositivos Apple desde Microsoft Store; después vuelve a conectar el cable.":
           "Desbloquea el móvil y acepta el permiso USB. Si sigue igual, revisa el dispositivo en Windows Update o Administrador de dispositivos; no se instalarán controladores desconocidos.";
         status.Action="Volver a comprobar";return status;
       }
       if(phone.Accessible) {
-        status.State="connected_needs_network";status.Title="Móvil conectado · falta activar la red USB";
+        status.State="connected_needs_network";status.Title="Activa la conexión por USB";
         status.Message=status.Platform=="ios"?
-          "El cable está detectado. Activa Punto de acceso personal en el iPhone y acepta Confiar si se solicita. Windows no puede activar esa opción por ti.":
-          "El cable está detectado. En la notificación USB del móvil, activa Compartir conexión USB. El modo Transferir archivos no es una red para subir desde la app.";
+          "Activa «Punto de acceso personal» en el iPhone. Si reconoces el PC, pulsa «Confiar».":
+          "En Ajustes del móvil, activa «Compartir conexión por USB».";
         status.Action="Volver a comprobar";return status;
       }
-      status.Title="Móvil detectado · desbloquéalo";
+      status.Title="Desbloquea el móvil";
       status.Message=status.Platform=="ios"?
-        "Desbloquea el iPhone y acepta Confiar en este ordenador. Después activa Punto de acceso personal para usar la red USB.":
-        "Desbloquea el móvil y acepta el permiso de datos USB. Después activa Compartir conexión USB; cargar el móvil no basta para transferir desde la app.";
+        "Si reconoces el PC, pulsa «Confiar» y activa «Punto de acceso personal».":
+        "Permite la conexión y activa «Compartir conexión por USB».";
       status.Action="Volver a comprobar";return status;
     }
 

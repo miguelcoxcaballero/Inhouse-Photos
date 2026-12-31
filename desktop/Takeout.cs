@@ -18,12 +18,6 @@ namespace InhousePhotos {
 
     // Only consider the standard mounted Google Drive, on demand. Users
     // with a custom mount or several accounts choose a folder themselves.
-    internal static string MountedDrive(CancellationToken token) {
-      var home=MountedHome(token);
-      if(home==null)return null;
-      var takeout=Path.Combine(home,"Takeout");
-      return Directory.Exists(takeout)&&(File.GetAttributes(takeout)&FileAttributes.ReparsePoint)==0?takeout:null;
-    }
     internal static string MountedHome(CancellationToken token) {
       var candidates=new List<string>();
       foreach(var drive in DriveInfo.GetDrives()) {
@@ -45,6 +39,20 @@ namespace InhousePhotos {
         result=home;
       }
       return result;
+    }
+
+    // The user may pick the mount, the account root or its Takeout folder.
+    // Never enumerate another directory looking for archives.
+    internal static string SelectedHome(string selected) {
+      if(string.IsNullOrWhiteSpace(selected))return null;
+      var folder=new DirectoryInfo(selected);
+      if(!folder.Exists||(folder.Attributes&FileAttributes.ReparsePoint)!=0)return null;
+      bool child=folder.Name.Equals("Takeout",StringComparison.OrdinalIgnoreCase);
+      if(child)folder=folder.Parent;
+      if(folder==null||!folder.Exists||(folder.Attributes&FileAttributes.ReparsePoint)!=0)return null;
+      if(folder.Name.Equals("Mi unidad",StringComparison.OrdinalIgnoreCase)||
+        folder.Name.Equals("My Drive",StringComparison.OrdinalIgnoreCase))return folder.FullName;
+      return child?null:MountedHome(new[]{folder.FullName});
     }
 
     internal sealed class Delivery {
@@ -118,7 +126,7 @@ namespace InhousePhotos {
     TakeoutDownloads.Delivery expected;
     int lastPart;
     DateTime stableSince;
-    string revision;
+    string revision,accepted;
     internal int Count {get{return expected==null?0:expected.Files.Length;}}
     internal MountedTakeout(string home,DateTime now,CancellationToken token) {
       this.home=home;
@@ -139,22 +147,37 @@ namespace InhousePhotos {
       if(next==null||next.Created<=after){revision=null;return null;}
       if((expected!=null&&(next.Created!=expected.Created||next.Group!=expected.Group))||next.Created>now.AddMinutes(5))
         throw new IOException("Comprueba qué copia quieres importar. Elige los ZIP de una sola exportación.");
+      if(accepted!=null&&!next.Revision.StartsWith(accepted,StringComparison.Ordinal))
+        throw new IOException("Ha cambiado uno de los ZIP. Comprueba la copia de Google.");
       expected=next;
       lastPart=Math.Max(lastPart,next.LastPart);
       if(next.Pending!=null||next.Files.Length<lastPart){revision=null;return null;}
       if(revision!=next.Revision){stableSince=now;revision=next.Revision;return null;}
       if(now-stableSince<TimeSpan.FromMinutes(3)){if(now<stableSince)stableSince=now;return null;}
+      accepted=revision;
       return next.Files;
     }
-    internal bool Unchanged(CancellationToken token) {
-      if(expected==null||revision==null)return false;
+    // A partial or out-of-order arrival is an extension only if the exact
+    // previously indexed prefix is intact. Do not switch exports or accounts.
+    internal bool MoreParts(CancellationToken token) {
       var next=Inspect(token);
-      return next!=null&&next.Pending==null&&next.Created==expected.Created&&next.Group==expected.Group&&next.Revision==revision;
+      if(accepted==null||next==null||next.Created!=expected.Created||next.Group!=expected.Group||
+        !next.Revision.StartsWith(accepted,StringComparison.Ordinal))
+        throw new IOException("La copia ha cambiado. Comprueba los ZIP en Drive.");
+      if(next.LastPart<=expected.Files.Length) {
+        if(next.Pending!=null||next.Revision!=accepted)throw new IOException("Comprueba la copia en Google Drive.");
+        return false;
+      }
+      lastPart=Math.Max(lastPart,next.LastPart);
+      revision=null;
+      return true;
     }
   }
 
   internal sealed class PhotoSource {
     internal string Name,Folder;
+    // Position in the ordered ZIP entries, before the metadata-first sort.
+    internal int Entry;
     internal long Length;
     internal DateTimeOffset FileTime;
     internal Func<Stream> Open;
@@ -381,7 +404,7 @@ namespace InhousePhotos {
       if(start>=segments.Length)return;
       var folder=string.Join("/",segments.Skip(start).Take(segments.Length-start-1)).Normalize(NormalizationForm.FormC);
       if(length<=0||(json&&length>MaxJson)){Warnings++;return;}
-      var source=new PhotoSource{Name=name,Folder=folder,Length=length,FileTime=time,Open=open};
+      var source=new PhotoSource{Entry=entries,Name=name,Folder=folder,Length=length,FileTime=time,Open=open};
       if(!json) {
         photos.Add(source);
         Bytes=checked(Bytes+length);

@@ -42,9 +42,12 @@ namespace InhousePhotos {
       {"privacidad/index.html","323cacff53829024b3a7aeb4e7ba8508079b7014b9b5a9339ccc4ae544b6928a"},
       {"servidor/index.html","1291ecbdf40ee73dfaa84b83ae932183b2e9563b75e013576405eb07f9a3bce5"},
       {"servidor/usb.css","90b4b1a5650c3d956bc8d71f49a624a382cfc4e82dc3d32b1c7e1a07a3993e4d"},
-      {"servidor/usb.js","9c0b3915bfe0f0d865ca766c3bca579e16fa38e6395cc3111b676db858a31f79"}
+      {"servidor/usb.js","9c0b3915bfe0f0d865ca766c3bca579e16fa38e6395cc3111b676db858a31f79"},
+      {"vincular.html","4c7c9c49ee8f51e11f73a036a7997287450c411de597e2a4d242ebe9dd79e769"},
+      {"vincular.css","89ab00f55411a2365676a09a398695dd2bd8e7e54543bb72fc678ddc08e0831b"},
+      {"vincular.js","a6c20b7d187d7b0f14860cf07cb40427eb6a9a8771c686380d682dfb30b8b744"}
     };
-    internal static readonly string[] OwnedFiles={"index.html","style.css","mark.svg","recuerdos.webp","photos.woff2","OFL.txt","photos.js","downloads.js","download-catalogue.js","privacidad/index.html","servidor/index.html","servidor/usb.css","servidor/usb.js"};
+    internal static readonly string[] OwnedFiles={"index.html","style.css","mark.svg","recuerdos.webp","photos.woff2","OFL.txt","photos.js","downloads.js","download-catalogue.js","privacidad/index.html","servidor/index.html","servidor/usb.css","servidor/usb.js","vincular.html","vincular.css","vincular.js"};
     static readonly SemaphoreSlim Gate=new SemaphoreSlim(1,1);
     static string lastKey;
     static DateTime nextCheckUtc=DateTime.MinValue;
@@ -81,6 +84,7 @@ namespace InhousePhotos {
           if(Valid(latest.android))catalogue.android=Newer(catalogue.android,latest.android);
           bundle["download-catalogue.js"]=Encoding.UTF8.GetBytes(Document(catalogue));
           bundle["index.html"]=Encoding.UTF8.GetBytes(RefreshHtml(Encoding.UTF8.GetString(bundle["index.html"]),catalogue,true));
+          bundle["vincular.html"]=Encoding.UTF8.GetBytes(RefreshHtml(Encoding.UTF8.GetString(bundle["vincular.html"]),catalogue,false,true));
           bundle["servidor/index.html"]=Encoding.UTF8.GetBytes(RefreshHtml(Encoding.UTF8.GetString(bundle["servidor/index.html"]),catalogue,false));
           var preserved=await PublishBundle(snapshot,caddy,bundle,stateKey);
           SaveAtomic(cache,Document(catalogue));
@@ -159,10 +163,10 @@ namespace InhousePhotos {
     internal static PublicDownloadCatalogue Merge(PublicDownloadCatalogue a,PublicDownloadCatalogue b) {
       return new PublicDownloadCatalogue{windows=Newer(a.windows,b.windows),android=Newer(a.android,b.android)};
     }
-    internal static string RefreshHtml(string html,PublicDownloadCatalogue catalogue,bool landing) {
+    internal static string RefreshHtml(string html,PublicDownloadCatalogue catalogue,bool landing,bool pairing=false) {
       if(catalogue==null||!Valid(catalogue.windows)||!Valid(catalogue.android))throw new IOException("El catálogo público no es válido.");
       foreach(var platform in new[]{"windows","android"}) {
-        if(!landing&&platform=="android")continue;
+        if(!landing&&platform!=(pairing?"android":"windows"))continue;
         var url=platform=="windows"?PreferredWindowsUrl(catalogue.windows):catalogue.android.apkUrl;
         var version=platform=="windows"?catalogue.windows.Version:catalogue.android.version;
         var anchor=new Regex("(<a\\b[^>]*\\bdata-download=\""+platform+"\"[^>]*\\bhref=\")[^\"]*(\")");

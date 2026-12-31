@@ -10,6 +10,7 @@
     <Compile Include="$(WindowsImportSources)/PhotoMetadata.cs" />
     <Compile Include="$(WindowsImportSources)/Takeout.cs" />
     <Compile Include="$(WindowsImportSources)/GooglePhotos.cs" />
+    <Compile Include="$(WindowsImportSources)/GoogleTakeout.cs" />
     <Compile Include="$(WindowsImportSources)/ImmichImports.cs" />
   </ItemGroup>
 </Project>

@@ -7,7 +7,7 @@ static partial class Tests {
   sealed class DriveApi:HttpMessageHandler {
     public readonly byte[][] Data;
     public int Sessions,Refreshes,Media,ListCalls;
-    public bool Interrupted,Corrupt,Overflow,WrongRange,Repeat,Changed,Incomplete;
+    public bool Interrupted,Corrupt,Overflow,WrongRange,Repeat,Changed,Incomplete,OnlyFirst;
     public string Scope=GooglePhotos.DriveScope;
     public DriveApi(params byte[][] data) {Data=data;}
     public DriveArchive Item(int i,string date="20261224T132130Z") {
@@ -48,7 +48,7 @@ static partial class Tests {
         var trashed=Item(2,"20261228T120500Z");trashed.trashed=true;
         return JsonResponse(new DriveList{
           nextPageToken=!page||Repeat?"another / page":null,incompleteSearch=Incomplete,
-          files=page?new[]{Item(1),foreign,trashed}:new[]{unrelated,old,Item(2)}
+          files=page?new[]{Item(1),foreign,trashed}:OnlyFirst?new[]{unrelated,old}:new[]{unrelated,old,Item(2)}
         });
       }
       if(!url.AbsolutePath.StartsWith("/drive/v3/files/archive_"))throw new Exception("Unexpected Google endpoint");
@@ -95,15 +95,23 @@ static partial class Tests {
     File.SetLastWriteTimeUtc(Part(1),opened.AddMinutes(12));
     Check(delivery.Ready(opened.AddMinutes(14),default)==null,"stability resets on write");
     var files=delivery.Ready(opened.AddMinutes(17),default);
-    Check(files.SequenceEqual(new[]{Part(1),Part(2)})&&delivery.Unchanged(default),"select exactly the new complete set");
+    Check(files.SequenceEqual(new[]{Part(1),Part(2)})&&!delivery.MoreParts(default),"select exactly the new complete set");
     using(var index=Takeout.Scan(files,default,null,true)) {
       Check(index.Matched==1&&index.Photos.Count==2&&index.Photos[0].Metadata().Favorite,"read a split mounted export");
     }
     var same=new MountedTakeout(home,opened.AddMinutes(1),default);
     Check(same.Ready(opened.AddMinutes(2),default)==null&&same.Ready(opened.AddMinutes(6),default)==null,
       "do not import an existing recent export as new");
-    File.Copy(first,Part(3));
-    Check(!delivery.Unchanged(default)&&delivery.Ready(opened.AddMinutes(19),default)==null,"late ZIP invalidates index");
+    File.Copy(first,Part(3)+".part");
+    Check(delivery.MoreParts(default),"partial ZIP during upload reopens the waiting loop");
+    File.Move(Part(3)+".part",Part(3));
+    Check(delivery.MoreParts(default)&&delivery.Ready(opened.AddMinutes(19),default)==null,"late ZIP invalidates index");
+    Check(delivery.Ready(opened.AddMinutes(22),default).Length==3&&!delivery.MoreParts(default),"wait for all three ZIPs");
+    File.Copy(first,Part(4));
+    Check(delivery.MoreParts(default),"append after saving");
+    File.SetLastWriteTimeUtc(Part(2),opened.AddMinutes(12));
+    await Expect<IOException>(()=>Task.FromResult(delivery.MoreParts(default)),"never append on replacement");
+    await Expect<IOException>(()=>Task.FromResult(delivery.Ready(opened.AddMinutes(24),default)),"never reuse a modified prefix");
     File.Copy(first,Part(1,"20261224T134501Z"));
     await Expect<IOException>(()=>Task.FromResult(delivery.Ready(opened.AddHours(1),default)),"do not switch series during a delivery");
     await Expect<OperationCanceledException>(()=>Task.FromResult(delivery.Ready(opened,new CancellationToken(true))),"stop folder polling");
@@ -118,6 +126,13 @@ static partial class Tests {
     Check(TakeoutDownloads.MountedHome(new[]{mount})==approved,"Drive for desktop, Spanish mount");
     Directory.CreateDirectory(Path.Combine(another,"My Drive","Takeout"));
     Check(TakeoutDownloads.MountedHome(new[]{mount,another})==null,"ask instead of guessing between accounts");
+    Check(TakeoutDownloads.SelectedHome(mount)==approved&&TakeoutDownloads.SelectedHome(approved)==approved,
+      "explicit root and account before the Takeout folder exists");
+    var english=Path.Combine(another,"My Drive");
+    Check(TakeoutDownloads.SelectedHome(Path.Combine(english,"Takeout"))==english,"choose a specific Drive instead of auto-detection");
+    Check(TakeoutDownloads.SelectedHome(Path.Combine(mount,"private","Takeout"))==null&&
+      TakeoutDownloads.SelectedHome(Path.Combine(mount,"private"))==null&&TakeoutDownloads.SelectedHome(null)==null,
+      "explicit choice is limited to one account, not arbitrary folders");
     var folder=Directory.CreateDirectory(Path.Combine(root,"drive-staging")).FullName;
     var bytes=new[]{File.ReadAllBytes(first),File.ReadAllBytes(second)};
     var api=new DriveApi(bytes){Interrupted=true};
@@ -197,6 +212,47 @@ static partial class Tests {
       await Expect<StopImport>(()=>drive.DownloadTakeout(partOne,()=>long.MaxValue,null,default,
         (next,ct)=>Task.FromResult(partOne)),"do not lose a newly observed part");
       Check(!Directory.EnumerateFiles(folder).Any(),"late files cleaned on success or error");
+      api.OnlyFirst=true;
+      before=api.Media;
+      using(var copies=new DriveCopies()) {
+        await drive.DownloadTakeout(partOne,()=>long.MaxValue,null,default,reuse:copies);
+        var local=new LibraryApi();
+        using var library=new ImmichImports(Library,"test-session","growing",root,null,local);
+        await library.VerifyAccount(default);
+        var transfer=new ImmichImports.DriveTransfer(library);
+        using(var single=Takeout.FromDrive(copies.Parts,default)) {
+          Check(single.Matched==0&&single.Photos.Count==1,"sidecar is missing in the first ZIP");
+          api.OnlyFirst=false;
+          Check(!await library.FromTakeout(single,new ImportReport(),null,default,transfer,
+            async ()=>!partOne.Matches(await drive.LatestTakeout(default)))&&local.Uploaded==0,
+            "late ZIP before saving unmatched originals pauses the transfer");
+        }
+        await Expect<StopImport>(()=>drive.DownloadTakeout(earlier,()=>long.MaxValue,null,default,reuse:copies),
+          "an earlier export cannot reuse the current files");
+        var replaced=api.Item(1);replaced.version="25";
+        await Expect<StopImport>(()=>drive.DownloadTakeout(DriveBatch.Latest(new[]{replaced,api.Item(2)}),
+          ()=>long.MaxValue,null,default,reuse:copies),"refuse changed revisions after indexing");
+        long required=1024L*1024*1024+both.Bytes-partOne.Bytes;
+        await Expect<StopImport>(()=>drive.DownloadTakeout(both,()=>required-1,null,default,reuse:copies),"reserve applies to new bytes");
+        await drive.DownloadTakeout(both,()=>required,null,default,reuse:copies);
+        Check(api.Media==before+2&&copies.Parts.Count()==2,"keep the first stream open without downloading it again");
+        using var joined=Takeout.FromDrive(copies.Parts,default);
+        Check(joined.Matched==1&&joined.Photos.First().Metadata().Favorite,"re-join across late archives");
+        int inspect=0;
+        Check(!await library.FromTakeout(joined,new ImportReport(),null,default,transfer,()=>Task.FromResult(++inspect==2))
+          &&local.Uploaded==1&&local.Created==0,"pause at unpaired boundary after a successful original");
+        var summary=new ImportReport();
+        using(var expanded=Takeout.FromDrive(copies.Parts,default)) {
+          Check(await library.FromTakeout(expanded,summary,null,default,transfer,()=>Task.FromResult(false)),
+            "finish after reopening the whole set");
+          Check(summary.Imported==1&&summary.Duplicates==1&&summary.Albums==1&&local.Uploaded==2&&local.Created==1,
+            "each accepted original is sent and counted once and albums use the remembered IDs");
+          using var other=new ImmichImports(Library,"test-session","other",root,null,new LibraryApi());
+          await Expect<ImportSignInRequired>(()=>other.FromTakeout(expanded,new ImportReport(),null,default,transfer),
+            "receipts cannot cross accounts");
+        }
+      }
+      Check(!Directory.EnumerateFiles(folder).Any(),"remove every temporary on append");
       using var cancelled=new CancellationTokenSource();
       await Expect<OperationCanceledException>(()=>drive.DownloadTakeout(both,()=>long.MaxValue,(i,n)=>cancelled.Cancel(),cancelled.Token),"cancel batch");
       await Expect<OperationCanceledException>(()=>drive.WaitForTakeout(both,null,cancelled.Token),"cancel pending export");

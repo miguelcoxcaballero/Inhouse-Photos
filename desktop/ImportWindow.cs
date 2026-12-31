@@ -332,7 +332,7 @@ namespace InhousePhotos {
           try {
             sources=await Task.Run(()=>TakeoutDownloads.Latest(driveFolder??DownloadsDirectory(),token),token);
           } catch(IOException error) {
-            if(driveFolder!=null)MountedDriveGuide("No hay una copia completa en esa carpeta. Elige Takeout cuando Google te avise.");
+            if(driveFolder!=null)MountedDriveGuide("Aún no hay una copia completa en esta unidad.",Path.GetDirectoryName(driveFolder),true);
             else TakeoutGuide(error.Message);
             return;
           }

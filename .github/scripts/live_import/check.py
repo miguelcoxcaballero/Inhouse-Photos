@@ -2,7 +2,10 @@
 
 Docker creates a fresh, random Compose project for the test. There is no
 parameter for connecting to an existing library and no Google credentials.
+Pass --batch to also test a multi-page album and a video (requires FFmpeg).
 """
+import argparse
+import base64
 import hashlib
 import json
 import os
@@ -12,6 +15,7 @@ import shutil
 import subprocess
 import tempfile
 import time
+import xml.etree.ElementTree as ET
 import zipfile
 from pathlib import Path
 
@@ -111,7 +115,57 @@ def pull_dependencies(compose, directory, environment):
             result.check_returncode()
 
 
+def batch_files(directory):
+    # Generated test patterns, no external media or accounts.
+    media = directory / "fixtures"
+    media.mkdir()
+    ffmpeg = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-f", "lavfi",
+              "-i", "testsrc=size=128x96:rate=10", "-threads", "1"]
+    subprocess.run([*ffmpeg, "-frames:v", "211", "-q:v", "2", "sample-%03d.jpg"],
+                   cwd=media, check=True, timeout=30)
+    subprocess.run([*ffmpeg, "-t", "1", "-pix_fmt", "yuv420p", "-an", "sample.mp4"],
+                   cwd=media, check=True, timeout=30)
+    return media
+
+
+def verify_sidecars(compose, directory, environment, expected, count):
+    # Read only this disposable project's test files. Never take a host path
+    # or a server URL from a caller. Keep all XML and JSON out of the logs.
+    read = """
+        const fs = require('node:fs');
+        const path = require('node:path');
+        function visit(root) {
+          for (const entry of fs.readdirSync(root, {withFileTypes: true})) {
+            const name = path.join(root, entry.name);
+            if (entry.isDirectory()) visit(name);
+            if (entry.isFile() && name.toLowerCase().endsWith('.xmp')) {
+              console.log(fs.readFileSync(name).toString('base64'));
+            }
+          }
+        }
+        visit('/data');
+    """
+    encoded = subprocess.check_output([*compose, "exec", "-T", "server", "node", "-e", read],
+                                      cwd=directory, env=environment, timeout=60)
+    hashes = []
+    field = "{https://inhousesoftware.com/ns/photos/1.0/}TakeoutJsonBase64"
+    for line in encoded.splitlines():
+        root = ET.fromstring(base64.b64decode(line, validate=True))
+        for element in root.iter():
+            value = element.text if element.tag == field else element.get(field)
+            if value:
+                raw = base64.b64decode("".join(value.split()), validate=True)
+                hashes.append(hashlib.sha256(raw).hexdigest().upper())
+    digest = hashlib.sha256("".join(sorted(hashes)).encode("ascii")).hexdigest().upper()
+    if len(hashes) != count or expected != [digest]:
+        raise RuntimeError(f"Expected {count} exact Takeout JSON sidecars, found {len(hashes)} with matching set {expected == [digest]}")
+    print(f"OK {count} complete Takeout JSON documents retained byte-for-byte in stored XMP", flush=True)
+
+
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--batch", action="store_true", help="Exercise multiple album batches and video metadata")
+    batch = parser.parse_args().batch
     with tempfile.TemporaryDirectory(prefix="inhouse-import-") as folder:
         directory = Path(folder)
         image = runtime(directory)
@@ -121,6 +175,9 @@ def main():
         compose = ["docker", "compose", "--project-name", project, "--file", str(spec)]
         environment = {k: v for k, v in os.environ.items() if not k.startswith("COMPOSE_") and k != "GH_TOKEN"}
         environment["DB_PASSWORD"] = secrets.token_hex(32)
+        environment.pop("INHOUSE_BATCH_FIXTURES", None)
+        if batch:
+            environment["INHOUSE_BATCH_FIXTURES"] = str(batch_files(directory))
         pull_dependencies(compose, directory, environment)
         try:
             subprocess.run([*compose, "up", "--pull", "never", "-d", "--wait", "--wait-timeout", "300"],
@@ -133,7 +190,12 @@ def main():
             args = ["dotnet", "run", "--project", str(HERE / "Live.csproj"), "--", match[1],
                     str(DESKTOP / "Recuerdos.jpg"), str(ROOT / "portal" / "recuerdos.webp")]
             environment["INHOUSE_ISOLATED_IMPORT"] = "1"
-            subprocess.run(args, cwd=ROOT, env=environment, timeout=300, check=True)
+            result = subprocess.run(args, cwd=ROOT, env=environment, timeout=720 if batch else 300,
+                                    stdout=subprocess.PIPE, encoding="utf-8")
+            print(result.stdout, flush=True)
+            result.check_returncode()
+            expected = re.findall(r"^TAKEOUT_DIGEST ([0-9A-F]{64})$", result.stdout, re.MULTILINE)
+            verify_sidecars(compose, directory, environment, expected, 211 if batch else 1)
         finally:
             # Only the project just created above. No external volumes or mounts.
             subprocess.run([*compose, "down", "--volumes", "--timeout", "15"],

@@ -23,6 +23,19 @@ phone. The page supports expiry and cancellation. Manual address-and-password
 connection remains available under a secondary disclosure. New-server setup
 stores its already-verified admin session for this flow when possible.
 
+## Manager 3.1.115
+
+The [Google Photos import](GOOGLE.md) can start before the first Takeout
+delivery, including an explicitly chosen Drive account. A later part of the
+same export triggers a new metadata pass. The manager keeps verified ZIP
+streams and local upload receipts for this operation only. Before retrying a
+private album it verifies ownership, sharing status and a per-import identifier.
+The manager retains server runtime 3.1.113.
+
+The existing public download package also updates the mobile pairing page.
+Its code stays in the URL fragment and the OS deep link. The static page
+makes no API call and receives only the verified Android download URL.
+
 ## Manager 3.1.114
 
 The manager keeps the verified server runtime at 3.1.113. Google Drive for desktop

@@ -102,11 +102,15 @@ namespace InhousePhotos {
     untrusted=Catalogue("3.1.97");untrusted.android.apkUrl+="?token=secret";Assert(!PublicDownloads.Valid(untrusted.android),"query parameters rejected");
     Assert(PublicDownloads.Merge(next,old).windows.Version=="3.1.97"&&PublicDownloads.Merge(next,old).android.version=="3.1.97","offline fallback cannot downgrade installed catalogue");
     Dictionary<string,byte[]> bundle;using(var stream=File.OpenRead(package))bundle=PublicDownloads.ReadBundle(stream);
-    Assert(bundle.Count==13&&!bundle.Keys.Any(n=>n.Contains("..")),"only exact thirteen public resources packaged");
+    Assert(bundle.Count==16&&!bundle.Keys.Any(n=>n.Contains("..")),"only the sixteen public resources packaged");
     Assert(Encoding.ASCII.GetString(bundle["photos.woff2"],0,4)=="wOF2"&&bundle["OFL.txt"].Length>3000,"local typeface with license");
     Assert(Encoding.UTF8.GetString(bundle["photos.js"]).Contains("showModal"),"help and gallery bundled locally");
     var html=PublicDownloads.RefreshHtml(Encoding.UTF8.GetString(bundle["index.html"]),next,true);Assert(html.Contains(next.windows.InstallerUrl)&&html.Contains(next.android.apkUrl)&&html.Contains("Versión 3.1.97"),"HTML offline links and labels refreshed");
     Assert(PublicDownloads.RefreshHtml(Encoding.UTF8.GetString(bundle["servidor/index.html"]),next,false).Contains(next.windows.InstallerUrl),"USB upgrade link refreshed");
+    var pairing=PublicDownloads.RefreshHtml(Encoding.UTF8.GetString(bundle["vincular.html"]),next,false,true);
+    Assert(pairing.Contains(next.android.apkUrl)&&!pairing.Contains("/latest/")&&pairing.Contains("/descargas/vincular.js")&&
+      pairing.Contains("connect-src 'none'")&&pairing.Contains("no-referrer"),"pairing uses the verified APK, with no remote requests");
+    Reject(()=>PublicDownloads.RefreshHtml(pairing,untrusted,false,true),"pairing cannot link to an untrusted APK");
     var fullHtml=PublicDownloads.RefreshHtml(Encoding.UTF8.GetString(bundle["index.html"]),full,true);
     Assert(fullHtml.Contains(full.windows.FullInstallerUrl)&&fullHtml.Contains("Versión 3.1.98 · Instalación completa"),"static full installer link and description refreshed");
     Assert(PublicDownloads.RefreshHtml(Encoding.UTF8.GetString(bundle["servidor/index.html"]),full,false).Contains(full.windows.FullInstallerUrl),"USB upgrade offers full installer");
