@@ -16,12 +16,12 @@ Para ver tu biblioteca, pulsa **Abrir Fotos**. Para guardar otra copia en un seg
 
 ## Importar desde Google Fotos
 
-En Windows, pulsa **Importar → Toda la biblioteca**.
+En Windows, pulsa **Importar → Toda la biblioteca**. [Ver la guía de cuatro pasos con capturas](https://inhouse.miguelcoxcaballero.com/fotos/google/).
 
-- **Conectar con Google**. Inicia sesión en [Drive para ordenadores](desktop/GOOGLE.md) y pulsa **Crear e importar**. En [Takeout](https://takeout.google.com/settings/takeout/custom/photos) incluye todos los álbumes, elige **Añadir a Drive** y confirma la exportación. Deja Fotos abierto hasta que termine.
+- Pulsa **Conectar con Google**, inicia sesión en [Drive para ordenadores](https://www.google.com/drive/download/) y elige **Crear e importar**. En [Takeout](https://takeout.google.com/settings/takeout/custom/photos) incluye todos los álbumes, elige **Añadir a Drive** y confirma la exportación. Deja Fotos abierto hasta que termine.
 - **Usar archivos ZIP** permite importar la copia desde Descargas, otro disco o una carpeta.
 
-Para traer solo algunas fotos, pulsa **Elegir fotos y vídeos → Abrir Google Fotos**. Descarga tu selección y vuelve a **Elegir archivos**. Si usas la conexión directa, puedes elegir las fotos en el selector de Google. Los originales se quedan en Google.
+Para traer solo algunas fotos, pulsa **Elegir fotos y vídeos → Abrir Google Fotos**. Descarga tu selección y vuelve a **Elegir archivos**. Si usas la [conexión directa](desktop/GOOGLE.md), puedes elegir las fotos en el selector de Google. Los originales se quedan en Google.
 
 ## Immich y el complemento de Inhouse
 
