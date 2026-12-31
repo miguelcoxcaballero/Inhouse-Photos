@@ -38,7 +38,7 @@ if (hasFullInstaller) {
 await writeFile(path.join(portal, 'download-catalogue.js'),
   'window.InhousePhotosDownloads.applyLatest(' + JSON.stringify(catalogue) + ');\n');
 
-for (const filename of ['index.html', 'servidor/index.html']) {
+for (const filename of ['index.html', 'servidor/index.html', 'vincular.html']) {
   const file = path.join(portal, filename);
   let html = await readFile(file, 'utf8');
   for (const [platform, version, url] of [
@@ -56,7 +56,8 @@ for (const filename of ['index.html', 'servidor/index.html']) {
       'Android 8 o posterior · ARM64 · Versión ' + version;
     html = html.replace(labelPattern, (_whole, prefix, suffix) => prefix + label + suffix);
   }
-  if (!html.includes('data-download="windows"')) throw new Error('Missing Windows download in ' + filename);
+  const required = filename === 'vincular.html' ? 'android' : 'windows';
+  if (!html.includes('data-download="' + required + '"')) throw new Error('Missing ' + required + ' download in ' + filename);
   await writeFile(file, html);
 }
 console.log('Public download package follows the verified Windows and Android manifests.');

@@ -10,6 +10,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Shell;
 using Microsoft.Win32;
 
 namespace InhousePhotos {
@@ -60,11 +61,20 @@ namespace InhousePhotos {
   }
 
   public sealed partial class ServerWindow {
+    internal void ImportNotice(string headline) {
+      if(tray==null)return;
+      try {tray.ShowBalloonTip(6000,"Inhouse Photos",headline,System.Windows.Forms.ToolTipIcon.Info);}
+      catch(InvalidOperationException){}
+    }
     Task OpenImport() {
       if(monitorBusy)throw new IOException("Estamos comprobando la biblioteca. Inténtalo en unos segundos.");
       var dialog=new ImportWindow(prefs){Owner=this};
       notice.Text="";
-      dialog.ShowDialog();
+      var previous=TaskbarItemInfo;
+      try {
+        TaskbarItemInfo=new TaskbarItemInfo();
+        dialog.ShowDialog();
+      } finally {TaskbarItemInfo=previous;}
       lastHealthCheck=DateTime.MinValue;
       return Render();
     }
@@ -106,6 +116,7 @@ namespace InhousePhotos {
         else if(sampleStep=="drive")DriveGuide();
         else if(sampleStep=="mounted")MountedDriveGuide(null,@"G:\Mi unidad");
         else if(sampleStep=="drivepc")MountedDriveGuide();
+        else if(sampleStep=="waiting")WaitingForGoogle();
         else if(takeoutGuide)TakeoutGuide();else Sources();
       }
       else {
@@ -140,7 +151,14 @@ namespace InhousePhotos {
       var button=Ui.Button(label,style,icon);button.Margin=new Thickness(0,12,10,0);
       button.Click+=(s,e)=>action();panel.Children.Add(button);return button;
     }
+    void Taskbar(TaskbarItemProgressState state,double progress=0) {
+      if(preview||Owner==null||Owner.TaskbarItemInfo==null)return;
+      var info=Owner.TaskbarItemInfo;
+      info.ProgressValue=Math.Min(1,Math.Max(0,progress));
+      info.ProgressState=state;
+    }
     void Heading(string title,string description) {
+      Taskbar(TaskbarItemProgressState.None);
       body.Children.Clear();scroll.ScrollToTop();
       var heading=Ui.Text(title,26);heading.Margin=new Thickness(0,6,0,8);
       body.Children.Add(heading);
@@ -279,6 +297,7 @@ namespace InhousePhotos {
     }
     void Busy(string text) {
       Heading("Importar de Google Fotos",text);
+      Taskbar(TaskbarItemProgressState.Indeterminate);
       meter.Value=0;meter.IsIndeterminate=true;
       body.Children.Add(meter);
       status.Text="";status.TextTrimming=TextTrimming.CharacterEllipsis;status.TextWrapping=TextWrapping.NoWrap;body.Children.Add(status);
@@ -289,12 +308,20 @@ namespace InhousePhotos {
       lastUpdate=DateTime.UtcNow;
       Dispatcher.Invoke(()=>{
         if(operation==null||operation.IsCancellationRequested)return;
-        if(total>0){meter.IsIndeterminate=false;meter.Maximum=total;meter.Value=Math.Min(total,completed);}
+        if(total>0) {
+          meter.IsIndeterminate=false;meter.Maximum=total;meter.Value=Math.Min(total,completed);
+          Taskbar(TaskbarItemProgressState.Normal,meter.Value/total);
+        }
         status.Text=(total>0?completed+" de "+total:completed+" elementos")+" · "+detail;
       });
     }
     void Result(string headline,string message) {
       ReleaseFiles();Heading(headline,message);
+      if(!preview&&Owner is ServerWindow&&WindowState==WindowState.Minimized) {
+        // Only a generic outcome goes in the Windows notification. Never
+        // expose file or account names on the lock screen.
+        ((ServerWindow)Owner).ImportNotice(headline);
+      }
       if(report!=null)body.Children.Add(Ui.Body(report.Describe()));
       var buttonRow=new WrapPanel();body.Children.Add(buttonRow);
       if(account!=null&&libraryRoot!=null) {
@@ -332,7 +359,7 @@ namespace InhousePhotos {
           try {
             sources=await Task.Run(()=>TakeoutDownloads.Latest(driveFolder??DownloadsDirectory(),token),token);
           } catch(IOException error) {
-            if(driveFolder!=null)MountedDriveGuide("No hay una copia completa en esa carpeta. Elige Takeout cuando Google te avise.");
+            if(driveFolder!=null)MountedDriveGuide("Aún no hay una copia completa en esta unidad.",Path.GetDirectoryName(driveFolder),true);
             else TakeoutGuide(error.Message);
             return;
           }

@@ -23,7 +23,9 @@ namespace InhousePhotos {
     public string id {get;set;}
     public string email {get;set;}
   }
+  public sealed class AlbumTitleRequest {public string albumName {get;set;}}
   public sealed class AlbumReceipt {
+    public int? assetCount {get;set;}
     public string id {get;set;}
     public string albumName {get;set;}
     public bool? shared {get;set;}
@@ -43,7 +45,8 @@ namespace InhousePhotos {
     public ImportSignInRequired():base("Inicia sesión en tu biblioteca de este PC para continuar."){}
   }
   internal sealed class StopImport : IOException {
-    public StopImport(string reason):base(reason){}
+    internal readonly bool Temporary;
+    public StopImport(string reason,bool temporary=false):base(reason){Temporary=temporary;}
   }
   internal sealed class ImportReport {
     internal int Imported,Duplicates,Failures,Albums,Warnings;
@@ -128,7 +131,7 @@ namespace InhousePhotos {
             if(code==401||code==403)throw new ImportSignInRequired();
             if(code==404&&allowMissing)return null;
             if(code==507)throw new StopImport("No queda espacio suficiente en el servidor.");
-            if(code>=500||code==429)throw new StopImport("La biblioteca no está disponible ("+code+"). Inténtalo más tarde.");
+            if(code>=500||code==429)throw new StopImport("La biblioteca no está disponible ("+code+"). Inténtalo más tarde.",code==500||code==502||code==503||code==504);
             if(!response.IsSuccessStatusCode)throw new IOException("La biblioteca rechazó el elemento ("+code+").");
             var data=await response.Content.ReadAsByteArrayAsync().ConfigureAwait(false);
             return ImportJson.Read<T>(data)??throw new IOException("La biblioteca no confirmó la operación.");
@@ -150,7 +153,7 @@ namespace InhousePhotos {
     internal async Task<string> VerifyAccount(CancellationToken token) {
       var account=await Request<ImportUser>(HttpMethod.Get,"/api/users/me",null,token).ConfigureAwait(false);
       Guid id;
-      if(!Guid.TryParseExact(account.id,"D",out id))throw new ImportSignInRequired();
+      if(!Guid.TryParseExact(account.id,"D",out id)||(userId!=null&&userId!=id.ToString("D")))throw new ImportSignInRequired();
       userId=id.ToString("D");
       return account.email;
     }
@@ -198,50 +201,152 @@ namespace InhousePhotos {
       var key=libraryKey+"\n"+userId+"\n"+album.Folder+"\n"+album.Title;
       using(var hash=SHA256.Create())return Path.Combine(registry,BitConverter.ToString(hash.ComputeHash(Encoding.UTF8.GetBytes(key))).Replace("-","")+".album");
     }
+    // Only a confirmed library id may be used to add photos. In particular,
+    // never match an existing album by the title supplied by Google.
+    static void CheckPrivate(AlbumReceipt album,string title,string known=null) {
+      Guid id;
+      if(album==null||!Guid.TryParseExact(album.id,"D",out id)||(known!=null&&album.id!=known)||
+         album.shared!=false||album.hasSharedLink!=false||album.albumName!=title)
+        throw new IOException("El álbum ha cambiado o se ha compartido. Tus fotos siguen en privado.");
+    }
+    static string RegistryId(string path) {
+      if(!File.Exists(path))return null;
+      Guid id;
+      if((File.GetAttributes(path)&FileAttributes.ReparsePoint)!=0||new FileInfo(path).Length>64||
+         !Guid.TryParseExact(File.ReadAllText(path),"D",out id))
+        throw new IOException("No se pudo comprobar el registro del álbum.");
+      return id.ToString("D");
+    }
+    static void WriteId(string path,string id) {
+      var temp=path+"."+Guid.NewGuid().ToString("N")+".new";
+      try {
+        File.WriteAllText(temp,id);
+        if(File.Exists(path))File.Replace(temp,path,null);else File.Move(temp,path);
+      } finally {if(File.Exists(temp))File.Delete(temp);}
+    }
+    async Task<AlbumReceipt> PrivateAlbum(TakeoutAlbum album,string file,CancellationToken token) {
+      // A POST can commit even when the response is lost. Reserve a random
+      // name for an empty private album, remember its id, then give it the
+      // real title. Only this short creation phase ever needs a lookup.
+      var draftFile=file+".creating";
+      for(int attempt=0;;attempt++) {
+        token.ThrowIfCancellationRequested();
+        try {
+          string pending=RegistryId(draftFile),known=RegistryId(file);
+          string draft=pending==null?null:"Importando · "+pending;
+          AlbumReceipt target=null;
+          if(known!=null) {
+            target=await Request<AlbumReceipt>(HttpMethod.Get,"/api/albums/"+known,null,token,true).ConfigureAwait(false);
+            if(target!=null&&target.albumName==album.Title) {
+              CheckPrivate(target,album.Title,known);
+              if(pending!=null)File.Delete(draftFile);
+              return target;
+            }
+            if(target!=null) {
+              if(draft==null)throw new IOException("El álbum ha cambiado. Tus fotos siguen en privado.");
+              CheckPrivate(target,draft,known);
+            }
+          }
+          if(target==null) {
+            if(draft!=null) {
+              var existing=await Request<AlbumReceipt[]>(HttpMethod.Get,
+                "/api/albums?isOwned=true&name="+Uri.EscapeDataString(draft),null,token).ConfigureAwait(false);
+              if(existing.Length>1)throw new IOException("No se pudo identificar el álbum de esta importación.");
+              if(existing.Length==1) {
+                target=existing[0];
+                CheckPrivate(target,draft);
+              }
+            } else {
+              pending=Guid.NewGuid().ToString("D");
+              WriteId(draftFile,pending);
+              draft="Importando · "+pending;
+            }
+            if(target==null) {
+              var create=new NewAlbumRequest{albumName=draft,description=album.Description,assetIds=new string[0]};
+              target=await Request<AlbumReceipt>(HttpMethod.Post,"/api/albums",Json(create),token).ConfigureAwait(false);
+              CheckPrivate(target,draft);
+            }
+            if(target.assetCount!=0)throw new IOException("El álbum de esta importación ya contiene fotos.");
+            known=target.id;
+            WriteId(file,known);
+          }
+          if(target.assetCount!=0)throw new IOException("El álbum de esta importación ya contiene fotos.");
+          var rename=new AlbumTitleRequest{albumName=album.Title};
+          target=await Request<AlbumReceipt>(new HttpMethod("PATCH"),"/api/albums/"+known,Json(rename),token).ConfigureAwait(false);
+          CheckPrivate(target,album.Title,known);
+          File.Delete(draftFile);
+          return target;
+        } catch(StopImport ex) when(ex.Temporary&&attempt<2) {
+          await Task.Delay(attempt==0?500:1500,token).ConfigureAwait(false);
+        }
+      }
+    }
     async Task SaveAlbum(TakeoutAlbum album,List<string> entries,CancellationToken token) {
       var ids=entries.Distinct().ToArray();
       if(ids.Length==0)return;
       var file=AlbumRecord(album);
-      AlbumReceipt target=null;
-      if(File.Exists(file)) {
-        if((File.GetAttributes(file)&FileAttributes.ReparsePoint)!=0||new FileInfo(file).Length>64)
-          throw new IOException("No se puede comprobar el registro del álbum.");
-        Guid known;
-        if(Guid.TryParseExact(File.ReadAllText(file),"D",out known)) {
-          target=await Request<AlbumReceipt>(HttpMethod.Get,"/api/albums/"+known.ToString("D"),null,token,true).ConfigureAwait(false);
-          if(target!=null&&(target.id!=known.ToString("D")||target.shared!=false||target.hasSharedLink!=false||target.albumName!=album.Title))
-            throw new IOException("El álbum ha cambiado o se ha compartido. Sus fotos se han importado en privado.");
+      using(var gate=new FileStream(file+".lock",FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None,1,FileOptions.DeleteOnClose)) {
+        var target=await PrivateAlbum(album,file,token).ConfigureAwait(false);
+        for(int offset=0;offset<ids.Length;offset+=200) {
+          var batch=new AlbumItemsRequest{ids=ids.Skip(offset).Take(200).ToArray()};
+          for(int attempt=0;;attempt++) {
+            try {
+              // Recheck privacy on every subsequent batch or retry. Never
+              // continue if the user has since shared or renamed the album.
+              if(offset!=0||attempt!=0) {
+                var current=await Request<AlbumReceipt>(HttpMethod.Get,"/api/albums/"+target.id,null,token).ConfigureAwait(false);
+                CheckPrivate(current,album.Title,target.id);
+              }
+              var results=await Request<AlbumItemReceipt[]>(HttpMethod.Put,"/api/albums/"+target.id+"/assets",Json(batch),token).ConfigureAwait(false);
+              if(results.Length!=batch.ids.Length||results.Any(x=>x==null||!x.success&&x.error!="duplicate"))
+                throw new IOException("No se pudieron añadir todos los elementos al álbum.");
+              break;
+            } catch(StopImport ex) when(ex.Temporary&&attempt<2) {
+              await Task.Delay(attempt==0?500:1500,token).ConfigureAwait(false);
+            }
+          }
         }
       }
-      int offset=0;
-      if(target==null) {
-        var create=new NewAlbumRequest{albumName=album.Title,description=album.Description,assetIds=ids.Take(200).ToArray()};
-        target=await Request<AlbumReceipt>(HttpMethod.Post,"/api/albums",Json(create),token).ConfigureAwait(false);
-        Guid created;
-        if(!Guid.TryParseExact(target.id,"D",out created)||target.shared!=false||target.hasSharedLink!=false)
-          throw new IOException("No se pudo confirmar el álbum privado.");
-        var temp=file+"."+Guid.NewGuid().ToString("N")+".new";
-        try {
-          File.WriteAllText(temp,created.ToString("D"));
-          if(File.Exists(file))File.Replace(temp,file,null);else File.Move(temp,file);
-        } finally {if(File.Exists(temp))File.Delete(temp);}
-        offset=create.assetIds.Length;
-      }
-      for(;offset<ids.Length;offset+=200) {
-        var batch=new AlbumItemsRequest{ids=ids.Skip(offset).Take(200).ToArray()};
-        var results=await Request<AlbumItemReceipt[]>(HttpMethod.Put,"/api/albums/"+target.id+"/assets",Json(batch),token).ConfigureAwait(false);
-        if(results.Length!=batch.ids.Length||results.Any(x=>x==null||!x.success&&x.error!="duplicate"))
-          throw new IOException("No se pudieron añadir todos los elementos al álbum.");
-      }
     }
-    internal async Task FromTakeout(Takeout index,ImportReport report,Action<int,string> progress,CancellationToken token) {
+    // One operation, one local account, one append-only export. An entry
+    // keeps its position even if a later JSON moves it up in the upload order.
+    // Never persist the cache or reuse it for a different import.
+    internal sealed class DriveTransfer {
+      internal readonly ImmichImports Library;
+      internal readonly Dictionary<int,ImportReceipt> Saved=new Dictionary<int,ImportReceipt>();
+      internal readonly HashSet<int> WithoutMetadata=new HashSet<int>();
+      internal DriveTransfer(ImmichImports library){Library=library;}
+    }
+    internal async Task<bool> FromTakeout(Takeout index,ImportReport report,Action<int,string> progress,CancellationToken token,
+        DriveTransfer transfer=null,Func<Task<bool>> moreParts=null) {
+      if(transfer!=null&&transfer.Library!=this)throw new ImportSignInRequired();
       var grouped=new Dictionary<TakeoutAlbum,List<string>>();
       report.Warnings=index.Warnings;
+      bool checkedUnpaired=false;
+      var checkAt=DateTime.MinValue;
       foreach(var item in index.Photos) {
         token.ThrowIfCancellationRequested();
+        // Recheck before sending originals without a JSON, then periodically
+        // on long uploads. A new part can supply missing sidecars and albums.
+        if(moreParts!=null&&(DateTime.UtcNow>=checkAt||(!checkedUnpaired&&item.ReadMetadata==null))) {
+          if(await moreParts().ConfigureAwait(false))return false;
+          checkedUnpaired=item.ReadMetadata==null;
+          checkAt=DateTime.UtcNow.AddSeconds(45);
+        }
         progress?.Invoke(report.Completed,item.Name);
         try {
-          var result=await Upload(item,token).ConfigureAwait(false);
+          ImportReceipt result;
+          if(transfer==null||item.Entry<=0||!transfer.Saved.TryGetValue(item.Entry,out result)) {
+            result=await Upload(item,token).ConfigureAwait(false);
+            if(transfer!=null&&item.Entry>0) {
+              transfer.Saved[item.Entry]=result;
+              if(item.ReadMetadata==null)transfer.WithoutMetadata.Add(item.Entry);
+            }
+          } else if(item.ReadMetadata!=null&&transfer.WithoutMetadata.Contains(item.Entry)) {
+            // Never overwrite an asset already accepted by the user's library.
+            report.Warnings++;
+            if(report.FirstProblem==null)report.FirstProblem=item.Name+" · Los datos de Google llegaron después de la foto.";
+          }
           if(result.status=="duplicate")report.Duplicates++;else report.Imported++;
           if(item.Album!=null) {
             List<string> ids;
@@ -251,12 +356,14 @@ namespace InhousePhotos {
         } catch(IOException ex) when(!(ex is ImportSignInRequired)&&!(ex is StopImport)) {report.Issue(item.Name,ex.Message);}
           catch(InvalidDataException) {report.Issue(item.Name,"El archivo comprimido está incompleto.");}
       }
+      if(moreParts!=null&&await moreParts().ConfigureAwait(false))return false;
       foreach(var group in grouped) {
         token.ThrowIfCancellationRequested();
         progress?.Invoke(report.Completed,"Álbum · "+group.Key.Title);
         try {await SaveAlbum(group.Key,group.Value,token).ConfigureAwait(false);report.Albums++;}
         catch(IOException ex) when(!(ex is ImportSignInRequired)&&!(ex is StopImport)) {report.Issue(group.Key.Title,ex.Message);}
       }
+      return true;
     }
   }
 }

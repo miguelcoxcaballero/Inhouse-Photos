@@ -97,7 +97,13 @@ namespace InhousePhotos {
       catch{ /* Discovery outages never stop the existing HTTPS server. */ }
       finally{lanPublishBusy=false;}
     }
-    internal void BringToFront(){Show();WindowState=WindowState.Normal;Activate();}
+    internal void BringToFront(){
+      Show();WindowState=WindowState.Normal;
+      var importing=OwnedWindows.OfType<ImportWindow>().FirstOrDefault(w=>w.IsVisible);
+      if(importing==null){Activate();return;}
+      if(importing.WindowState==WindowState.Minimized)importing.WindowState=WindowState.Normal;
+      importing.Activate();
+    }
     async Task Supervise() {
       if(offeringUpdate)return;
       // Resume first: a durable intent deliberately blocks ordinary automatic

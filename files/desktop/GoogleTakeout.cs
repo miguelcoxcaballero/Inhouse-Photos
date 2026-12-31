@@ -156,7 +156,7 @@ namespace InhousePhotos {
     }
     public void Dispose() {
       foreach(var part in parts)part.Dispose();
-      parts.Clear();
+      parts.Clear();Inventory=null;
     }
   }
 
@@ -212,16 +212,19 @@ namespace InhousePhotos {
     }
 
     internal async Task<DriveCopies> DownloadTakeout(DriveBatch batch,Func<long> freeSpace,Action<int,long> progress,
-      CancellationToken token,Func<DriveBatch,CancellationToken,Task<DriveBatch>> waitForMore=null) {
+      CancellationToken token,Func<DriveBatch,CancellationToken,Task<DriveBatch>> waitForMore=null,DriveCopies reuse=null) {
       if(!wholeLibrary||batch==null||!batch.Complete)
         throw new StopImport("Faltan partes de la copia. Espera al aviso de Google.");
       token.ThrowIfCancellationRequested();
-      if(freeSpace()-Reserve<batch.Bytes)
+      var local=reuse??new DriveCopies();
+      var previous=local.Inventory;
+      if(previous!=null&&(!previous.Complete||!batch.Includes(previous)||local.Parts.Count()!=previous.Files.Length))
+        throw new StopImport("La copia de Google ha cambiado. Comprueba los ZIP en Drive.");
+      long done=previous==null?0:previous.Bytes;
+      if(freeSpace()-Reserve<batch.Bytes-done)
         throw new StopImport("No hay espacio para la descarga. Elige un disco con espacio suficiente para la copia y las fotos.");
-      var local=new DriveCopies();
       try {
-        long done=0;
-        for(int i=0;;) {
+        for(int i=previous==null?0:previous.Files.Length;;) {
           for(;i<batch.Files.Length;i++) {
             var part=batch.Files[i];part.Validate();
             token.ThrowIfCancellationRequested();

@@ -29,11 +29,11 @@ if($hasFullInstaller) {
   $catalogue.windows.FullInstallerSha256=$windows.FullInstallerSha256
 }
 $catalogueText='window.InhousePhotosDownloads.applyLatest('+($catalogue|ConvertTo-Json -Depth 4 -Compress)+");`n"
-$files=@('index.html','style.css','mark.svg', 'recuerdos.webp','photos.woff2','OFL.txt','photos.js','downloads.js','download-catalogue.js','privacidad/index.html','servidor/index.html','servidor/usb.css','servidor/usb.js')
+$files=@('index.html','style.css','mark.svg', 'recuerdos.webp','photos.woff2','OFL.txt','photos.js','downloads.js','download-catalogue.js','privacidad/index.html','servidor/index.html','servidor/usb.css','servidor/usb.js','vincular.html','vincular.css','vincular.js')
 $utf8=New-Object Text.UTF8Encoding($false)
-function Update-DownloadHtml([string]$Html,[bool]$Landing) {
+function Update-DownloadHtml([string]$Html,[bool]$Landing,[bool]$Pairing) {
   foreach($platform in @('windows','android')) {
-    if(-not $Landing -and $platform -eq 'android'){continue}
+    if(-not $Landing -and $Pairing -ne ($platform -eq 'android')){continue}
     if($platform -eq 'windows'){$downloadUrl=$windowsDownloadUrl;$version=$windows.Version;$label='Windows 10 y 11 · Versión '}
     else{$downloadUrl=$android.apkUrl;$version=$android.version;$label='Android 8 o posterior · ARM64 · Versión '}
     $pattern='(<a\b[^>]*\bdata-download="'+$platform+'"[^>]*\bhref=")[^"]*(")'
@@ -65,8 +65,8 @@ try {
         $source=Join-Path $portalRoot $name
         if(-not [IO.File]::Exists($source) -or ((Get-Item -LiteralPath $source).Attributes -band [IO.FileAttributes]::ReparsePoint)){throw "Missing regular public resource: $name"}
         $bytes=[IO.File]::ReadAllBytes($source)
-        if($name -eq 'index.html' -or $name -eq 'servidor/index.html') {
-          $bytes=$utf8.GetBytes((Update-DownloadHtml ($utf8.GetString($bytes)) ($name -eq 'index.html')))
+        if($name -in @('index.html','servidor/index.html','vincular.html')) {
+          $bytes=$utf8.GetBytes((Update-DownloadHtml ($utf8.GetString($bytes)) ($name -eq 'index.html') ($name -eq 'vincular.html')))
         }
       }
       $limit=if($name -eq 'recuerdos.webp'){393216}else{131072}
