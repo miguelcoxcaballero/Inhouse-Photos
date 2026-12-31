@@ -172,6 +172,15 @@ namespace InhousePhotos {
       revision=null;
       return true;
     }
+#if NET8_0_OR_GREATER
+    // Integration projects shipped by Inhouse 1.0.5 and 1.0.6 still call this
+    // diagnostic after a plugin-only upgrade. Windows uses MoreParts instead.
+    internal bool Unchanged(CancellationToken token) {
+      if(expected==null||revision==null)return false;
+      var next=Inspect(token);
+      return next!=null&&next.Pending==null&&next.Created==expected.Created&&next.Group==expected.Group&&next.Revision==revision;
+    }
+#endif
   }
 
   internal sealed class PhotoSource {

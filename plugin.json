@@ -11,7 +11,7 @@
     },
     {
       "path": "windows-server-update.json",
-      "sha256": "6ee45ec3524828c0bf0ebdeda15dacacbc4cab8fe38201cee0194648126fff50"
+      "sha256": "286c741a851b3477e8a74bd3672911846d6be9b9a77fcc96323f59c31b1719ca"
     },
     {
       "path": "ios-update.json",
@@ -502,7 +502,7 @@
     {
       "mode": "100644",
       "path": "desktop/Takeout.cs",
-      "sha256": "557cf9e6c29d6fac353aa889d72122fc3554f89fc429d6c29414675e8072a9d0"
+      "sha256": "dbd8df99da67d3ee01545f28cf77a5a367855ce6f1aeb3bbd92904e7ce09b6ea"
     },
     {
       "mode": "100644",
@@ -637,7 +637,7 @@
     {
       "mode": "100644",
       "path": "desktop/tests/PhotoImports/DriveChecks.cs",
-      "sha256": "30733a4a69bcea30c9fef6bd8edf971f717b37cb25c7570885f023bf44d6d593"
+      "sha256": "b73ebf2775a54385acd76777424301caba542114f21dea3f64d0e148f71324fd"
     },
     {
       "mode": "100644",
@@ -757,7 +757,7 @@
     {
       "mode": "100644",
       "path": "downloads/public-site/download-catalogue.js",
-      "sha256": "002d9a8d8658134aeb39eb790b50d48c0e9e48ec6ed61838aad88ba75a66f840"
+      "sha256": "79da0b49304431c5be98ad5fbf87cd295da6b8dda0373ad900bf76e462388b05"
     },
     {
       "mode": "100644",
@@ -767,7 +767,7 @@
     {
       "mode": "100644",
       "path": "downloads/public-site/index.html",
-      "sha256": "c42d6b6674459b593758f91758b32f852ed7ff1cf0b2956c2d962dc59dd521ab"
+      "sha256": "755e5ba2ab9ef8be5aa6724530e4e7bd0190181e6bc700491d2f1f7f4277670c"
     },
     {
       "mode": "100644",
@@ -802,7 +802,7 @@
     {
       "mode": "100644",
       "path": "downloads/public-site/servidor/index.html",
-      "sha256": "c7303a52f0184c7e94afef1933f56e81a2e31f8c118c7725c985f44675a6e5a8"
+      "sha256": "7b7d1c89cbf1b7c3747783d00f90616992906aea9f88c66f1af56c2ee84c47bc"
     },
     {
       "mode": "100644",
@@ -2152,7 +2152,7 @@
     {
       "mode": "100644",
       "path": "portal/download-catalogue.js",
-      "sha256": "002d9a8d8658134aeb39eb790b50d48c0e9e48ec6ed61838aad88ba75a66f840"
+      "sha256": "79da0b49304431c5be98ad5fbf87cd295da6b8dda0373ad900bf76e462388b05"
     },
     {
       "mode": "100644",
@@ -2167,7 +2167,7 @@
     {
       "mode": "100644",
       "path": "portal/index.html",
-      "sha256": "c42d6b6674459b593758f91758b32f852ed7ff1cf0b2956c2d962dc59dd521ab"
+      "sha256": "755e5ba2ab9ef8be5aa6724530e4e7bd0190181e6bc700491d2f1f7f4277670c"
     },
     {
       "mode": "100644",
@@ -2202,7 +2202,7 @@
     {
       "mode": "100644",
       "path": "portal/servidor/index.html",
-      "sha256": "c7303a52f0184c7e94afef1933f56e81a2e31f8c118c7725c985f44675a6e5a8"
+      "sha256": "7b7d1c89cbf1b7c3747783d00f90616992906aea9f88c66f1af56c2ee84c47bc"
     },
     {
       "mode": "100644",
@@ -2606,7 +2606,7 @@
     "web/src/routes/admin/system-settings/NewVersionCheckSettings.svelte",
     "web/static/feature-panel.png"
   ],
-  "source": "e6e93d4f0010232933c48a69c25a63f1a2d07cc9",
-  "tree": "8f1482df0a1fdb7445b0f7251a74e242065e3d3c",
-  "version": "1.0.7"
+  "source": "df34d6e776d8e66a746814c91c0f2108cc3d0bb6",
+  "tree": "36ccbdb20fa7399d47a6f26545089d26fb41e724",
+  "version": "1.0.8"
 }
