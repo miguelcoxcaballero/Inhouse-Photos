@@ -90,7 +90,7 @@ namespace InhousePhotos {
       prefs=current;preview=sample;
       Ui.Apply(this);
       Title="Importar de Google Fotos";WindowStartupLocation=WindowStartupLocation.CenterOwner;
-      Width=Math.Min(650,SystemParameters.WorkArea.Width-24);Height=Math.Min(590,SystemParameters.WorkArea.Height-32);
+      Width=Math.Min(560,SystemParameters.WorkArea.Width-24);Height=Math.Min(452,SystemParameters.WorkArea.Height-32);
       MinWidth=Math.Min(460,Width);MinHeight=Math.Min(400,Height);ShowInTaskbar=false;
       Content=scroll;scroll.Content=body;
       AutomationProperties.SetLiveSetting(status,AutomationLiveSetting.Polite);
@@ -136,33 +136,51 @@ namespace InhousePhotos {
     }
     void Heading(string title,string description) {
       body.Children.Clear();scroll.ScrollToTop();
-      body.Children.Add(Ui.Display(title));
-      var detail=Ui.Secondary(description);detail.Margin=new Thickness(0,6,0,18);body.Children.Add(detail);
+      var heading=Ui.Text(title,26);heading.Margin=new Thickness(0,6,0,8);
+      body.Children.Add(heading);
+      if(!String.IsNullOrEmpty(description)) {
+        var detail=Ui.Secondary(description);detail.Margin=new Thickness(0,0,0,18);body.Children.Add(detail);
+      }
     }
     StackPanel Card(string title,string description) {
-      var inside=new StackPanel();
-      body.Children.Add(new Border{Background=Ui.Surface,BorderBrush=Ui.Hairline,BorderThickness=new Thickness(1),
-        CornerRadius=new CornerRadius(20),Padding=new Thickness(21,17,18,19),Margin=new Thickness(0,0,0,12),Child=inside});
+      var inside=new StackPanel{Margin=new Thickness(0,6,0,14)};
+      body.Children.Add(inside);
       inside.Children.Add(Ui.Subtitle(title));
-      var text=Ui.Secondary(description);text.Margin=new Thickness(0,5,0,0);inside.Children.Add(text);
+      if(!String.IsNullOrEmpty(description)){
+        var text=Ui.Secondary(description);text.Margin=new Thickness(0,5,0,0);inside.Children.Add(text);
+      }
       return inside;
+    }
+    void Option(string icon,string title,string detail,Action pick) {
+      var row=Ui.ListRow(null,title,detail);
+      var mark=new Border{Background=Ui.AccentTint,CornerRadius=new CornerRadius(22),Width=44,Height=44,Child=Ui.Icon(icon,23,Ui.Accent),VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Left};
+      row.Root.ColumnDefinitions[0].Width=new GridLength(60);
+      row.Root.Children.Add(mark);row.Heading.FontSize=16;row.Heading.LineHeight=22;
+      row.Trailing.Children.Add(Ui.Icon("chevron",20,Ui.Ink2));
+      row.Root.Margin=new Thickness(4,17,4,17);
+      var button=new Button{Content=row.Root,Style=Ui.StyleOf("Row")};
+      AutomationProperties.SetName(button,title);AutomationProperties.SetHelpText(button,detail);
+      button.Click+=(s,e)=>pick();body.Children.Add(button);
     }
     void Sources() {
       ReleaseFiles();report=null;
-      Heading("Importar de Google Fotos","Copia tus fotos y vídeos a este PC. Los originales se quedan en Google.");
-      var takeout=Card("Toda la biblioteca con Takeout","Pide una copia a Google o elige tus ZIP o la carpeta descomprimida. Recuperaremos las fechas, ubicaciones, favoritos y álbumes de los archivos JSON.");
-      var actions=new WrapPanel();takeout.Children.Add(actions);
-      Choice(actions,"Obtener mi copia",()=>TakeoutGuide(),"Primary");
-      Choice(actions,"Elegir ZIP",PickZip,"Secondary","folder");
-      Choice(actions,"Elegir carpeta",PickFolder);
-      var google=Card("Elegir desde mi cuenta","Selecciona hasta 2.000 elementos por sesión en Google Fotos. La descarga es de solo lectura. Google omite la ubicación y puede convertir los vídeos.");
-      var pick=new WrapPanel();google.Children.Add(pick);
-      Choice(pick,"Conectar con Google",()=>{if(config==null)Configure();else StartGoogle();},"Secondary","external");
-      if(config!=null)Choice(pick,"Cambiar cliente",Configure,"Link");
-      var info=Ui.Caption("Destino en este PC · "+(account?.UserEmail??"Mi biblioteca"));
-      info.Margin=new Thickness(0,4,0,0);body.Children.Add(info);
-      var footer=new WrapPanel{HorizontalAlignment=HorizontalAlignment.Right};body.Children.Add(footer);
-      Choice(footer,"Cerrar",Close,"Link");
+      Heading("Importar de Google Fotos","Los originales se quedan en Google.");
+      Option("folder","Toda la biblioteca","Con Google Takeout",()=>TakeoutGuide());
+      body.Children.Add(Ui.Divider(new Thickness(64,0,4,0)));
+      Option("photo","Elegir fotos y vídeos","Desde mi cuenta de Google · Solo lectura",()=>{
+        if(config==null)Configure();else ConfirmSelection();
+      });
+      var footer=new WrapPanel{HorizontalAlignment=HorizontalAlignment.Right,Margin=new Thickness(0,20,0,0)};
+      body.Children.Add(footer);
+      if(config!=null)Choice(footer,"Configurar Google",Configure,"Link").Margin=new Thickness(0,12,20,0);
+      Choice(footer,"Cerrar",Close,"Link").IsCancel=true;
+    }
+    void ConfirmSelection() {
+      Heading("Elegir fotos y vídeos","Selecciona hasta 2.000 elementos en Google Fotos.");
+      body.Children.Add(Ui.Secondary("Google omite la ubicación y puede convertir los vídeos."));
+      var controls=new WrapPanel();body.Children.Add(controls);
+      Choice(controls,"Conectar con Google",StartGoogle,"Primary","external");
+      Choice(controls,"Volver",Sources,"Link");
     }
     void SafeOpen(string url) {
       try {Open(url);}
@@ -181,35 +199,37 @@ namespace InhousePhotos {
     }
     void TakeoutGuide(string problem=null) {
       ReleaseFiles();
-      Heading("Traer toda la biblioteca","Google prepara la copia. Inhouse Photos la guarda en este PC sin borrar los originales.");
-      var first=Card("1. Pide la copia a Google","Selecciona Google Fotos y elige Exportar una vez en formato ZIP. Google te avisará cuando termine. Puedes cerrar esta ventana mientras esperas.");
-      Choice(first,"Abrir Google Takeout",()=>SafeOpen("https://takeout.google.com/settings/takeout/custom/photos"),"Secondary","external");
-      var second=Card("2. Descarga todos los ZIP","Guárdalos en Descargas sin cambiar sus nombres. Al pulsar Buscar solo se revisará la última exportación de Takeout. Podrás comprobarla antes de importar.");
-      if(!string.IsNullOrEmpty(problem))second.Children.Add(Ui.Body(problem,Ui.Critical));
-      var actions=new WrapPanel();second.Children.Add(actions);
-      Choice(actions,"Buscar en Descargas",()=>Scan(null,true),"Primary","folder");
-      Choice(actions,"Elegir ZIP",PickZip);
-      Choice(body,"Volver",Sources,"Link");
+      Heading("Google Takeout","Descarga todos los ZIP de Google Fotos sin descomprimirlos.");
+      Choice(body,"Obtener mi copia",()=>SafeOpen("https://takeout.google.com/settings/takeout/custom/photos"),"Link","external").Margin=new Thickness(0,0,0,18);
+      body.Children.Add(Ui.Divider(new Thickness(0,6,0,20)));
+      body.Children.Add(Ui.Subtitle("¿Ya los tienes?"));
+      if(!string.IsNullOrEmpty(problem))body.Children.Add(Ui.Body(problem,Ui.Critical));
+      var actions=new WrapPanel();body.Children.Add(actions);
+      Choice(actions,"Buscar en Descargas",()=>Scan(null,true),"Primary");
+      Choice(actions,"Elegir ZIP",PickZip);Choice(actions,"Elegir carpeta",PickFolder);
+      Choice(body,"Volver",Sources,"Link").Margin=new Thickness(0,22,0,0);
     }
     void Configure() {
-      Heading("Conectar con Google","Esta instalación necesita un cliente de escritorio de Google para abrir el selector oficial. Solo se configura una vez en este usuario de Windows.");
-      var steps=Card("Configurar la conexión","En Google Cloud, activa Photos Picker API y descarga el JSON de un cliente OAuth de tipo Aplicación de escritorio. Windows lo guardará cifrado en este PC.");
+      Heading("Conectar con Google","Elige el archivo de configuración de Google. Solo hace falta una vez en este PC.");
+      var steps=new StackPanel{Margin=new Thickness(2,0,0,12)};
+      steps.Children.Add(Ui.Secondary("Activa Photos Picker API y descarga el JSON de un cliente OAuth de escritorio."));
       Choice(steps,"Activar Photos Picker API",()=>SafeOpen("https://console.cloud.google.com/apis/library/photospicker.googleapis.com"),"Link","external");
       Choice(steps,"Crear cliente de escritorio",()=>SafeOpen("https://console.cloud.google.com/auth/clients"),"Link","external");
-      body.Children.Add(Ui.Secondary("Tu contraseña se introduce únicamente en Google. El gestor usa el permiso de lectura durante esta importación. También puedes usar Takeout sin configurar el cliente."));
+      steps.Children.Add(Ui.Caption("El archivo se cifra en Windows. La contraseña se introduce solo en Google."));
+      body.Children.Add(new Expander{Header="Cómo obtener el archivo",Content=steps});
       var errors=Ui.Body("",Ui.Critical);errors.Margin=new Thickness(0,12,0,0);body.Children.Add(errors);
       var actions=new WrapPanel();body.Children.Add(actions);
-      Choice(actions,"Elegir JSON y conectar",()=>{
+      Choice(actions,"Elegir archivo",()=>{
         try {
           var selected=PickerConfiguration.Choose(this);if(selected==null)return;
-          config=selected;StartGoogle();
+          config=selected;ConfirmSelection();
         } catch {errors.Text="No se pudo usar ese archivo. Comprueba que sea el JSON de un cliente de escritorio.";}
       },"Primary","folder");
       Choice(actions,"Volver",Sources,"Link");
     }
     void Login(string problem=null) {
       ReleaseFiles();
-      Heading("Entra en tu biblioteca","Usa la cuenta de administrador de Inhouse Photos de este ordenador. Guardaremos la sesión cifrada en Windows, igual que al vincular un móvil.");
+      Heading("Entra en tu biblioteca","Usa la cuenta de Inhouse Photos de este PC.");
       var email=new TextBox{Margin=new Thickness(0,4,0,12)};
       var password=new PasswordBox{Margin=new Thickness(0,4,0,8)};
       AutomationProperties.SetName(email,"Correo de Inhouse Photos");AutomationProperties.SetName(password,"Contraseña de Inhouse Photos");
@@ -256,7 +276,7 @@ namespace InhousePhotos {
       if(report!=null)body.Children.Add(Ui.Body(report.Describe()));
       var buttonRow=new WrapPanel();body.Children.Add(buttonRow);
       if(account!=null&&libraryRoot!=null) {
-        Choice(buttonRow,"Abrir mis fotos",()=>SafeOpen(Backend.CanonicalEndpoint(prefs.LocalEndpoint)),"Primary","external");
+        Choice(buttonRow,"Abrir Fotos",()=>SafeOpen(Backend.CanonicalEndpoint(prefs.LocalEndpoint)),"Primary","external");
         Choice(buttonRow,"Otra importación",Sources);
       }
       Choice(buttonRow,"Cerrar",Close,"Link");
@@ -281,11 +301,11 @@ namespace InhousePhotos {
       if(dialog.ShowDialog(this)==true)Scan(dialog.FileNames);
     }
     void PickFolder() {
-      using(var dialog=new System.Windows.Forms.FolderBrowserDialog{Description="Elige solo la carpeta de Google Takeout",ShowNewFolderButton=false})
-        if(dialog.ShowDialog()==System.Windows.Forms.DialogResult.OK)Scan(new[]{dialog.SelectedPath});
+      var path=FolderPicker.Choose(this,"Elige la carpeta de Google Takeout",false);
+      if(path!=null)Scan(new[]{path});
     }
     async void Scan(string[] sources,bool automatic=false) {
-      await Run("Buscando fotos, vídeos y metadatos…",async token=>{
+      await Run("Buscando fotos y vídeos…",async token=>{
         if(automatic) {
           try {
             sources=await Task.Run(()=>TakeoutDownloads.Latest(DownloadsDirectory(),token),token);
@@ -297,7 +317,7 @@ namespace InhousePhotos {
         if(index.Photos.Count==0){Result("No encontramos fotos","Elige todos los ZIP de Takeout o la carpeta donde se han descomprimido las fotos y los vídeos.");return;}
         Heading("Revisa la importación",automatic
           ? (sources.Length==1?"Hay un ZIP":"Hay "+sources.Length+" ZIP")+" de Takeout en Descargas. Comprueba que el número de archivos coincide con el que indica Google."
-          : "Se copiarán las fotos y vídeos compatibles de tu selección.");
+          : "Se omitirán los duplicados.");
         if(automatic) {
           var source=Ui.Caption(Path.GetFileName(sources[0])+(sources.Length>1?"  …  "+Path.GetFileName(sources[sources.Length-1]):""));
           source.Margin=new Thickness(0,0,0,14);body.Children.Add(source);

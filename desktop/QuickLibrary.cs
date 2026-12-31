@@ -114,96 +114,134 @@ namespace InhousePhotos {
       } finally {if(File.Exists(temp))File.Delete(temp);}
     }
 
-    void QuickStart() {
+    void QuickStart(int generation) {
       LocalAccount pending=null;
-      try {pending=LocalAccount.Pending();} catch { /* The existing guided recovery handles unreadable setup state. */ }
-      if(pending==null&&File.Exists(NewServer.PendingFile))return;
+      try {pending=LocalAccount.Pending();} catch { /* Use the guided recovery below. */ }
+      if(pending==null&&File.Exists(NewServer.PendingFile)) {
+        WelcomeHeading("Termina de configurar tu biblioteca");
+        WelcomeAction(content,"Continuar",OpenAdvancedSetup,true);
+        return;
+      }
       if(pending!=null)quickDestination=pending.Folder;
       else if(quickDestination==null)quickDestination=SuggestedDestination();
-      content.Children.Add(Welcome.Prints(124));
-      Heading(pending==null?"¿Dónde guardamos tus fotos?":"Continúa donde lo dejaste",
-        pending==null?"Elige un disco o una carpeta. Crearemos una biblioteca privada dentro, sin mover tus archivos.":"Reanudaremos la preparación en la misma carpeta.");
-      var box=Column();
-      content.Children.Add(new Border{Background=Ui.Surface,BorderBrush=Ui.Hairline,BorderThickness=new Thickness(1),
-        CornerRadius=new CornerRadius(22),Padding=new Thickness(22,18,22,20),Child=box});
-      var destination=Ui.Body(quickDestination??"Elige una ubicación con al menos 10 GB libres.");
-      destination.Margin=new Thickness(0,0,0,12);
-      AutomationProperties.SetLiveSetting(destination,AutomationLiveSetting.Polite);
-      box.Children.Add(destination);
-      var consent=new CheckBox{Content=Ui.Body("Acepto las condiciones de Docker Desktop"),Margin=new Thickness(0,8,0,4)};
-      if(!EngineSetup.Installed) {
-        box.Children.Add(Ui.Secondary("El motor de fotos necesita Docker Desktop y WSL. Windows podría pedir permiso o un reinicio."));
-        PlaceLink(box,"Leer condiciones",()=>{Open("https://www.docker.com/legal/docker-subscription-service-agreement/");return Task.CompletedTask;},"external");
-        box.Children.Add(consent);
+
+      var title=WelcomeHeading(quickDestination==null?"¿Dónde guardamos tus fotos?":"Tu carpeta de fotos");
+      var destination=DestinationLabel(quickDestination??"");
+      var choices=Column();content.Children.Add(choices);
+      var suggestions=Column();choices.Children.Add(suggestions);
+      var confirm=Column();content.Children.Add(confirm);
+      bool needsEngine=!EngineSetup.Installed;
+      var consent=new CheckBox{Margin=new Thickness(0,20,0,0),HorizontalAlignment=HorizontalAlignment.Center,VerticalContentAlignment=VerticalAlignment.Center};
+      if(needsEngine) {
+        var label=Ui.Body("");
+        label.Inlines.Add("Acepto las ");
+        var terms=new System.Windows.Documents.Hyperlink(new System.Windows.Documents.Run("condiciones de Docker Desktop")){Foreground=Ui.Accent};
+        terms.Click+=(s,e)=>{
+          try {Open("https://www.docker.com/legal/docker-subscription-service-agreement/");}
+          catch {notice.Text="No se pudo abrir el navegador.";}
+        };
+        label.Inlines.Add(terms);
+        consent.Content=label;
+        AutomationProperties.SetName(consent,"Acepto las condiciones de Docker Desktop");
+        confirm.Children.Add(consent);
+        var explanation=Ui.Caption("Windows puede pedir permiso para instalarlo.");
+        explanation.TextAlignment=TextAlignment.Center;explanation.Margin=new Thickness(0,6,0,0);confirm.Children.Add(explanation);
       }
-      var buttons=new WrapPanel();box.Children.Add(buttons);
-      Button create=null;
-      if(pending==null) {
-        Button choose=null;
-        choose=PlaceAction(buttons,quickDestination==null?"Elegir disco o carpeta":"Cambiar ubicación",()=>{
-          var path=PickFolder();
-          if(path!=null) {
-            quickDestination=null;
-            destination.Text="Elige una ubicación con al menos 10 GB libres.";
-            create.Visibility=Visibility.Collapsed;
-            Ui.SetCaption(choose,"Elegir disco o carpeta","folder");
-            Ui.SetStyle(choose,"Primary");
-            quickDestination=Welcome.Destination(path);
-            Ui.SetCaption(choose,"Cambiar ubicación","folder");
-            Ui.SetStyle(choose,"Secondary");
-            destination.Text=quickDestination;
-            create.Visibility=Visibility.Visible;
-          }
-          return Task.CompletedTask;
-        },quickDestination==null,"folder");
+      var progress=new Ui.ActivityBar{Margin=new Thickness(0,20,0,0),Width=320,Visibility=Visibility.Collapsed};
+      content.Children.Add(progress);
+      var status=Ui.Secondary("");status.TextAlignment=TextAlignment.Center;status.Margin=new Thickness(0,14,0,0);
+      AutomationProperties.SetLiveSetting(status,AutomationLiveSetting.Polite);content.Children.Add(status);
+      var more=Column();
+      void DisplaySelection() {
+        var hasFolder=!String.IsNullOrEmpty(quickDestination);
+        choices.Visibility=hasFolder?Visibility.Collapsed:Visibility.Visible;
+        confirm.Visibility=hasFolder?Visibility.Visible:Visibility.Collapsed;
+        title.Text=!hasFolder?"¿Dónde guardamos tus fotos?":pending!=null?"Continúa con tu biblioteca":"Tu carpeta de fotos";
+        destination.Text=hasFolder?quickDestination:"";destination.ToolTip=quickDestination;
+        destination.Visibility=hasFolder?Visibility.Visible:Visibility.Collapsed;
+        AutomationProperties.SetName(destination,quickDestination??"");
+        status.Visibility=Visibility.Collapsed;
       }
-      var progress=new Ui.ActivityBar{Margin=new Thickness(0,16,0,0),Visibility=Visibility.Collapsed};
-      box.Children.Add(progress);
-      create=PlaceAction(buttons,pending==null?"Crear biblioteca":"Continuar",async()=>{
-        if(!EngineSetup.Installed&&consent.IsChecked!=true)throw new IOException("Revisa las condiciones de Docker Desktop antes de continuar.");
+      async Task Prepare() {
+        if(!EngineSetup.Installed&&consent.IsChecked!=true)throw new IOException("Acepta las condiciones para continuar.");
         var folder=quickDestination;
-        if(pending==null&&Directory.Exists(folder))throw new IOException("La carpeta ya existe. Elige otra ubicación para proteger su contenido.");
         if(pending==null) {
-          if(Welcome.Destination(Path.GetDirectoryName(folder))!=folder)throw new IOException("Vuelve a seleccionar la ubicación de tu biblioteca.");
+          if(Directory.Exists(folder)||File.Exists(folder))throw new IOException("La carpeta ya existe. Elige otra ubicación.");
+          if(Welcome.Destination(Path.GetDirectoryName(folder))!=folder)throw new IOException("Vuelve a elegir una carpeta.");
           RememberDestination(folder);
         }
         var account=pending??LocalAccount.Begin(folder);
         NewServer.Validate(folder,account.Email,account.Password,"Mi biblioteca","");
-        progress.Visibility=Visibility.Visible;
-        Action<string> report=message=>Dispatcher.Invoke(()=>notice.Text=message);
+        progress.Visibility=status.Visibility=Visibility.Visible;
+        choices.Visibility=confirm.Visibility=more.Visibility=Visibility.Collapsed;
+        title.Text="Preparando tu biblioteca";
+        notice.Text="";
+        Action<string> report=message=>Dispatcher.Invoke(()=>status.Text=message);
         try {
           if(!EngineSetup.Installed)await EngineSetup.Install(consent.IsChecked==true,report);
           prefs=await NewServer.Create(folder,account.Email,account.Password,"Mi biblioteca","",report);
           try {if(File.Exists(QuickChoice)&&(File.GetAttributes(QuickChoice)&FileAttributes.ReparsePoint)==0)File.Delete(QuickChoice);}catch {}
-          var ready="Biblioteca lista. Guarda los datos de acceso de tu cuenta local.";
+          string warning="";
+          bool linked=true;
           try {account.Bind(prefs);}
-          catch {ready="Tu biblioteca está lista. Guarda ahora los datos de acceso. Windows no pudo actualizar el vínculo con tu cuenta.";}
+          catch {linked=false;warning="Guarda tu contraseña. Windows no pudo guardar el acceso.";}
           try {await Startup.SetEnabled(prefs,true);}
-          catch {ready+=" Activa el inicio automático en Ajustes.";}
-          page="Inicio";
+          catch {warning+=" Activa el inicio automático en Ajustes.";}
+          page="Inicio";lastHealthCheck=DateTime.MinValue;
           await Render();
-          notice.Text=ready;
-          ShowLocalAccount(account);
+          notice.Text=warning.Trim();
+          // Don't force an extra credential page. If DPAPI binding failed the
+          // user must be able to save the initial password before we return.
+          if(!linked)ShowLocalAccount(account);
         } catch {
           if(File.Exists(NewServer.PendingFile)||prefs.Managed)await Render();
+          else {more.Visibility=Visibility.Visible;DisplaySelection();}
           throw;
         } finally {progress.Visibility=Visibility.Collapsed;}
-      },true);
-      if(quickDestination==null)create.Visibility=Visibility.Collapsed;
-      var detail=Ui.Caption("Solo en este PC. La cuenta se crea automáticamente y Windows cifra sus datos. El gestor se iniciará al entrar en Windows.");
-      detail.Margin=new Thickness(0,16,0,0);box.Children.Add(detail);
-      if(!EngineSetup.Installed)PlaceLink(box,"Preparar WSL si Windows lo solicita",async()=>{
-        await EngineSetup.PrepareWindows();
-        notice.Text="WSL preparado. Si Windows pide reiniciar, vuelve a abrir Inhouse Photos después.";
-      });
-      var extra=new WrapPanel();content.Children.Add(extra);
-      PlaceLink(extra,"Configurar red o cuenta",OpenAdvancedSetup).Margin=new Thickness(0,8,24,0);
-      PlaceLink(extra,"Preparar discos en espejo (RAID)",()=>{
-        Process.Start(new ProcessStartInfo(typeof(Program).Assembly.Location,"--storage"){
-          UseShellExecute=true,Verb="runas",WindowStyle=ProcessWindowStyle.Normal});
+      }
+
+      async Task ChooseNew() {
+        var path=PickFolder();if(path==null)return;
+        var nested=Path.Combine(path,"Inhouse Photos Library");
+        if(ExistingLibrary(path)||ExistingLibrary(nested)) {
+          await SelectExisting(ExistingLibrary(path)?path:nested);return;
+        }
+        quickDestination=Welcome.Destination(path);
+        DisplaySelection();
+        if(EngineSetup.Installed)await Prepare();
+      }
+      var choose=WelcomeAction(choices,"Elegir carpeta",ChooseNew,true);
+      var existing=WelcomeAction(choices,"Buscar mi biblioteca",BrowseExisting);
+      var start=WelcomeAction(confirm,needsEngine?"Instalar y continuar":"Continuar",Prepare,true);
+      if(needsEngine) {
+        start.IsEnabled=false;
+        consent.Checked+=(s,e)=>start.IsEnabled=true;
+        consent.Unchecked+=(s,e)=>start.IsEnabled=false;
+      }
+      if(pending==null)WelcomeAction(confirm,"Cambiar carpeta",ChooseNew);
+      var advanced=new StackPanel();
+      var options=WelcomeAction(more,"Más opciones",()=>{
+        advanced.Visibility=advanced.Visibility==Visibility.Visible?Visibility.Collapsed:Visibility.Visible;
+        if(advanced.Visibility==Visibility.Visible)pageScroll.ScrollToBottom();
         return Task.CompletedTask;
       });
-      content.Children.Add(Ui.Divider(new Thickness(0,22,0,22)));
+      options.Foreground=Ui.Ink2;
+      advanced.Visibility=Visibility.Collapsed;
+      more.Children.Add(advanced);content.Children.Add(more);
+      if(pending==null) {
+        WelcomeAction(advanced,"Configurar red o cuenta",OpenAdvancedSetup);
+        WelcomeAction(advanced,"Discos en espejo (RAID)",()=>{
+          Process.Start(new ProcessStartInfo(typeof(Program).Assembly.Location,"--storage"){
+            UseShellExecute=true,Verb="runas",WindowStyle=ProcessWindowStyle.Normal});
+          return Task.CompletedTask;
+        });
+      }
+      WelcomeAction(advanced,"Preparar WSL",async()=>{
+        await EngineSetup.PrepareWindows();
+        notice.Text="Si Windows pide reiniciar, vuelve a abrir Inhouse Photos después.";
+      });
+      DisplaySelection();
+      if(quickDestination==null)SuggestExisting(generation,suggestions,choose,existing,title);
     }
 
     async Task OpenAdvancedSetup() {
@@ -231,8 +269,8 @@ namespace InhousePhotos {
       Ui.Apply(dialog);
       var body=new StackPanel{Margin=new Thickness(30)};
       dialog.Content=new ScrollViewer{Content=body,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
-      body.Children.Add(Ui.Title("Tu cuenta de Inhouse Photos"));
-      var info=Ui.Secondary("Guarda estos datos en tu gestor de contraseñas para entrar en la galería. El correo es un identificador local. Puedes consultar la clave inicial desde este usuario de Windows.");
+      body.Children.Add(Ui.Title("Tu cuenta"));
+      var info=Ui.Secondary("Usa estos datos para abrir tus fotos.");
       info.Margin=new Thickness(0,10,0,16);body.Children.Add(info);
       foreach(var field in new[]{"Correo","Contraseña inicial"}) {
         body.Children.Add(Ui.Caption(field));
