@@ -34,7 +34,7 @@ using var http = new HttpClient(new HttpClientHandler { AllowAutoRedirect = fals
   Timeout = TimeSpan.FromSeconds(20)
 };
 var email = "test-photo@inhouse.invalid";
-var password = Convert.ToHexString(RandomNumberGenerator.GetBytes(26));
+var password = Environment.GetEnvironmentVariable("INHOUSE_DEMO_PASSWORD") ?? Convert.ToHexString(RandomNumberGenerator.GetBytes(26));
 var temp = Directory.CreateTempSubdirectory("photos-live-");
 try
 {

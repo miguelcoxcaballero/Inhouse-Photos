@@ -1,0 +1,181 @@
+"""Exercise only the two public signed packages in the new empty CI emulator."""
+from io import BytesIO
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import time
+import xml.etree.ElementTree as ET
+
+from PIL import Image
+
+APP = 'com.inhousesoftware.photos'
+OUT = Path(os.environ['RUNNER_TEMP']) / 'gallery'
+ROOT = Path(__file__).resolve().parents[3]
+ADB = ['adb', '-s', 'emulator-5554']
+
+
+def record(text):
+    print('LIBRARY', text, flush=True)
+    with (OUT/'summary.txt').open('a', encoding='utf-8') as log:
+        print(text, file=log)
+
+
+def adb(*args, timeout=24):
+    return subprocess.check_output([*ADB, *args], timeout=timeout)
+
+
+def shell(*args, **opts):
+    return adb('shell', *args, **opts).decode(errors='replace').strip()
+
+
+def dump():
+    try:
+        shell('uiautomator', 'dump', '/sdcard/fixture.xml', timeout=8)
+        data = adb('exec-out', 'cat', '/sdcard/fixture.xml')
+        return [item.attrib for item in ET.fromstring(data).iter('node')]
+    except (subprocess.SubprocessError, ET.ParseError):
+        return []
+
+
+def label(item):
+    return (item.get('text', '') + ' ' + item.get('content-desc', '')).strip().lower().replace('’', "'")
+
+
+def tap(item):
+    x1, y1, x2, y2 = map(int, re.findall(r'\d+', item['bounds']))
+    shell('input', 'tap', str((x1+x2)//2), str((y1+y2)//2))
+    time.sleep(.55)
+
+
+def enter(value):
+    assert re.fullmatch(r'[A-Za-z0-9@.:/-]+', value)
+    sent = subprocess.run([*ADB, 'shell'], input=('input text ' + value + '\n').encode(),
+                          capture_output=True, timeout=20)
+    if sent.returncode:
+        raise RuntimeError("Could not enter the synthetic form")
+    time.sleep(.5)
+    shell('input', 'keyevent', '66')
+    time.sleep(1.3)
+
+
+def edit(item):
+    return item.get('class') == 'android.widget.EditText' or item.get('password') == 'true'
+
+
+def describe(nodes):
+    # Do not echo any form content or account identifiers.
+    hints = [label(item)[:60] for item in nodes if label(item) and not edit(item)
+             and not re.search('[0-9a-f]{6}|@|https?://', label(item))]
+    record('UI ' + repr(hints[:14]) + ' fields=' + str(sum(map(edit, nodes))))
+
+
+def dismiss(nodes):
+    for item in nodes:
+        if item.get('resource-id', '').endswith('/permission_deny_button') or label(item) in (
+                "don't allow", "not now", "later", "skip", "no thanks", "maybe later", "dismiss"):
+            record('Declining optional prompt')
+            tap(item)
+            return True
+    return False
+
+
+def seek(test, name, timeout=40):
+    end = time.monotonic() + timeout
+    while time.monotonic() < end:
+        nodes = dump()
+        if dismiss(nodes):
+            continue
+        candidates = [item for item in nodes if test(item)]
+        if candidates:
+            record('Found ' + name)
+            return candidates
+        describe(nodes)
+        time.sleep(.5)
+    raise RuntimeError('Could not find ' + name)
+
+
+def start(tag):
+    started = time.monotonic()
+    result = shell('am', 'start', '-S', '-W', '-n', APP + '/' + APP + '.MainActivity', timeout=50)
+    status = re.search(r'Status: (\w+)', result)
+    total = re.search(r'TotalTime: (\d+)', result)
+    record(f'{tag} am start status={status[1] if status else "unknown"} total={total[1] if total else "n/a"}ms')
+    if 'Status: ok' not in result and tag != 'before':
+        raise RuntimeError('Cold launch failed')
+    return started
+
+
+def capture():
+    png = adb('exec-out', 'screencap', '-p')
+    img = Image.open(BytesIO(png)).convert('RGB')
+    w, h = img.size
+    points = [img.getpixel((x, y)) for y in range(h*15//100, h*82//100, 12) for x in range(10, w-10, 12)]
+    groups = [sum(r < 100 and min(g, b) > 158 for r, g, b in points),
+              sum(g < 100 and min(r, b) > 158 for r, g, b in points),
+              sum(g > 158 and max(r, b) < 100 for r, g, b in points)]
+    return png, round(100*min(groups)/len(points), 3)
+
+
+def gallery(tag, started, login=False):
+    # The vivid green, cyan and magenta FFmpeg bars must all be visible.
+    # Check the pixels, rather than assuming the UI is populated at am start.
+    best = 0
+    deadline = time.monotonic() + (100 if login else 36)
+    checks = 0
+    while time.monotonic() < deadline:
+        png, score = capture()
+        checks += 1
+        elapsed = round((time.monotonic()-started)*1000)
+        best = max(score, best)
+        if not login and checks == 1:
+            (OUT/(tag + '-first.png')).write_bytes(png)
+        if score > 1.0:
+            (OUT/(tag + '.png')).write_bytes(png)
+            record(f'{tag} test pattern visible by {elapsed}ms min RGB coverage {score}% samples={checks}')
+            time.sleep(2)
+            assert shell('pidof', APP) and ('Process: ' + APP + ',') not in shell('logcat', '-b', 'crash', '-d')
+            return True
+        if (login and checks % 2 == 0) or checks % 10 == 0:
+            nodes = dump()
+            if not dismiss(nodes):
+                describe(nodes)
+        time.sleep(.32)
+    if not login:
+        (OUT/(tag + '-last.png')).write_bytes(png)
+    record(f'{tag} test pattern not detected, best coverage={best}%')
+    return False
+
+
+def exercise(port, password):
+    assert os.getenv('GITHUB_ACTIONS') == 'true' and os.getenv('ANDROID_SERIAL') == 'emulator-5554'
+    assert shell('getprop', 'ro.kernel.qemu') == '1' and re.fullmatch(r'\d+', port)
+    adb('reverse', 'tcp:2283', 'tcp:' + port)
+    try:
+        start('before')
+        tap(seek(lambda item: 'use a password' in label(item) or 'with password' in label(item), 'manual sign-in')[0])
+        tap(seek(edit, 'endpoint')[0])
+        shell('input', 'keycombination', '113', '29')
+        enter('http://127.0.0.1:2283')
+        tap(seek(lambda item: edit(item) and 'email' in label(item), 'email')[0])
+        enter('test-photo@inhouse.invalid')
+        fields = seek(lambda item: edit(item) and (item.get('password') == 'true' or 'password' in label(item)), 'password')
+        tap(fields[0])
+        enter(password)
+        assert gallery('before', time.monotonic(), login=True), 'Could not view the initial library'
+        time.sleep(8)
+        shell('am', 'force-stop', APP)
+        uid = shell('pm', 'list', 'packages', '-U', APP)
+        assert 'uid:' in uid and b'Success' in adb('install', '-r', str(ROOT / 'Inhouse-Photos.apk'), timeout=120)
+        assert uid == shell('pm', 'list', 'packages', '-U', APP)
+        manifest = json.loads((ROOT / 'android-update.json').read_text())
+        assert 'versionName=' + manifest['version'] in shell('dumpsys', 'package', APP)
+        record('Upgrade to ' + manifest['version'] + ' retained UID')
+        assert gallery('update', start('update')), 'No thumbnails after upgrade'
+        assert gallery('reload', start('reload')), 'No thumbnails after process restart'
+        shell('am', 'force-stop', APP)
+    finally:
+        adb('reverse', '--remove', 'tcp:2283')
+    record('PC disconnected')
+    assert gallery('offline', start('offline')), 'No thumbnails while offline'
