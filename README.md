@@ -2,7 +2,7 @@
 
 A private photo and video library for your own computer. Browse from Android or the web, back up new files, and manage the Windows server from one clear dashboard.
 
-[Download Inhouse Photos](https://fotos.miguelcoxcaballero.com/descargas/) · [Windows server installer](https://github.com/miguelcoxcaballero/Inhouse-Photos/releases/download/server-v3.1.112/Inhouse-Photos-Server-Full-Setup.exe) · [Android 3.1.104 · B](https://github.com/miguelcoxcaballero/Inhouse-Photos/releases/download/v3.1.104-a/Inhouse-Photos.apk) · [Android 3.1.111 · A](https://github.com/miguelcoxcaballero/Inhouse-Photos/releases/download/v3.1.111-a/Inhouse-Photos.apk)
+[Download Inhouse Photos](https://inhouse.miguelcoxcaballero.com/fotos/) · [Windows server installer](https://github.com/miguelcoxcaballero/Inhouse-Photos/releases/download/server-v3.1.112/Inhouse-Photos-Server-Full-Setup.exe) · [Android 3.1.104 · B](https://github.com/miguelcoxcaballero/Inhouse-Photos/releases/download/v3.1.104-a/Inhouse-Photos.apk) · [Android 3.1.111 · A](https://github.com/miguelcoxcaballero/Inhouse-Photos/releases/download/v3.1.111-a/Inhouse-Photos.apk)
 
 ## Get started
 
@@ -20,7 +20,7 @@ Para copiar una selección, configura una vez un cliente OAuth de escritorio con
 
 ## Immich y el complemento de Inhouse
 
-La [versión del motor original y la del complemento](inhouse/versions.json) se eligen por separado. El [ZIP del complemento](https://github.com/miguelcoxcaballero/Inhouse-Photos/releases/tag/inhouse-plugin-v1.0.1) permite reconstruir la aplicación con su diseño y funciones. Para cambiar solo una versión, consulta [la guía de compilación y actualización](inhouse/README.md). Las versiones instaladas en el móvil y el ordenador siguen usando sus actualizadores habituales.
+La [versión del motor original y la del complemento](inhouse/versions.json) se eligen por separado. El [ZIP del complemento](https://github.com/miguelcoxcaballero/Inhouse-Photos/releases/tag/inhouse-plugin-v1.0.2) permite reconstruir la aplicación con su diseño y funciones. Para cambiar solo una versión, consulta [la guía de compilación y actualización](inhouse/README.md). Las versiones instaladas en el móvil y el ordenador siguen usando sus actualizadores habituales.
 
 ## Building
 
