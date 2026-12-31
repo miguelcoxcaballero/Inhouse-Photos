@@ -109,7 +109,11 @@ def gallery_files(directory):
         if source.is_dir():
             continue
         relative = source.relative_to(directory)
-        if (not source.is_file() or any(part.startswith(".") for part in relative.parts)
+        # Immich ships this RFC 9116 document and its compressed variants.
+        security_txt = relative.as_posix() in {
+            ".well-known/security.txt", ".well-known/security.txt.br", ".well-known/security.txt.gz"
+        }
+        if (not source.is_file() or (not security_txt and any(part.startswith(".") for part in relative.parts))
                 or any(c in relative.as_posix() for c in ("\\", "\n", "\r", ":"))):
             raise ValueError("Unsafe gallery path")
         plain = source.with_suffix("") if source.suffix in {".br", ".gz"} else source

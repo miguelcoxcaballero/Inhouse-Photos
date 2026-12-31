@@ -35,7 +35,7 @@ export function fitDayRow(assets: TimelineAsset[], options: CommonLayoutOptions)
     return options;
   }
   let total = 0;
-  let narrowest = Number.POSITIVE_INFINITY;
+  let narrowest = Infinity;
   for (const { ratio } of assets) {
     if (!Number.isFinite(ratio) || ratio <= 0) {
       return options;

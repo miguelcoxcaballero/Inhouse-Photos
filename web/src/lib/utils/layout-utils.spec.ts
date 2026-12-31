@@ -76,7 +76,7 @@ describe('small photo groups', () => {
     [1, 1, 1, 1, 1, 1, 1],
     [1, 1, 1, 1, 0.3],
     [1, 1, 0],
-    [1, Number.NaN, 1],
+    [1, NaN, 1],
     [1, 5, 1],
     Array.from({ length: 30 }, () => 1),
   ])('retains ordinary spacing for large or narrow groups', (...ratios) => {

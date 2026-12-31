@@ -44,6 +44,20 @@ class RuntimeBuildTests(unittest.TestCase):
     def tearDown(self):
         self.temporary.cleanup()
 
+    def test_only_public_security_document_allowed_in_well_known(self):
+        directory = self.gallery / ".well-known"
+        directory.mkdir()
+        for suffix in ("", ".br", ".gz"):
+            (directory / ("security.txt" + suffix)).write_bytes(b"security")
+        files = runtime.gallery_files(self.gallery)
+        self.assertEqual(3, sum("/.well-known/" in key for key in files))
+        for name in ("other.txt", ".env.txt", "security.txt.js"):
+            target = directory / name
+            target.write_bytes(b"not app content")
+            with self.assertRaisesRegex(ValueError, "Unsafe gallery path"):
+                runtime.gallery_files(self.gallery)
+            target.unlink()
+
     def test_rejects_unsafe_gallery_builds(self):
         outside = self.root / "sensitive.txt"
         outside.write_text("not a build input")
