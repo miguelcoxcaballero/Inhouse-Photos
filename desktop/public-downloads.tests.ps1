@@ -105,6 +105,13 @@ namespace InhousePhotos {
     Assert(bundle.Count==16&&!bundle.Keys.Any(n=>n.Contains("..")),"only the sixteen public resources packaged");
     Assert(Encoding.ASCII.GetString(bundle["photos.woff2"],0,4)=="wOF2"&&bundle["OFL.txt"].Length>3000,"local typeface with license");
     Assert(Encoding.UTF8.GetString(bundle["photos.js"]).Contains("showModal"),"help and gallery bundled locally");
+    var restored=Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(bundle["mark.svg"]).Replace("\r\n","\n").Replace("\n","\r\n"));
+    Assert(PublicDownloads.KnownTemplate("mark.svg",restored),"recognise the original Windows logo without a receipt");
+    Assert(!PublicDownloads.KnownTemplate("style.css",restored),"permissions to replace a template are path-specific");
+    Assert(!PublicDownloads.KnownTemplate("mark.svg",restored.Concat(new byte[]{32}).ToArray()),"preserve an edited SVG");
+    Assert(!PublicDownloads.KnownTemplate("mark.svg",new byte[]{255}),"invalid text is preserved");
+    Assert(!PublicDownloads.KnownTemplate("index.html",new byte[65537]),"cannot inspect oversized custom pages");
+    Assert(!PublicDownloads.KnownTemplate(".env",restored),"cannot recognise private paths");
     var html=PublicDownloads.RefreshHtml(Encoding.UTF8.GetString(bundle["index.html"]),next,true);Assert(html.Contains(next.windows.InstallerUrl)&&html.Contains(next.android.apkUrl)&&html.Contains("Versión 3.1.97"),"HTML offline links and labels refreshed");
     Assert(PublicDownloads.RefreshHtml(Encoding.UTF8.GetString(bundle["servidor/index.html"]),next,false).Contains(next.windows.InstallerUrl),"USB upgrade link refreshed");
     var pairing=PublicDownloads.RefreshHtml(Encoding.UTF8.GetString(bundle["vincular.html"]),next,false,true);

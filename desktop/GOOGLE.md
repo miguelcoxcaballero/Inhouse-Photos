@@ -6,7 +6,9 @@
 
 **Si ya tienes una copia**, pulsa **Usar una copia anterior**. Si tienes varias cuentas, pulsa **Elegir Mi unidad** y selecciona la de Google Fotos. Puedes hacerlo antes de pedir la copia.
 
-Usa la misma cuenta en Drive y Takeout. Deja seleccionados todos los álbumes. Necesitas espacio en Drive y en tu PC. La espera dura hasta siete días y termina si cancelas o cierras la aplicación. Si aparecen más partes de la misma copia durante la importación, Fotos vuelve a comprobar el conjunto y continúa. Al terminar, compara el total de ZIP con el correo de Google. Si falta alguno, espera a que llegue y pulsa **Usar una copia anterior**. Se omitirán los originales ya guardados.
+Usa la misma cuenta en Drive y Takeout. Necesitas espacio en Drive y en el PC. Puedes [ver tus exportaciones](https://takeout.google.com/manage) mientras esperas. Fotos espera hasta siete días, o hasta que cierres la ventana.
+
+Si Google envía la copia en partes, Fotos las reúne. Al terminar, compara el total de ZIP con el correo de Google. Si falta alguno, espera a que llegue y pulsa **Usar una copia anterior**. Se omitirán los originales ya guardados.
 
 **Si prefieres no usar Drive**, pide a Google el enlace por correo, deja todos los ZIP en Descargas sin descomprimirlos y pulsa **Usar archivos ZIP → Buscar en Descargas**.
 

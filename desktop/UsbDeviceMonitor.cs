@@ -228,8 +228,8 @@ namespace InhousePhotos {
           status.Message=status.CanPrepare?
             "Windows pedirá permiso para que el PC conserve su conexión a Internet.":
             (preparation!=null&&preparation.Code==13?
-              "Conecta primero el PC a su Ethernet o Wi-Fi habitual. No se usará Internet ni los datos móviles del teléfono.":
-              "Windows ve la red USB, pero no puede confirmar que sea seguro prepararla. No se ha cambiado la red del PC. Vuelve a comprobar el cable.");
+              "Conecta primero el PC a tu red Wi-Fi o por cable.":
+              "Windows no pudo preparar la conexión. Vuelve a conectar el cable.");
           status.Action=status.CanPrepare?"Preparar conexión USB":"Volver a comprobar";
         }
         return status;
@@ -237,8 +237,8 @@ namespace InhousePhotos {
       if(phone.DriverProblem) {
         status.State="driver_issue";status.Title="Windows necesita un controlador";
         status.Message=status.Platform=="ios"?
-          "Desbloquea el iPhone y pulsa Confiar. Si sigue igual, instala o actualiza Dispositivos Apple desde Microsoft Store; después vuelve a conectar el cable.":
-          "Desbloquea el móvil y acepta el permiso USB. Si sigue igual, revisa el dispositivo en Windows Update o Administrador de dispositivos; no se instalarán controladores desconocidos.";
+          "Desbloquea el iPhone y pulsa «Confiar». Si sigue igual, actualiza Dispositivos Apple en Microsoft Store.":
+          "Desbloquea el móvil y acepta la conexión USB. Si sigue igual, busca el controlador en Windows Update.";
         status.Action="Volver a comprobar";return status;
       }
       if(phone.Accessible) {

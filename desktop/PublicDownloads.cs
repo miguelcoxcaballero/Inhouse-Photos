@@ -47,6 +47,55 @@ namespace InhousePhotos {
       {"vincular.css","89ab00f55411a2365676a09a398695dd2bd8e7e54543bb72fc678ddc08e0831b"},
       {"vincular.js","a6c20b7d187d7b0f14860cf07cb40427eb6a9a8771c686380d682dfb30b8b744"}
     };
+    // Stock portal text shipped before the new layout (19e6b9f) and through
+    // manager 3.1.114 (ac7ae1f). A restored PC may have lost its local receipt.
+    // Fingerprint each whole file. Only CRLF and the release numbers populated
+    // by the manager vary across otherwise identical installations.
+    static readonly Dictionary<string,string[]> PreviousPortal=new Dictionary<string,string[]>(StringComparer.Ordinal) {
+      {"index.html",new[]{"05cae2bd8b2789f931bc896d65698eab34abca38e5540c1ad95a2616c0424331",
+                   "37a8d7a0a457d3865d0032e1bc8fde32052018569d80155cbd241bdcbe4b450d"}},
+      {"servidor/index.html",new[]{"ca8ba9ccf79fda2da68c40f505d313bd8f980c8641dd9afb41ae1be35021ecd3"}},
+      {"servidor/usb.js",new[]{"4a10587d505b2b454f2a37cfa67fe905b4662d8772021cc951ef98f66b9284dc"}},
+      {"downloads.js",new[]{"9e21e6b5ba8549edc7316219f0b579b03ed75a4de0998a3e8db2b014925330c4",
+                   "ff01cc779f77e92d0d3cf5f5c43b7d69bdb6b9ab9fa8e029f0e2c056b0f772cc"}},
+      {"style.css",new[]{"4e01f3368c40441fd4220fbe39667a36b6cb8bf2dc54b1005820c03b3b4116f6",
+                   "dbda9edad8a170cd765aa0d513e663e8d9f287f85100985441c220480162b736"}},
+      {"privacidad/index.html",new[]{"23375d1a264d03ab93266fee88c054b113d4f85cd10ce6e4563caac0b1eaf366",
+                   "54410f92887638f2d4e8421b52a688166138f31bc493ca0b045863acc9b96b77"}},
+      {"mark.svg",new[]{"d44b84e5d1d29940e1343e0cbbb9dd8f5f2acf70b9e1eb7d9d05ffa2e76724e3",
+                   "f194f2a935242a504509ce0dfa6d5b906823df9979658a0810269c3667a9b706"}}
+    };
+    internal static bool KnownTemplate(string relative,byte[] bytes) {
+      if(bytes==null||bytes.Length==0||bytes.Length>65536)return false;
+      string original;string[] known;
+      OriginalHashes.TryGetValue(relative,out original);
+      PreviousPortal.TryGetValue(relative,out known);
+      if(original==null&&known==null)return false;
+      string text;
+      try{text=new UTF8Encoding(false,true).GetString(bytes).Replace("\r\n","\n");}
+      catch(DecoderFallbackException){return false;}
+      if(original!=null&&Digest(Encoding.UTF8.GetBytes(text))==original)return true;
+      if(known==null)return false;
+      if(relative=="index.html"||relative=="servidor/index.html") {
+        const string version=@"[0-9]+\.[0-9]+\.[0-9]+";
+        text=Regex.Replace(text,@"(data-version=""|Versión )"+version,"$1*");
+        text=Regex.Replace(text,"("+Regex.Escape(Repository)+"(?:server-)?v)"+version+@"(?:-[a-zA-Z0-9._-]+)?/","$1*/");
+      }
+      return known.Contains(Digest(Encoding.UTF8.GetBytes(text)));
+    }
+    static async Task<bool> PreviousStockFile(string id,string relative,string current) {
+      if(!OriginalHashes.ContainsKey(relative)&&!PreviousPortal.ContainsKey(relative))return false;
+      // Use ASCII on the Docker console regardless of the user's Windows code
+      // page. Read only bounded, known public paths. The final write verifies
+      // the exact original byte digest a second time before replacing it.
+      var value=await Shell(id,SafeTarget+
+        "if [ -f \"$1\" ] && [ $(wc -c < \"$1\") -le 65536 ]; then base64 < \"$1\"; fi",Root+"/"+relative);
+      if(string.IsNullOrWhiteSpace(value))return false;
+      try {
+        var bytes=Convert.FromBase64String(value);
+        return Digest(bytes)==current&&KnownTemplate(relative,bytes);
+      } catch(FormatException){return false;}
+    }
     internal static readonly string[] OwnedFiles={"index.html","style.css","mark.svg","recuerdos.webp","photos.woff2","OFL.txt","photos.js","downloads.js","download-catalogue.js","privacidad/index.html","servidor/index.html","servidor/usb.css","servidor/usb.js","vincular.html","vincular.css","vincular.js"};
     static readonly SemaphoreSlim Gate=new SemaphoreSlim(1,1);
     static string lastKey;
@@ -310,6 +359,7 @@ namespace InhousePhotos {
             if(!recognised&&relative=="download-catalogue.js") {
               try{ParseCatalogue(await ReadPublicFile(caddy.Id,relative,16384));recognised=true;}catch(IOException){}
             }
+            if(!recognised)recognised=await PreviousStockFile(caddy.Id,relative,current);
             if(!recognised){preserved++;continue;}
           }
           if(current!=""&&relative.EndsWith(".html",StringComparison.Ordinal)) {

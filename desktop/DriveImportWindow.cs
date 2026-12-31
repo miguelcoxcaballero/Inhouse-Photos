@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Shell;
 
 namespace InhousePhotos {
   public sealed partial class ImportWindow {
@@ -31,7 +32,11 @@ namespace InhousePhotos {
       });
     }
     void MountedDriveGuide(string error=null,string home=null,bool manual=false) {
-      Heading("Google Drive",home==null?"Inicia sesión en Drive para ordenadores con la cuenta de Google Fotos.":
+      // Identify the selected account's volume without printing a profile
+      // path or email. A custom sync root can be on the system drive.
+      var root=home==null?null:Path.GetPathRoot(home);
+      var drive=root!=null&&root.Length>=2&&root[1]==':'?" ("+root.Substring(0,2)+")":"";
+      Heading("Google Drive"+drive,home==null?"Inicia sesión en Drive para ordenadores con la cuenta de Google Fotos.":
         "En Google Takeout, elige «Añadir a Drive» y pulsa «Crear exportación».");
       if(home==null)Choice(body,"Instalar Drive",InstallDrive,"Primary","external");
       else Choice(body,"Crear e importar",()=>StartMounted(home,manual),"Primary","external");
@@ -100,8 +105,7 @@ namespace InhousePhotos {
           },token);
           token.ThrowIfCancellationRequested();
           Open(GooglePhotos.TakeoutUrl);
-          Busy("Esperando la copia de Google. Puedes minimizar esta ventana.");
-          Choice(body,"Ver Google Takeout",()=>SafeOpen(GooglePhotos.TakeoutUrl),"Link","external");
+          WaitingForGoogle();
           var until=DateTime.UtcNow.AddDays(7);
           while(DateTime.UtcNow<until) {
             var paths=await Task.Run(()=>{
@@ -165,6 +169,7 @@ namespace InhousePhotos {
       Dispatcher.Invoke(()=>{
         if(operation==null||operation.IsCancellationRequested)return;
         meter.IsIndeterminate=false;meter.Maximum=batch.Bytes;meter.Value=downloaded;
+        Taskbar(TaskbarItemProgressState.Normal,meter.Value/batch.Bytes);
         status.Text="ZIP "+part+" de "+batch.Files.Length+" · "+Backend.Size(downloaded)+" de "+Backend.Size(batch.Bytes);
       });
     }
@@ -193,13 +198,18 @@ namespace InhousePhotos {
       Dispatcher.Invoke(()=>{
         if(token.IsCancellationRequested)return;
         meter.IsIndeterminate=true;
+        Taskbar(TaskbarItemProgressState.Indeterminate);
         status.Text=n<0?"Esperando conexión…":n==0?"Google puede tardar varias horas.":"Comprobando "+ZipCount(n)+"…";
       });
     }
 
+    void WaitingForGoogle() {
+      Busy("Puedes minimizar esta ventana mientras llega la copia.");
+      status.Text="Esperando a Google…";
+      Choice(body,"Ver mis exportaciones",()=>SafeOpen("https://takeout.google.com/manage"),"Link","external");
+    }
     async Task<DriveBatch> WaitForDrive(GooglePhotos drive,DriveBatch previous,CancellationToken token,bool sameExport=false) {
-      Busy("Esperando la copia de Google. Puedes minimizar esta ventana.");
-      Choice(body,"Ver Google Takeout",()=>SafeOpen(GooglePhotos.TakeoutUrl),"Link","external");
+      WaitingForGoogle();
       return await drive.WaitForTakeout(previous,n=>ShowWaiting(n,token),token,sameExport);
     }
 
