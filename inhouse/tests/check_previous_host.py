@@ -12,22 +12,27 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from inhouse.photos import Git, INHOUSE, Problem, compare, digest, read_lock  # noqa: E402
+from inhouse.photos import Git, INHOUSE, UPSTREAM, Problem, compare, digest, read_lock  # noqa: E402
 
 HOSTS = {
     "1.0.5": "6982d2cc2272c0ad7915cbccaab4810fb017754d",
     "1.0.6": "10c4759710fb8a57ca283bb4e734d10f264f555e",
     "1.0.7": "39d4b1847c27ad0cc828e79fe2089e34340cb5f1",
+    "1.0.8": "0dae6fef9a4b1a762c6174fdd6809620f1811ec6",
 }
 
 
-def check(repo, version, revision, plugin, core, stage):
+def check(repo, version, revision, plugin, stage):
     host = json.loads(repo.run("show", revision + ":inhouse/versions.json").stdout)
-    if host["core"] != core or host["plugin"]["version"] != version:
+    # A new main-branch core pin must never move an older host's core.
+    core = host["core"]
+    repo.release(UPSTREAM, "v" + core["version"], core["commit"])
+    if host["plugin"]["version"] != version:
         raise Problem("This fixture must update only the extension")
     output = stage / "proposal"
     subprocess.run([sys.executable, "inhouse/photos.py", "propose", str(output), "--source", revision,
-                    "--plugin-ref", plugin, "--offline"], cwd=ROOT, check=True)
+                    "--core", core["version"], "--core-ref", core["commit"], "--plugin-ref", plugin,
+                    "--offline"], cwd=ROOT, check=True)
     plan = json.loads((output / "upgrade.json").read_bytes())
     patch = (output / "upgrade.patch").read_bytes()
     target = plan["components"]
@@ -56,7 +61,7 @@ def check(repo, version, revision, plugin, core, stage):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--plugin-ref", help="Test a local candidate before publishing its tag")
-    parser.add_argument("--offline", action="store_true", help="Require all three historical commits locally")
+    parser.add_argument("--offline", action="store_true", help="Require all historical commits locally")
     args = parser.parse_args()
     repo = Git(ROOT, args.offline)
     lock = read_lock(ROOT / "inhouse/versions.json")
@@ -69,7 +74,7 @@ def main():
         repo.run("fetch", "--no-tags", "--depth=1", "--no-write-fetch-head", INHOUSE, *missing)
     for version, revision in HOSTS.items():
         with tempfile.TemporaryDirectory(prefix="inhouse-host-") as stage:
-            check(repo, version, revision, plugin, lock["core"], Path(stage).resolve())
+            check(repo, version, revision, plugin, Path(stage).resolve())
 
 
 if __name__ == "__main__":

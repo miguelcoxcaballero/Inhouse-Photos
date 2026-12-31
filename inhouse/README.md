@@ -44,7 +44,7 @@ git diff --cached --stat
 
 Comprueba el código, las migraciones y los límites de los canales antes de confirmar el cambio. Tras confirmarlo ejecuta `python3 inhouse/photos.py verify` y las pruebas de plataforma. `propose` actualiza el archivo de versiones en el parche, conserva los artefactos y catálogos de publicación y no publica nada por sí mismo.
 
-Para repetir las pruebas de compatibilidad con los repositorios 1.0.5 a 1.0.7, ejecuta `python3 inhouse/tests/check_previous_host.py` tras `verify`. Necesitas Node y el SDK de .NET 8. El comando ensaya los parches en índices temporales, compila los proyectos de importación originales y comprueba las descargas. Si los tres commits ya están disponibles, añade `--offline`.
+Para repetir las pruebas de compatibilidad con los repositorios 1.0.5 a 1.0.8, ejecuta `python3 inhouse/tests/check_previous_host.py` tras `verify`. Necesitas Node y el SDK de .NET 8. Cada proyecto conserva su propia revisión de Immich. El comando ensaya los parches en índices temporales, compila los proyectos de importación originales y comprueba las descargas. Si ya tienes las revisiones, añade `--offline`.
 
 ## Resolver una actualización de Immich
 

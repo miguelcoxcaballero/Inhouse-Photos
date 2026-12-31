@@ -2,6 +2,10 @@
 
 Ejecuta los comandos desde la raíz del proyecto. Los archivos de prueba se generan en carpetas temporales. Las pruebas simulan los servicios de Google y no acceden a cuentas personales.
 
+## Conexión en el navegador
+
+Con Python, Playwright, Chromium o Chrome, .NET 8 y Node, ejecuta `python3 .github/scripts/verify_google_return.py`. Comprueba en una pestaña temporal la conexión de toda la biblioteca, la elección de fotos y la cancelación de Google. La prueba usa el mismo módulo de Inhouse y la página local de la aplicación. Las respuestas de Google se simulan dentro del navegador. El único tráfico permitido por la prueba es el del servidor local.
+
 ## Lectura de una biblioteca grande
 
 Con .NET 8 y Node.js, ejecuta
