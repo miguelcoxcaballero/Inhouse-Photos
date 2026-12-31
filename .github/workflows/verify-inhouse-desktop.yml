@@ -39,6 +39,7 @@ jobs:
             if (!$process.WaitForExit(60000) -or $process.ExitCode -ne 0) { throw "Failed $arguments ($($process.ExitCode))" }
           }
           Check-Window $app '--self-test'
+          Check-Window $app '--verify-fonts'
           Check-Window $setup '--verify-payload'
           New-Item -ItemType Directory -Path previews | Out-Null
           Check-Window $app '--render-installer-preview previews/installer.png'
@@ -81,7 +82,7 @@ jobs:
           retention-days: 7
 
   screenshots:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish_previews
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/qa/photos-desktop-preview' && inputs.publish_previews
     needs: desktop
     runs-on: ubuntu-24.04
     timeout-minutes: 6
@@ -98,7 +99,7 @@ jobs:
           set -euo pipefail
           folder=docs/screenshots/windows
           mkdir -p "$folder"
-          for view in Inicio start installer import takeout update; do
+          for view in Inicio start installer import takeout update browser Conectar QR Configuración Discos Protección Migracion CopiaEnCurso; do
             file="$RUNNER_TEMP/photos-ui/$view.png"
             test "$(file --brief --mime-type "$file")" = image/png
             cp "$file" "$folder/$view.png"
@@ -108,4 +109,4 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git commit -m 'Update Inhouse Photos Windows demo screenshots from the verified build'
-          git push origin HEAD:refs/heads/main
+          git push origin HEAD:refs/heads/qa/photos-desktop-preview
