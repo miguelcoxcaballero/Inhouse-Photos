@@ -31,7 +31,7 @@
     "services": 24,
     "translations": 70,
     "web": 58,
-    "windows": 107
+    "windows": 109
   },
   "files": [
     {
@@ -112,7 +112,7 @@
     {
       "mode": "100644",
       "path": "desktop/ImportWindow.cs",
-      "sha256": "2c2e6697d1cd55de319d368a3c73f455a9c025b0254f45dacd63f72ce8f845f3"
+      "sha256": "0fdaa585fdaf6b2ac66f8b07ef16806f689784287cb01708a6f340fd6b4bf672"
     },
     {
       "mode": "100644",
@@ -127,7 +127,7 @@
     {
       "mode": "100644",
       "path": "desktop/ManagedServer.cs",
-      "sha256": "a1aa4f6fbb1e962ec0356b5912946b1dce61f29b91e29dcb206c0da9016b4a49"
+      "sha256": "f5dbbf301eb1acf5d743264a565b0b44de5976af5cee6e69bfb48fbb015ec398"
     },
     {
       "mode": "100644",
@@ -182,7 +182,7 @@
     {
       "mode": "100644",
       "path": "desktop/README.md",
-      "sha256": "822ca070389accf6123d72865f3ddf3ed2e76015ea140c3e70dfacf791e23a6f"
+      "sha256": "bd7057b3c466f8ae2b14d4c87c1ffb1215f5e51705ec9e70425246d2ce08258b"
     },
     {
       "mode": "100644",
@@ -288,6 +288,11 @@
       "mode": "100644",
       "path": "desktop/RELEASE-3.1.112.md",
       "sha256": "91174ecd2d68e9bb3f216ea98ec5f943b8434d57bd9235ddfdf36fec9e25dac8"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/RELEASE-3.1.113.md",
+      "sha256": "742ac46c87867a828fbd39f1ef26c9583d817e70af62653152e12052aa97af9e"
     },
     {
       "mode": "100644",
@@ -417,7 +422,7 @@
     {
       "mode": "100644",
       "path": "desktop/ServerApp.cs",
-      "sha256": "3d019ea1f4d04bcd6e8926193dfc2aa3b79ad4aed6876c15be24924a7a48ec08"
+      "sha256": "884342e425186e133881fd4e399edee3d0bdb771e8621ed295a5f22861c574f9"
     },
     {
       "mode": "100644",
@@ -442,7 +447,7 @@
     {
       "mode": "100644",
       "path": "desktop/Takeout.cs",
-      "sha256": "07080c506e43d26c7b96fe8c422896dd7e07ce8a32390fb4c8d65a7774e6289d"
+      "sha256": "affb29f36a883e9f16b8f907d4d56027ce9a206fe4bc57fcf604ee1b4b05dc5e"
     },
     {
       "mode": "100644",
@@ -567,7 +572,12 @@
     {
       "mode": "100644",
       "path": "desktop/tests/PhotoImports/Program.cs",
-      "sha256": "6bf7879aa95a8b3d78a2078aa7649485f6b4e38ed19ed9c74f291458196a0d8e"
+      "sha256": "0f6453e7d27f7cecea86e589ca137d0eefd31466410857342ace9045b364131e"
+    },
+    {
+      "mode": "100644",
+      "path": "desktop/tests/PhotoImports/TakeoutChecks.cs",
+      "sha256": "a09f8684cca5358b6d247b9d5619341b297fb5060a4682d245da9f2ec059545c"
     },
     {
       "mode": "100644",
@@ -577,7 +587,7 @@
     {
       "mode": "100644",
       "path": "desktop/verify-windows-release.ps1",
-      "sha256": "83f4c81b9e28ec6159fc6341944563af271cad3ffd820033326c646c414e1e82"
+      "sha256": "104212b5c81ae91a250bafd7561e3ef86e2768f5063e1c43dd85f448028277ab"
     },
     {
       "mode": "100644",
@@ -2401,7 +2411,7 @@
     "web/src/routes/admin/system-settings/NewVersionCheckSettings.svelte",
     "web/static/feature-panel.png"
   ],
-  "source": "f6216aa562a0e5d902447a300036b20ed66fc646",
-  "tree": "98e31323863d3061e98819a56b6e3cda09c31bff",
-  "version": "1.0.2"
+  "source": "2dec29acb79306c3d2d1d151614c1393768cfd5d",
+  "tree": "2b9c899c02d87b8699b1ff64c98c89e0766e5edf",
+  "version": "1.0.3"
 }

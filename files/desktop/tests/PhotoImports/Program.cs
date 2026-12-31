@@ -89,6 +89,7 @@ static partial class Tests {
   static async Task Main(string[] args) {
     var root=Directory.CreateTempSubdirectory("photos-import-").FullName;
     try {
+      await TakeoutChecks(root);
       var a=Path.Combine(root,"parte-01.zip");var b=Path.Combine(root,"parte-02.zip");
       const string dir="Takeout/Google Fotos/Vacaciones/";
       Part(a,(dir+"playa(1).jpg","original bytes"),(dir+"metadata.json","{\"title\":\"Vacaciones\",\"description\":\"Marzo\"}"),
