@@ -119,7 +119,7 @@ def batch_files(directory):
     media.mkdir()
     ffmpeg = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-f", "lavfi",
               "-i", "testsrc=size=128x96:rate=10", "-threads", "1"]
-    subprocess.run([*ffmpeg, "-frames:v", "209", "-q:v", "2", "sample-%03d.jpg"],
+    subprocess.run([*ffmpeg, "-frames:v", "211", "-q:v", "2", "sample-%03d.jpg"],
                    cwd=media, check=True, timeout=30)
     subprocess.run([*ffmpeg, "-t", "1", "-pix_fmt", "yuv420p", "-an", "sample.mp4"],
                    cwd=media, check=True, timeout=30)

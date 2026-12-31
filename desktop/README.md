@@ -23,6 +23,15 @@ phone. The page supports expiry and cancellation. Manual address-and-password
 connection remains available under a secondary disclosure. New-server setup
 stores its already-verified admin session for this flow when possible.
 
+## Manager 3.1.114
+
+The manager keeps the verified server runtime at 3.1.113. Google Drive for desktop
+can be installed from the official Google website. After installation the manager
+checks for a single standard mount and asks before starting a new import.
+Individual downloads and downloaded ZIPs can be selected without a Google Cloud
+client. The Windows file dialog passes only the chosen files to the importer.
+[Google Photos import guide](GOOGLE.md)
+
 ## Manager 3.1.113
 
 Quick setup uses a fresh child directory and an automatically generated local

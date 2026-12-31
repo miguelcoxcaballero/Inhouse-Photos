@@ -24,6 +24,35 @@ internal static class LibraryBatch
 
   public static async Task Verify(string media, string scratch, DesktopClient config, HttpClient http, ImmichImports library)
   {
+    var single = Path.Combine(scratch, "Un día.jpg");
+    var zipped = Path.Combine(scratch, "Fotos seleccionadas.zip");
+    var singleData = File.ReadAllBytes(Path.Combine(media, "sample-210.jpg"));
+    var zippedData = File.ReadAllBytes(Path.Combine(media, "sample-211.jpg"));
+    File.WriteAllBytes(single, singleData);
+    var stampSingle = DateTimeOffset.FromUnixTimeSeconds(FirstTimestamp - 120);
+    File.SetLastWriteTimeUtc(single, stampSingle.UtcDateTime);
+    using (var zip = ZipFile.Open(zipped, ZipArchiveMode.Create))
+      Entry(zip, "Selección/Árbol.jpg", zippedData);
+    using (var manual = Takeout.Selection(new[] { single, zipped }, default))
+    {
+      var local = new ImportReport();
+      await library.FromTakeout(manual, local, null, default);
+      Check(local.Imported == 2 && local.Completed == 2 && local.Failures == 0 && local.Albums == 0,
+        "Only the requested single photo and browser ZIP were imported");
+      using var search = await http.PostAsJsonAsync("api/search/metadata", new { size = 20 });
+      search.EnsureSuccessStatusCode();
+      var files = (await search.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("assets").GetProperty("items");
+      foreach (var (filename, data) in new[] { ("Un día.jpg", singleData), ("Árbol.jpg", zippedData) })
+      {
+        var item = files.EnumerateArray().Single(row => row.GetProperty("originalFileName").GetString() == filename);
+        if (filename == "Un día.jpg")
+          Check(item.GetProperty("fileCreatedAt").GetDateTimeOffset() == stampSingle,
+            "An individual download retains its timestamp when no EXIF is available");
+        var bytes = await http.GetByteArrayAsync("api/assets/" + item.GetProperty("id").GetString() + "/original");
+        Check(data.SequenceEqual(bytes), "Original bytes for " + filename);
+      }
+    }
+
     // The library accepts 200 item IDs at a time. Cross the boundary using
     // distinct originals, a second copy, and sidecars in separate parts.
     var originals = new Dictionary<string, (byte[] bytes, long stamp)>();

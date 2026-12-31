@@ -21,7 +21,7 @@ En Windows, pulsa **Importar → Toda la biblioteca**.
 - **Conectar con Google** abre la importación desde Drive. En [Takeout](https://takeout.google.com/settings/takeout/custom/photos) elige **Añadir a Drive**. Con [Drive para ordenadores](desktop/GOOGLE.md) pulsa **Crear e importar** y deja Fotos abierto. Si ya tienes la copia, puedes buscarla en Drive.
 - **Usar archivos ZIP** permite importar la copia desde Descargas, otro disco o una carpeta.
 
-Para traer solo algunas fotos, usa **Elegir fotos y vídeos**. Las tres vías conservan los originales en Google.
+Para traer solo algunas fotos, pulsa **Elegir fotos y vídeos → Abrir Google Fotos**. Descarga tu selección y vuelve a **Elegir archivos**. Si usas la conexión directa, puedes elegir las fotos en el selector de Google. Los originales se quedan en Google.
 
 ## Immich y el complemento de Inhouse
 

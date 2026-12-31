@@ -60,5 +60,29 @@ static partial class Tests {
     using var numbered=Takeout.Scan(new[]{product},default);
     Check(numbered.Photos.Count==2&&numbered.Matched==1&&numbered.Photos.Single(x=>x.Name=="playa.jpg").Metadata().Taken==null,
           "a duplicate's unnumbered title cannot change the original's date");
+
+    var file=Item("Viaje de Ana.jpg");
+    File.WriteAllText(file,"download");
+    var archive=Item("Photos-001.zip");
+    Part(archive,("Viaje de Ana.jpg","archived"),("Viaje de Ana.jpg.supplemental-metadata.json",Json),
+                 ("Verano.mp4","video"),("Takeout/Drive/otro.jpg","unrelated"));
+    using(var selection=Takeout.Selection(new[]{file,archive,file,archive},default)) {
+      Check(selection.Photos.Count==3&&selection.Matched==1&&selection.Bytes==21,
+        "explicit individual photo plus a ZIP of selected photos and videos, without unselected downloads");
+      Check(selection.Photos.Count(x=>x.Name=="Viaje de Ana.jpg"&&x.Metadata().Taken!=null)==1,
+        "ZIP sidecar cannot change a separate file with the same name");
+      var local=selection.Photos.Single(x=>x.Name=="Viaje de Ana.jpg"&&x.Metadata().Taken==null);
+      using(var stream=new StreamReader(local.Open()))Check(stream.ReadToEnd()=="download","open exactly the chosen file");
+      File.WriteAllText(file,"changed after confirmation");
+      await Expect<IOException>(()=>Task.FromResult(local.Open()),"decline changed download");
+    }
+    Check(Takeout.SelectionFilter.Contains("*.zip")&&Takeout.SelectionFilter.Contains("*.mp4")&&
+      Takeout.SelectionFilter.Contains("*.heic")&&!Takeout.SelectionFilter.Contains("*.*"),"file picker only offers supported downloads");
+    var invalid=Item("documento.txt"); File.WriteAllText(invalid,"unrelated");
+    foreach(var name in new[]{folder,invalid,Item("missing.jpg")})
+      await Expect<IOException>(()=>Task.FromResult(Takeout.Selection(new[]{name},default)),"no folder, unrelated file or missing selection");
+    await Expect<OperationCanceledException>(()=>Task.FromResult(Takeout.Selection(new[]{file},new CancellationToken(true))),
+      "cancel explicit file selection");
+    await Expect<IOException>(()=>Task.FromResult(Takeout.Scan(new[]{file},default,requirePhotos:true)),"whole Drive mode refuses loose media");
   }
 }

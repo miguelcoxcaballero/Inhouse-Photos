@@ -44,6 +44,8 @@ jobs:
           New-Item -ItemType Directory -Path previews | Out-Null
           Check-Window $app '--render-installer-preview previews/installer.png'
           Check-Window $app '--render-import-preview previews/import.png'
+          Check-Window $app '--render-choice-preview previews/choice.png'
+          Check-Window $app '--render-downloaded-preview previews/downloaded.png'
           Check-Window $app '--render-whole-preview previews/whole.png'
           Check-Window $app '--render-drive-preview previews/drive.png'
           Check-Window $app '--render-drivepc-preview previews/drivepc.png'
@@ -53,7 +55,7 @@ jobs:
           Check-Window $app '--render-browser-preview previews/browser.png'
           Check-Window $app '--render-setup-preview previews/setup.png 0'
           Check-Window $app '--render-preview previews/start.png'
-          foreach ($page in @('Inicio','Migracion','Conectar','Discos','Configuración','Protección','QR','CopiaEnCurso')) {
+          foreach ($page in @('Inicio','Nueva','Migracion','Conectar','Discos','Configuración','Protección','QR','CopiaEnCurso')) {
             Check-Window $app "--render-preview previews/$page.png $page 1080 760"
           }
           Check-Window $app '--render-preview previews/small.png Inicio 800 600'
@@ -103,7 +105,7 @@ jobs:
           set -euo pipefail
           folder=docs/screenshots/windows
           mkdir -p "$folder"
-          for view in Inicio start installer import whole drive drivepc mounted takeout update browser Conectar QR Configuración Discos Protección Migracion CopiaEnCurso; do
+          for view in Inicio Nueva start installer import choice downloaded whole drive drivepc mounted takeout update browser Conectar QR Configuración Discos Protección Migracion CopiaEnCurso; do
             file="$RUNNER_TEMP/photos-ui/$view.png"
             test "$(file --brief --mime-type "$file")" = image/png
             cp "$file" "$folder/$view.png"

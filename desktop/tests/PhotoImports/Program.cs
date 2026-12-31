@@ -33,6 +33,7 @@ static partial class Tests {
 
   sealed class LibraryApi:HttpMessageHandler {
     public int Uploaded,Created,Added;
+    public string Statistics="{}";
     public bool Shared,SignIn,Redirect,FromGoogle;
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken token) {
       Check(request.RequestUri.GetLeftPart(UriPartial.Authority)==Library,"library requests stay local");
@@ -42,6 +43,10 @@ static partial class Tests {
       if(SignIn)return new HttpResponseMessage(HttpStatusCode.Unauthorized);
       if(Redirect)return new HttpResponseMessage(HttpStatusCode.Found);
       string album="{\"id\":\""+AlbumId+"\",\"albumName\":\"Vacaciones\",\"shared\":"+(Shared?"true":"false")+",\"hasSharedLink\":false}";
+      if(request.Method==HttpMethod.Get&&path=="/api/assets/statistics") {
+        Check(request.RequestUri.Query=="?isTrashed=false","home excludes trash and requests no personal files");
+        return Response(Statistics);
+      }
       if(request.Method==HttpMethod.Get&&path=="/api/users/me")return Response("{\"id\":\""+UserId+"\",\"email\":\"local@example.test\"}");
       if(request.Method==HttpMethod.Get&&path=="/api/albums/"+AlbumId)return Response(album);
       if(request.Method==HttpMethod.Post&&path=="/api/albums") {
@@ -117,6 +122,13 @@ static partial class Tests {
         long available=long.MaxValue;
         using var client=new ImmichImports(Library,"test-session","local",root,()=>available,api);
         Check(await client.VerifyAccount(default)=="local@example.test","verify local account");
+        Check(await client.HasPhotos(default)==null,"missing statistics do not imply a backup");
+        api.Statistics="{\"total\":-1}";
+        Check(await client.HasPhotos(default)==null,"invalid counts leave the home page neutral");
+        api.Statistics="{\"total\":0}";
+        Check(await client.HasPhotos(default)==false,"new library offers phone setup");
+        api.Statistics="{\"total\":1}";
+        Check(await client.HasPhotos(default)==true,"only a populated account shows the stored-photos message");
         var report=new ImportReport();
         await client.FromTakeout(index,report,null,default);
         Check(report.Imported==1&&report.Duplicates==1&&report.Albums==1&&api.Created==1,"server dedup and album assignment");

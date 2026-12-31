@@ -44,6 +44,7 @@ try
   using var client = new ImmichImports(address, access, temp.FullName, Path.Combine(temp.FullName, "albums"), () => long.MaxValue);
   var status = await client.VerifyAccount(CancellationToken.None);
   Check(status == email, "Local account verified");
+  Check(await client.HasPhotos(default) == false, "New empty library never claims to contain photos");
   var original = File.ReadAllBytes(args[1]);
   var a = Path.Combine(temp.FullName, "takeout-20260815T134520Z-1-001.zip");
   var b = Path.Combine(temp.FullName, "takeout-20260815T134520Z-1-002.zip");
@@ -92,6 +93,7 @@ try
     await drive.Finish();
   }
   Check(!Directory.EnumerateFiles(temp.FullName, "*.tmp").Any(), "Temporary Drive ZIPs removed");
+  Check(await client.HasPhotos(default) == true, "The first Drive import activates the saved-photos status");
   // A standard Drive for desktop mount can deliver the metadata after the
   // media, without any application OAuth configuration or a pre-existing folder.
   var opened = new DateTime(2026, 8, 15, 13, 44, 0, DateTimeKind.Utc);
