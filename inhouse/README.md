@@ -28,7 +28,7 @@ Si tu repositorio contiene Inhouse 1.0.5, 1.0.6 o 1.0.7, actualiza primero la he
 En estos ejemplos reemplaza la versión por una publicación disponible. Cada comando mantiene el otro componente fijado. La opción `--plugin-ref` admite el commit local de una nueva versión todavía en pruebas.
 
 ```sh
-python3 inhouse/photos.py propose ../cambio-inhouse --plugin 1.0.8
+python3 inhouse/photos.py propose ../cambio-inhouse --plugin 1.0.9
 python3 inhouse/photos.py propose ../cambio-immich --core 3.2.0
 ```
 
@@ -61,7 +61,7 @@ Immich 3.2.0 es una prueba real de este límite. La primera edición del complem
 Después de probar y confirmar los cambios en el producto, exporta un directorio nuevo. `export` compara las fuentes confirmadas con la versión oficial indicada, comprueba los SHA-256 y exige que la reconstrucción sea idéntica al árbol esperado.
 
 ```sh
-python3 inhouse/photos.py export ../paquete-inhouse --version 1.0.9
+python3 inhouse/photos.py export ../paquete-inhouse --version 1.0.10
 python3 inhouse/photos.py verify --package ../paquete-inhouse
 ```
 
@@ -70,7 +70,7 @@ Para cambiar la base de autoría, añade `--core X.Y.Z` a ambos comandos. Para e
 Prueba el commit recién creado con `--plugin-ref`, crea una nueva etiqueta inmutable, publica primero la rama y la etiqueta, y fija esa revisión en el producto. Para un complemento ya publicado usa lo siguiente.
 
 ```sh
-python3 inhouse/photos.py pin --plugin 1.0.8
+python3 inhouse/photos.py pin --plugin 1.0.9
 python3 inhouse/photos.py verify
 ```
 
