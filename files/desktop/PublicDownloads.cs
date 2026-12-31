@@ -44,7 +44,7 @@ namespace InhousePhotos {
       {"servidor/usb.css","90b4b1a5650c3d956bc8d71f49a624a382cfc4e82dc3d32b1c7e1a07a3993e4d"},
       {"servidor/usb.js","9c0b3915bfe0f0d865ca766c3bca579e16fa38e6395cc3111b676db858a31f79"}
     };
-    internal static readonly string[] OwnedFiles={"index.html","style.css","mark.svg","recuerdos.webp","downloads.js","download-catalogue.js","privacidad/index.html","servidor/index.html","servidor/usb.css","servidor/usb.js"};
+    internal static readonly string[] OwnedFiles={"index.html","style.css","mark.svg","recuerdos.webp","photos.woff2","OFL.txt","photos.js","downloads.js","download-catalogue.js","privacidad/index.html","servidor/index.html","servidor/usb.css","servidor/usb.js"};
     static readonly SemaphoreSlim Gate=new SemaphoreSlim(1,1);
     static string lastKey;
     static DateTime nextCheckUtc=DateTime.MinValue;

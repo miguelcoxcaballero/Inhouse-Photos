@@ -1,6 +1,10 @@
 import 'dart:convert';
 
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:immich_mobile/constants/locales.dart';
+import 'package:immich_mobile/generated/codegen_loader.g.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:http/http.dart' as http;
@@ -8,12 +12,64 @@ import 'package:http/testing.dart';
 import 'package:immich_mobile/services/pairing.service.dart';
 import 'package:immich_mobile/widgets/forms/login/pairing_login.dart';
 
+Widget _localized({required Widget home, Locale locale = const Locale('en')}) {
+  return EasyLocalization(
+    supportedLocales: const [Locale('en'), Locale('es')],
+    path: translationsPath,
+    startLocale: locale,
+    saveLocale: false,
+    fallbackLocale: const Locale('en'),
+    useFallbackTranslations: true,
+    assetLoader: const CodegenLoader(),
+    child: Builder(
+      builder: (context) => MaterialApp(
+        locale: context.locale,
+        localizationsDelegates: context.localizationDelegates,
+        supportedLocales: context.supportedLocales,
+        home: home,
+      ),
+    ),
+  );
+}
+
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(() async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+      const MethodChannel('plugins.flutter.io/shared_preferences'),
+      (call) async => call.method == 'getAll' ? <String, Object>{} : true,
+    );
+    await EasyLocalization.ensureInitialized();
+  });
+
+  testWidgets('Spanish setup uses the same two actions as the Windows manager', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 640);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      ProviderScope(
+        child: _localized(
+          locale: const Locale('es'),
+          home: Scaffold(
+            body: PairingLogin(onManual: () {}, onRedeemed: (_, _) async {}),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('En el PC, pulsa «Conectar móvil».'), findsOneWidget);
+    expect(find.text('Escanear QR'), findsOneWidget);
+    expect(find.text('Usar contraseña'), findsOneWidget);
+    expect(find.byType(TextField), findsNothing);
+    expect(find.byType(FilledButton), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('QR scanning is primary and manual sign-in remains available', (tester) async {
     var manualSelected = false;
     await tester.pumpWidget(
       ProviderScope(
-        child: MaterialApp(
+        child: _localized(
           home: Scaffold(
             body: PairingLogin(onManual: () => manualSelected = true, onRedeemed: (_, _) async {}),
           ),
@@ -21,9 +77,10 @@ void main() {
       ),
     );
 
+    await tester.pumpAndSettle();
     expect(find.text('Scan QR code'), findsOneWidget);
-    expect(find.text('Use server address and password instead'), findsOneWidget);
-    await tester.tap(find.text('Use server address and password instead'));
+    expect(find.text('Use a password'), findsOneWidget);
+    await tester.tap(find.text('Use a password'));
     expect(manualSelected, isTrue);
   });
 
@@ -34,14 +91,14 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [pendingPairingInviteProvider.overrideWith((ref) => invite)],
-        child: MaterialApp(
+        child: _localized(
           home: Scaffold(
             body: PairingLogin(onManual: () {}, onRedeemed: (_, _) async {}),
           ),
         ),
       ),
     );
-    await tester.pump();
+    await tester.pumpAndSettle();
 
     expect(find.text('Connect to this server?'), findsOneWidget);
     expect(find.text('https://photos.example.com'), findsOneWidget);
@@ -71,22 +128,23 @@ void main() {
           pendingPairingInviteProvider.overrideWith((ref) => invite),
           pairingServiceProvider.overrideWith((ref) => PairingService(client)),
         ],
-        child: MaterialApp(
+        child: _localized(
           home: Scaffold(
             body: PairingLogin(onManual: () {}, onRedeemed: (_, _) async {}),
           ),
         ),
       ),
     );
-    await tester.pump();
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Server: photos.example.com'), findsOneWidget);
-    expect(find.text('Computer: Chrome on Windows'), findsOneWidget);
-    expect(find.text('Account: Test Person (person@example.com)'), findsOneWidget);
+    expect(find.text('photos.example.com'), findsOneWidget);
+    expect(find.text('Chrome on Windows'), findsOneWidget);
+    expect(find.text('Test Person'), findsOneWidget);
+    expect(find.text('person@example.com'), findsOneWidget);
     expect(find.text('123456'), findsOneWidget);
-    expect(find.text('The codes match — approve'), findsOneWidget);
+    expect(find.text('Yes, connect'), findsOneWidget);
   });
 
   testWidgets('redeem hands the selected server origin to the auth callback', (tester) async {
@@ -122,7 +180,7 @@ void main() {
           pendingPairingInviteProvider.overrideWith((ref) => invite),
           pairingServiceProvider.overrideWith((ref) => PairingService(client)),
         ],
-        child: MaterialApp(
+        child: _localized(
           home: Scaffold(
             body: PairingLogin(
               onManual: () {},
@@ -135,10 +193,10 @@ void main() {
         ),
       ),
     );
-    await tester.pump();
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('The codes match — approve'));
+    await tester.tap(find.text('Yes, connect'));
     for (var index = 0; index < 5 && redeemedOrigin == null; index++) {
       await tester.pump(const Duration(milliseconds: 50));
     }

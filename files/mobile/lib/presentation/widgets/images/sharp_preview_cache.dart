@@ -2,6 +2,7 @@ import 'dart:collection';
 import 'dart:ui' as ui;
 
 import 'package:flutter/painting.dart';
+import 'package:flutter/rendering.dart' show CustomPainter;
 import 'package:immich_mobile/domain/models/asset/base_asset.model.dart';
 
 /// A zoom-independent cache of real thumbnail pixels, never ThumbHashes.
@@ -131,4 +132,14 @@ class SharpPreviewCache {
     _index.clear();
     _bytes = 0;
   }
+}
+
+class SharpPreviewPainter extends CustomPainter {
+  final SharpPreviewCell cell;
+  SharpPreviewPainter(this.cell);
+  @override
+  void paint(Canvas canvas, Size size) =>
+      canvas.drawImageRect(cell.image, cell.source, Offset.zero & size, Paint()..filterQuality = FilterQuality.low);
+  @override
+  bool shouldRepaint(covariant SharpPreviewPainter oldDelegate) => oldDelegate.cell != cell;
 }

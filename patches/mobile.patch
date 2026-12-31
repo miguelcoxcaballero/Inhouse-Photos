@@ -1192,6 +1192,62 @@ index 545a1edc5951ad7462ffb9c1048be1470e3e5a5f..dec94639679088dc5941df9b7543fb87
  
  import android.graphics.Bitmap
  import androidx.datastore.preferences.core.*
+diff --git a/mobile/android/app/src/main/res/drawable-night-v21/launch_background.xml b/mobile/android/app/src/main/res/drawable-night-v21/launch_background.xml
+index 3cc4948a1475412ddbf903bcc9b5daaf24a1d1ce..f1ef2d51ed0571baf49841c3603f719d7ec5cc13 100644
+--- a/mobile/android/app/src/main/res/drawable-night-v21/launch_background.xml
++++ b/mobile/android/app/src/main/res/drawable-night-v21/launch_background.xml
+@@ -1,8 +1,6 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+-    <item>
+-        <bitmap android:gravity="fill" android:src="@drawable/background"/>
+-    </item>
++    <item android:drawable="@color/window_background"/>
+     <item>
+         <bitmap android:gravity="center" android:src="@drawable/splash"/>
+     </item>
+diff --git a/mobile/android/app/src/main/res/drawable-night/launch_background.xml b/mobile/android/app/src/main/res/drawable-night/launch_background.xml
+index 3cc4948a1475412ddbf903bcc9b5daaf24a1d1ce..f1ef2d51ed0571baf49841c3603f719d7ec5cc13 100644
+--- a/mobile/android/app/src/main/res/drawable-night/launch_background.xml
++++ b/mobile/android/app/src/main/res/drawable-night/launch_background.xml
+@@ -1,8 +1,6 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+-    <item>
+-        <bitmap android:gravity="fill" android:src="@drawable/background"/>
+-    </item>
++    <item android:drawable="@color/window_background"/>
+     <item>
+         <bitmap android:gravity="center" android:src="@drawable/splash"/>
+     </item>
+diff --git a/mobile/android/app/src/main/res/drawable-v21/launch_background.xml b/mobile/android/app/src/main/res/drawable-v21/launch_background.xml
+index 3cc4948a1475412ddbf903bcc9b5daaf24a1d1ce..f1ef2d51ed0571baf49841c3603f719d7ec5cc13 100644
+--- a/mobile/android/app/src/main/res/drawable-v21/launch_background.xml
++++ b/mobile/android/app/src/main/res/drawable-v21/launch_background.xml
+@@ -1,8 +1,6 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+-    <item>
+-        <bitmap android:gravity="fill" android:src="@drawable/background"/>
+-    </item>
++    <item android:drawable="@color/window_background"/>
+     <item>
+         <bitmap android:gravity="center" android:src="@drawable/splash"/>
+     </item>
+diff --git a/mobile/android/app/src/main/res/drawable/launch_background.xml b/mobile/android/app/src/main/res/drawable/launch_background.xml
+index 3cc4948a1475412ddbf903bcc9b5daaf24a1d1ce..f1ef2d51ed0571baf49841c3603f719d7ec5cc13 100644
+--- a/mobile/android/app/src/main/res/drawable/launch_background.xml
++++ b/mobile/android/app/src/main/res/drawable/launch_background.xml
+@@ -1,8 +1,6 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+-    <item>
+-        <bitmap android:gravity="fill" android:src="@drawable/background"/>
+-    </item>
++    <item android:drawable="@color/window_background"/>
+     <item>
+         <bitmap android:gravity="center" android:src="@drawable/splash"/>
+     </item>
 diff --git a/mobile/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml b/mobile/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
 index f606c4d833f7c3c20e0451815701d79ea5d2c117..407dab1e310c339a26991a9384faa708a02c0dfd 100644
 --- a/mobile/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
@@ -1215,14 +1271,17 @@ index f606c4d833f7c3c20e0451815701d79ea5d2c117..407dab1e310c339a26991a9384faa708
 +  </monochrome>
  </adaptive-icon>
 diff --git a/mobile/android/app/src/main/res/values-night-v31/styles.xml b/mobile/android/app/src/main/res/values-night-v31/styles.xml
-index c4a573dfe2c57c5aba685fc1051e4afaed4f2ad8..f6a7d4e7affdb76ca13081939e9289800fa08df6 100644
+index c4a573dfe2c57c5aba685fc1051e4afaed4f2ad8..a0fc1634a8016226e759caffe7da0ad64a22d94d 100644
 --- a/mobile/android/app/src/main/res/values-night-v31/styles.xml
 +++ b/mobile/android/app/src/main/res/values-night-v31/styles.xml
-@@ -8,6 +8,7 @@
+@@ -6,8 +6,9 @@
+         <item name="android:windowFullscreen">false</item>
+         <item name="android:windowDrawsSystemBarBackgrounds">false</item>
          <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
-         <item name="android:windowSplashScreenBackground">#000000</item>
+-        <item name="android:windowSplashScreenBackground">#000000</item>
++        <item name="android:windowSplashScreenBackground">@color/window_background</item>
          <item name="android:windowSplashScreenAnimatedIcon">@drawable/android12splash</item>
-+        <item name="android:windowSplashScreenIconBackgroundColor">#000000</item>
++        <item name="android:windowSplashScreenIconBackgroundColor">@color/window_background</item>
      </style>
      <!-- Theme applied to the Android Window as soon as the process has started.
           This theme determines the color of the Android Window while your
@@ -1247,7 +1306,7 @@ index 5eb2eda186b9534c3c584ea1bcb0fac0d702ee1a..4f53988b5f4a87f7f1f643adc7aba7e2
      </style>
  </resources>
 diff --git a/mobile/android/app/src/main/res/values-v31/styles.xml b/mobile/android/app/src/main/res/values-v31/styles.xml
-index ddcdcc226a18f48afc898fbf8222122e14c9603f..d8e0cc298df8ee408669c117594bb6fb52217ae4 100644
+index ddcdcc226a18f48afc898fbf8222122e14c9603f..5a3f09519fc1deffd2ad02ca77f8535ac65163c4 100644
 --- a/mobile/android/app/src/main/res/values-v31/styles.xml
 +++ b/mobile/android/app/src/main/res/values-v31/styles.xml
 @@ -6,8 +6,9 @@
@@ -1255,9 +1314,9 @@ index ddcdcc226a18f48afc898fbf8222122e14c9603f..d8e0cc298df8ee408669c117594bb6fb
          <item name="android:windowDrawsSystemBarBackgrounds">false</item>
          <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
 -        <item name="android:windowSplashScreenBackground">#f6f8fe</item>
-+        <item name="android:windowSplashScreenBackground">#F5F5F0</item>
++        <item name="android:windowSplashScreenBackground">@color/window_background</item>
          <item name="android:windowSplashScreenAnimatedIcon">@drawable/android12splash</item>
-+        <item name="android:windowSplashScreenIconBackgroundColor">#F5F5F0</item>
++        <item name="android:windowSplashScreenIconBackgroundColor">@color/window_background</item>
      </style>
      <!-- Theme applied to the Android Window as soon as the process has started.
           This theme determines the color of the Android Window while your
@@ -1270,20 +1329,18 @@ index ddcdcc226a18f48afc898fbf8222122e14c9603f..d8e0cc298df8ee408669c117594bb6fb
      </style>
  </resources>
 diff --git a/mobile/android/app/src/main/res/values/colors.xml b/mobile/android/app/src/main/res/values/colors.xml
-index ab98328247383eda175623f4d6d1d11c7160ae29..83d3579dd9d67b0455886fafb93cf58758cf8fa2 100644
+index ab98328247383eda175623f4d6d1d11c7160ae29..6ed6893fcc74da8fe3e44773fa4ec095054ec315 100644
 --- a/mobile/android/app/src/main/res/values/colors.xml
 +++ b/mobile/android/app/src/main/res/values/colors.xml
-@@ -1,4 +1,8 @@
+@@ -1,4 +1,5 @@
  <?xml version="1.0" encoding="utf-8"?>
  <resources>
 -    <color name="ic_launcher_background">#ffffff</color>
-+    <!-- Shown behind the Flutter surface: any frame the app has not
-+         painted yet, and during window resizes. Must match the app's own
-+         dark surface, not the platform default, or a light system grey
-+         flashes through in light-mode system settings. -->
-+    <color name="window_background">#131313</color>
- </resources>
+-</resources>
 \ No newline at end of file
++    <!-- Match the Flutter first frame during the Android window handoff. -->
++    <color name="window_background">#FFFFFF</color>
++</resources>
 diff --git a/mobile/android/app/src/main/res/values/strings.xml b/mobile/android/app/src/main/res/values/strings.xml
 index d543e3311674b2eeff7f07f69c1cdf31e5bf6ac2..7f7fdaf23ec333a6552fdb4e1e3a2d23f85eb8c4 100644
 --- a/mobile/android/app/src/main/res/values/strings.xml
@@ -2407,7 +2464,7 @@ index 17fa91786e1bded37e2d820b6f4d2d793ae76601..0bc2fb06c560a0bf5ecc79c9c9ded44d
        bundle_identifier: "#{base_bundle_id}.Widget",
        profile_name: profile_name_widget,
 diff --git a/mobile/lib/constants/colors.dart b/mobile/lib/constants/colors.dart
-index 655d2d9c099f6e0c9c017afc40f11dd6eaa45e75..25d6d5f9d440609e71823175145332b40b1661af 100644
+index 655d2d9c099f6e0c9c017afc40f11dd6eaa45e75..c8c2f28317280474966fb730a2848126ffc1e650 100644
 --- a/mobile/lib/constants/colors.dart
 +++ b/mobile/lib/constants/colors.dart
 @@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
@@ -2416,10 +2473,10 @@ index 655d2d9c099f6e0c9c017afc40f11dd6eaa45e75..25d6d5f9d440609e71823175145332b4
  
 -const Color immichBrandColorLight = Color(0xFF4150AF);
 -const Color immichBrandColorDark = Color(0xFFACCBFA);
-+// Inhouse brand copper. The lighter dark-mode tone keeps Material controls
-+// accessible on black surfaces while remaining inside the brand palette.
-+const Color immichBrandColorLight = Color(0xFFD97736);
-+const Color immichBrandColorDark = Color(0xFFF0A36D);
++// Keep the orange print in the app mark. The default controls use the
++// same high-contrast action colors as the Windows app and download page.
++const Color immichBrandColorLight = Color(0xFF0B57D0);
++const Color immichBrandColorDark = Color(0xFFA8C7FA);
  const Color whiteOpacity75 = Color.fromRGBO(255, 255, 255, 0.75);
  const Color red400 = Color(0xFFEF5350);
  const Color grey200 = Color(0xFFEEEEEE);
@@ -7777,10 +7834,10 @@ index 6a9fbdb2041247c80341460b92d4b6fabffb8e6b..777e6ddfc39212fcce8ed7c85962702b
      );
    }
 diff --git a/mobile/lib/main.dart b/mobile/lib/main.dart
-index f576a7c63c4544b7a2e2ebab86e827eb31c4464b..00c6c48a61fb8926937f0126696a7b1ac68e907c 100644
+index f576a7c63c4544b7a2e2ebab86e827eb31c4464b..681ec5863df7e126cb85922a78d44dfdbedbbd1e 100644
 --- a/mobile/lib/main.dart
 +++ b/mobile/lib/main.dart
-@@ -1,303 +1,383 @@
+@@ -1,303 +1,385 @@
 -import 'dart:async';
 -import 'dart:io';
 -import 'dart:math';
@@ -8181,8 +8238,10 @@ index f576a7c63c4544b7a2e2ebab86e827eb31c4464b..00c6c48a61fb8926937f0126696a7b1a
 +}
 +
 +Future<Widget> _startApp() async {
-+  await EasyLocalization.ensureInitialized();
-+  final (drift, _) = await Bootstrap.initDomain();
++  // Preferences for translations and the photo database are independent.
++  final domain = Bootstrap.initDomain();
++  await Future.wait<Object?>([domain, EasyLocalization.ensureInitialized()]);
++  final (drift, _) = await domain;
 +  // Worker setup has no dependency on the palette or download manager.
 +  await Future.wait([
 +    initApp(),
@@ -10396,7 +10455,7 @@ index d102fe0d3b626ce6d379fb868138ac97c93602c4..7cdb8b0de4c2cb87da51f61bb7fc2f0a
                  child: ListTile(
                    title: Text('whats_new'.tr()),
 diff --git a/mobile/lib/pages/common/splash_screen.page.dart b/mobile/lib/pages/common/splash_screen.page.dart
-index 0d423875cb79594f093d445b989dd9143a6c9797..6e8a816f795c7b4f2d24cd4fb75972b4ace89b44 100644
+index 0d423875cb79594f093d445b989dd9143a6c9797..62377aa46b55a4763b81a2e161c4721dfc2d67fb 100644
 --- a/mobile/lib/pages/common/splash_screen.page.dart
 +++ b/mobile/lib/pages/common/splash_screen.page.dart
 @@ -13,6 +13,7 @@ import 'package:immich_mobile/generated/codegen_loader.g.dart';
@@ -10434,16 +10493,214 @@ index 0d423875cb79594f093d445b989dd9143a6c9797..6e8a816f795c7b4f2d24cd4fb75972b4
                  mode: LaunchMode.externalApplication,
                ),
              ),
-@@ -345,7 +341,7 @@ class SplashScreenPageState extends ConsumerState<SplashScreenPage> {
-             }
-           },
-           onError: (exception) => {
+@@ -276,92 +272,134 @@ class SplashScreenPage extends StatefulHookConsumerWidget {
+   SplashScreenPageState createState() => SplashScreenPageState();
+ }
+ 
++/// A previous user and endpoint let the normal guarded route display its
++/// local timeline without waiting for Wi-Fi and optional endpoint discovery.
++/// The caller catches connection errors and retains the last working URL.
++Future<bool> prepareStoredGallery({
++  required bool cached,
++  required bool Function() current,
++  required VoidCallback show,
++  required Future<void> Function() selectEndpoint,
++}) async {
++  if (!current()) {
++    return false;
++  }
++  if (cached) {
++    show();
++  }
++  await selectEndpoint();
++  if (!current()) {
++    return false;
++  }
++  if (!cached) {
++    show();
++  }
++  return true;
++}
++
+ class SplashScreenPageState extends ConsumerState<SplashScreenPage> {
+   final log = Logger("SplashScreenPage");
+ 
+   @override
+   void initState() {
+     super.initState();
+-    ref
+-        .read(authProvider.notifier)
+-        .setOpenApiServiceEndpoint()
+-        .then(logConnectionInfo)
+-        .whenComplete(() => resumeSession());
+-  }
+-
+-  void logConnectionInfo(String? endpoint) {
+-    if (endpoint == null) {
+-      return;
+-    }
+-
+-    log.info("Resuming session at $endpoint");
++    // Allow the router to finish mounting before replacing the splash.
++    scheduleMicrotask(() {
++      if (mounted) {
++        unawaited(_resumeSession());
++      }
++    });
+   }
+ 
+-  void resumeSession() async {
++  Future<void> _resumeSession() async {
+     final serverUrl = Store.tryGet(StoreKey.serverUrl);
+-    final endpoint = Store.tryGet(StoreKey.serverEndpoint);
+     final accessToken = Store.tryGet(StoreKey.accessToken);
++    final auth = ref.read(authProvider.notifier);
++    final router = context.router;
++    if (accessToken == null || accessToken.isEmpty || serverUrl == null || serverUrl.isEmpty) {
++      unawaited(auth.logout());
++      unawaited(router.replaceAll([const LoginRoute()]));
++      return;
++    }
+ 
+-    if (accessToken != null && serverUrl != null && endpoint != null) {
+-      final infoProvider = ref.read(serverInfoProvider.notifier);
+-      final wsProvider = ref.read(websocketProvider.notifier);
+-      final backgroundManager = ref.read(backgroundSyncProvider);
+-      final backupProvider = ref.read(driftBackupProvider.notifier);
+-      final viewIntentHandler = ref.read(viewIntentHandlerProvider);
+-
+-      unawaited(
+-        ref.read(authProvider.notifier).saveAuthInfo(accessToken: accessToken).then(
+-          (_) async {
+-            try {
+-              wsProvider.connect();
+-              unawaited(infoProvider.getServerInfo());
+-
+-              bool syncSuccess = false;
+-              await Future.wait([
+-                backgroundManager.syncLocal(full: true),
+-                backgroundManager.syncRemote().then((success) => syncSuccess = success),
+-              ]);
+-
+-              await viewIntentHandler.flushDeferredViewIntent();
+-
+-              if (syncSuccess) {
+-                await Future.wait([
+-                  backgroundManager.hashAssets().then((_) {
+-                    _resumeBackup(backupProvider);
+-                  }),
+-                  _resumeBackup(backupProvider),
+-                  // TODO: Bring back when the soft freeze issue is addressed
+-                  // backgroundManager.syncCloudIds(),
+-                ]);
+-              } else {
+-                await backgroundManager.hashAssets();
+-              }
+-
+-              if (SettingsRepository.instance.appConfig.backup.syncAlbums) {
+-                await backgroundManager.syncLinkedAlbum();
+-              }
+-            } catch (e) {
+-              log.severe('Failed establishing connection to the server: $e');
+-            }
+-          },
+-          onError: (exception) => {
 -            log.severe('Failed to update auth info with access token: $accessToken'),
-+            log.severe('Failed to update auth info with the saved session'),
-             ref.read(authProvider.notifier).logout(),
-             context.router.replaceAll([const LoginRoute()]),
-           },
-@@ -378,10 +374,6 @@ class SplashScreenPageState extends ConsumerState<SplashScreenPage> {
+-            ref.read(authProvider.notifier).logout(),
+-            context.router.replaceAll([const LoginRoute()]),
+-          },
+-        ),
+-      );
+-    } else {
+-      log.severe('Missing crucial offline login info - Logging out completely');
+-      unawaited(ref.read(authProvider.notifier).logout());
+-      unawaited(context.router.replaceAll([const LoginRoute()]));
++    // Resolve providers before navigating. Network work can complete after
++    // this short-lived route has been disposed or a user has signed out.
++    final infoProvider = ref.read(serverInfoProvider.notifier);
++    final wsProvider = ref.read(websocketProvider.notifier);
++    final backgroundManager = ref.read(backgroundSyncProvider);
++    final backupProvider = ref.read(driftBackupProvider.notifier);
++    final viewIntentHandler = ref.read(viewIntentHandlerProvider);
++    bool current() =>
++        Store.tryGet(StoreKey.accessToken) == accessToken && Store.tryGet(StoreKey.serverUrl) == serverUrl;
++    bool hasEndpoint() => Store.tryGet(StoreKey.serverEndpoint)?.isNotEmpty ?? false;
++
++    final ready = await prepareStoredGallery(
++      cached: hasEndpoint() && Store.tryGet(StoreKey.currentUser) != null,
++      current: current,
++      show: () {
++        if (mounted && hasEndpoint() && router.current.name == SplashScreenRoute.name) {
++          unawaited(router.replace(const TabShellRoute()));
++        }
++      },
++      selectEndpoint: () async {
++        try {
++          await auth.setOpenApiServiceEndpoint();
++        } catch (error, stack) {
++          log.warning('Using the last confirmed server', error, stack);
++        }
++      },
++    );
++    if (!ready || !current()) {
++      return;
++    }
++    if (!hasEndpoint()) {
++      unawaited(auth.logout());
++      unawaited(router.replaceAll([const LoginRoute()]));
+       return;
+     }
+ 
+-    // clean install - change the default of the flag
+-    // current install not using beta timeline
+-    if (context.router.current.name == SplashScreenRoute.name) {
+-      unawaited(context.replaceRoute(const TabShellRoute()));
++    try {
++      if (!await auth.saveAuthInfo(accessToken: accessToken) || !current()) {
++        return;
++      }
++    } catch (error, stack) {
++      log.severe('Failed to resume the saved session', error, stack);
++      if (current()) {
++        unawaited(auth.logout());
++        unawaited(router.replaceAll([const LoginRoute()]));
++      }
++      return;
++    }
++    try {
++      wsProvider.connect();
++      unawaited(infoProvider.getServerInfo());
++      bool syncSuccess = false;
++      await Future.wait([
++        backgroundManager.syncLocal(full: true),
++        backgroundManager.syncRemote().then((success) => syncSuccess = success),
++      ]);
++      if (!current()) {
++        return;
++      }
++      await viewIntentHandler.flushDeferredViewIntent();
++      if (!current()) {
++        return;
++      }
++      if (syncSuccess) {
++        await _resumeBackup(backupProvider);
++      }
++      await backgroundManager.hashAssets();
++      if (!current()) {
++        return;
++      }
++      if (syncSuccess) {
++        await _resumeBackup(backupProvider);
++      }
++      if (SettingsRepository.instance.appConfig.backup.syncAlbums) {
++        await backgroundManager.syncLinkedAlbum();
++      }
++    } catch (error, stack) {
++      log.severe('Failed establishing connection to the server', error, stack);
+     }
+   }
+ 
+@@ -378,10 +416,6 @@ class SplashScreenPageState extends ConsumerState<SplashScreenPage> {
  
    @override
    Widget build(BuildContext context) {
@@ -10652,32 +10909,102 @@ index 23c24a64b0b5d5fef2ea7939cfe383ecda71c1c6..d4ec2d836ae52d524dfa4d7e8c01199c
  
      Widget buildSharedLinkRow({required String leading, required String content}) {
 diff --git a/mobile/lib/pages/login/login.page.dart b/mobile/lib/pages/login/login.page.dart
-index 5f40b32baa5237c68cc8acfe788dcb1a23daf343..2ad22801cf313427b34de4ec5b7c9f261342c403 100644
+index 5f40b32baa5237c68cc8acfe788dcb1a23daf343..c724d6c299c9e50560abc34067ce3c1c5cf61836 100644
 --- a/mobile/lib/pages/login/login.page.dart
 +++ b/mobile/lib/pages/login/login.page.dart
-@@ -4,9 +4,9 @@ import 'package:flutter_hooks/flutter_hooks.dart';
- import 'package:hooks_riverpod/hooks_riverpod.dart';
- import 'package:immich_mobile/extensions/build_context_extensions.dart';
- import 'package:immich_mobile/extensions/theme_extensions.dart';
+@@ -1,66 +1,41 @@
+ import 'package:auto_route/auto_route.dart';
+ import 'package:flutter/material.dart';
+-import 'package:flutter_hooks/flutter_hooks.dart';
+-import 'package:hooks_riverpod/hooks_riverpod.dart';
+-import 'package:immich_mobile/extensions/build_context_extensions.dart';
+-import 'package:immich_mobile/extensions/theme_extensions.dart';
 -import 'package:immich_mobile/widgets/forms/login/login_form.dart';
++import 'package:immich_mobile/generated/translations.g.dart';
  import 'package:immich_mobile/routing/router.dart';
 -import 'package:package_info_plus/package_info_plus.dart';
 +import 'package:immich_mobile/utils/inhouse_app_version.dart';
 +import 'package:immich_mobile/widgets/forms/login/login_form.dart';
  
  @RoutePage()
- class LoginPage extends HookConsumerWidget {
-@@ -17,8 +17,8 @@ class LoginPage extends HookConsumerWidget {
-     final appVersion = useState('0.0.0');
+-class LoginPage extends HookConsumerWidget {
++class LoginPage extends StatelessWidget {
+   const LoginPage({super.key});
  
-     getAppInfo() async {
+   @override
+-  Widget build(BuildContext context, WidgetRef ref) {
+-    final appVersion = useState('0.0.0');
+-
+-    getAppInfo() async {
 -      PackageInfo packageInfo = await PackageInfo.fromPlatform();
 -      appVersion.value = packageInfo.version;
-+      final version = await InhouseAppVersion.read();
-+      appVersion.value = version.displayVersion;
-     }
- 
-     useEffect(() {
+-    }
+-
+-    useEffect(() {
+-      getAppInfo();
+-      return null;
+-    });
+-
++  Widget build(BuildContext context) {
++    final text = context.t;
+     return Scaffold(
+-      body: LoginForm(),
+-      bottomNavigationBar: SafeArea(
+-        child: Padding(
+-          padding: const EdgeInsets.only(bottom: 16.0),
+-          child: SizedBox(
+-            height: 50,
+-            child: Row(
+-              mainAxisAlignment: MainAxisAlignment.center,
+-              children: [
+-                Text(
+-                  'v${appVersion.value}',
+-                  style: TextStyle(
+-                    color: context.colorScheme.onSurfaceSecondary,
+-                    fontWeight: FontWeight.bold,
+-                    fontFamily: "GoogleSansCode",
+-                  ),
+-                ),
+-                const Text(' '),
+-                GestureDetector(
+-                  child: Text(
+-                    'Logs',
+-                    style: TextStyle(
+-                      color: context.primaryColor,
+-                      fontWeight: FontWeight.bold,
+-                      fontFamily: "GoogleSansCode",
++      body: SafeArea(
++        child: Column(
++          children: [
++            Align(
++              alignment: AlignmentDirectional.centerEnd,
++              child: PopupMenuButton<String>(
++                icon: const Icon(Icons.more_vert_rounded),
++                onSelected: (_) => context.pushRoute(const AppLogRoute()),
++                itemBuilder: (_) => [
++                  PopupMenuItem<String>(value: 'logs', child: Text(text.inhouse_pair_diagnostics)),
++                  PopupMenuItem<String>(
++                    enabled: false,
++                    child: FutureBuilder(
++                      future: InhouseAppVersion.read(),
++                      builder: (context, snapshot) =>
++                          Text([text.inhouse_pair_version, ?snapshot.data?.displayVersion].join(' ')),
+                     ),
+                   ),
+-                  onTap: () {
+-                    context.pushRoute(const AppLogRoute());
+-                  },
+-                ),
+-              ],
++                ],
++              ),
+             ),
+-          ),
++            Expanded(child: LoginForm()),
++          ],
+         ),
+       ),
+     );
 diff --git a/mobile/lib/platform/remote_image_api.g.dart b/mobile/lib/platform/remote_image_api.g.dart
 index 5239cb3e4535f361ba49f9763a7495dad3e0a1d6..014bb91336ec8ba11783775902ba798291c8af42 100644
 --- a/mobile/lib/platform/remote_image_api.g.dart
@@ -12763,18 +13090,19 @@ index 8c144a83bd038356935f1c1eb9d151c58147bb30..a1de4ca63a8f2b052a8373e08818653b
                title: "add_a_location".t(context: context),
                titleStyle: context.textTheme.bodyMedium?.copyWith(
 diff --git a/mobile/lib/presentation/widgets/asset_viewer/asset_page.widget.dart b/mobile/lib/presentation/widgets/asset_viewer/asset_page.widget.dart
-index 1ef22a891ffcd84042d76f9b06b6818070cef4c7..68ae8e82be769c9592726565c1806a45e9007fa8 100644
+index 1ef22a891ffcd84042d76f9b06b6818070cef4c7..96084a6eabd44fa0b2424a8cd3ca5d440f45c111 100644
 --- a/mobile/lib/presentation/widgets/asset_viewer/asset_page.widget.dart
 +++ b/mobile/lib/presentation/widgets/asset_viewer/asset_page.widget.dart
-@@ -16,6 +16,7 @@ import 'package:immich_mobile/presentation/widgets/asset_viewer/asset_stack.prov
+@@ -16,6 +16,8 @@ import 'package:immich_mobile/presentation/widgets/asset_viewer/asset_stack.prov
  import 'package:immich_mobile/presentation/widgets/asset_viewer/asset_stack.widget.dart';
  import 'package:immich_mobile/presentation/widgets/asset_viewer/ocr_overlay.widget.dart';
  import 'package:immich_mobile/presentation/widgets/asset_viewer/video_viewer.widget.dart';
 +import 'package:immich_mobile/presentation/widgets/asset_viewer/viewer_asset_slot.dart';
++import 'package:immich_mobile/presentation/widgets/asset_viewer/viewer_opening.dart';
  import 'package:immich_mobile/presentation/widgets/images/image_provider.dart';
  import 'package:immich_mobile/presentation/widgets/images/thumbnail.widget.dart';
  import 'package:immich_mobile/providers/asset_viewer/asset_viewer.provider.dart';
-@@ -31,9 +32,10 @@ enum _DragIntent { none, scroll, dismiss }
+@@ -31,9 +33,10 @@ enum _DragIntent { none, scroll, dismiss }
  class AssetPage extends ConsumerStatefulWidget {
    final int index;
    final int heroOffset;
@@ -12786,7 +13114,7 @@ index 1ef22a891ffcd84042d76f9b06b6818070cef4c7..68ae8e82be769c9592726565c1806a45
  
    @override
    ConsumerState createState() => _AssetPageState();
-@@ -58,13 +60,32 @@ class _AssetPageState extends ConsumerState<AssetPage> {
+@@ -58,13 +61,41 @@ class _AssetPageState extends ConsumerState<AssetPage> {
    _DragIntent _dragIntent = _DragIntent.none;
    Drag? _drag;
  
@@ -12799,16 +13127,25 @@ index 1ef22a891ffcd84042d76f9b06b6818070cef4c7..68ae8e82be769c9592726565c1806a45
 +  BaseAsset? get _asset => _slot.asset;
 +  int _attempt = 0;
 +
-+  Widget _retry() => Center(
++  Widget _retry([ImageProvider? pending]) => Center(
 +    child: IconButton.filledTonal(
 +      tooltip: MaterialLocalizations.of(context).refreshIndicatorSemanticLabel,
 +      icon: const Icon(Icons.refresh_rounded),
-+      onPressed: () => setState(() {
-+        _attempt++;
-+        if (_asset == null) {
-+          _slot.select(widget.index);
++      onPressed: () async {
++        if (pending != null) {
++          final asset = _asset;
++          await pending.evict();
++          if (!mounted || asset != _asset) {
++            return;
++          }
 +        }
-+      }),
++        setState(() {
++          _attempt++;
++          if (_asset == null) {
++            _slot.select(widget.index);
++          }
++        });
++      },
 +    ),
 +  );
  
@@ -12821,7 +13158,7 @@ index 1ef22a891ffcd84042d76f9b06b6818070cef4c7..68ae8e82be769c9592726565c1806a45
      WidgetsBinding.instance.addPostFrameCallback((_) {
        if (!mounted || !_scrollController.hasClients) {
          return;
-@@ -80,12 +101,13 @@ class _AssetPageState extends ConsumerState<AssetPage> {
+@@ -80,12 +111,13 @@ class _AssetPageState extends ConsumerState<AssetPage> {
    void didUpdateWidget(AssetPage oldWidget) {
      super.didUpdateWidget(oldWidget);
      if (oldWidget.index != widget.index) {
@@ -12836,7 +13173,7 @@ index 1ef22a891ffcd84042d76f9b06b6818070cef4c7..68ae8e82be769c9592726565c1806a45
      _scrollController.dispose();
      _scaleBoundarySub?.cancel();
      _eventSubscription?.cancel();
-@@ -98,10 +120,10 @@ class _AssetPageState extends ConsumerState<AssetPage> {
+@@ -98,10 +130,10 @@ class _AssetPageState extends ConsumerState<AssetPage> {
          _showDetails();
        case TimelineReloadEvent():
          final asset = ref.read(timelineServiceProvider).getAssetSafe(widget.index);
@@ -12849,7 +13186,7 @@ index 1ef22a891ffcd84042d76f9b06b6818070cef4c7..68ae8e82be769c9592726565c1806a45
          }
        default:
      }
-@@ -339,7 +361,7 @@ class _AssetPageState extends ConsumerState<AssetPage> {
+@@ -339,11 +371,11 @@ class _AssetPageState extends ConsumerState<AssetPage> {
  
      if (asset.isImage && !isPlayingMotionVideo) {
        return PhotoView(
@@ -12858,7 +13195,12 @@ index 1ef22a891ffcd84042d76f9b06b6818070cef4c7..68ae8e82be769c9592726565c1806a45
          index: widget.index,
          imageProvider: imageProvider,
          heroAttributes: heroAttributes,
-@@ -360,7 +382,13 @@ class _AssetPageState extends ConsumerState<AssetPage> {
+-        loadingBuilder: (context, progress, index) => const Center(child: ImmichLoadingIndicator()),
++        loadingBuilder: (context, progress, index) => ViewerOpening(asset: asset, retry: _retry(imageProvider)),
+         gaplessPlayback: true,
+         filterQuality: FilterQuality.high,
+         tightMode: true,
+@@ -360,7 +392,13 @@ class _AssetPageState extends ConsumerState<AssetPage> {
          errorBuilder: (_, __, ___) => SizedBox(
            width: size.width,
            height: size.height,
@@ -12873,7 +13215,7 @@ index 1ef22a891ffcd84042d76f9b06b6818070cef4c7..68ae8e82be769c9592726565c1806a45
          ),
        );
      }
-@@ -406,7 +434,7 @@ class _AssetPageState extends ConsumerState<AssetPage> {
+@@ -406,7 +444,7 @@ class _AssetPageState extends ConsumerState<AssetPage> {
  
      final asset = _asset;
      if (asset == null) {
@@ -12882,7 +13224,7 @@ index 1ef22a891ffcd84042d76f9b06b6818070cef4c7..68ae8e82be769c9592726565c1806a45
      }
  
      BaseAsset displayAsset = asset;
-@@ -440,7 +468,7 @@ class _AssetPageState extends ConsumerState<AssetPage> {
+@@ -440,7 +478,7 @@ class _AssetPageState extends ConsumerState<AssetPage> {
            controller: _scrollController,
            physics: const SnapScrollPhysics(),
            child: ColoredBox(
@@ -13595,7 +13937,7 @@ index 9618ee72ada7d1a93302778658a0cb24f9d4b729..213e98d32e3b435bfb9dd65a9625fd8e
        return;
      }
 diff --git a/mobile/lib/presentation/widgets/images/thumbnail.widget.dart b/mobile/lib/presentation/widgets/images/thumbnail.widget.dart
-index 847fa4e3819ddffd4b008f47900ad075c0cc2ff7..1062b3d7fe6b4234c7ad45fde30fac79acaed6b2 100644
+index 847fa4e3819ddffd4b008f47900ad075c0cc2ff7..f769670d9e0408d422b2a98a0b77ea57beb88848 100644
 --- a/mobile/lib/presentation/widgets/images/thumbnail.widget.dart
 +++ b/mobile/lib/presentation/widgets/images/thumbnail.widget.dart
 @@ -5,6 +5,7 @@ import 'package:immich_mobile/domain/models/asset/base_asset.model.dart';
@@ -13721,7 +14063,7 @@ index 847fa4e3819ddffd4b008f47900ad075c0cc2ff7..1062b3d7fe6b4234c7ad45fde30fac79
        builder: (context, child) {
 +        final sharp = _sharpPreview?.cells[0];
 +        if (_providerImage == null && sharp != null) {
-+          return CustomPaint(painter: _SharpThumbnailPainter(sharp), size: Size.infinite);
++          return CustomPaint(painter: SharpPreviewPainter(sharp), size: Size.infinite);
 +        }
          return _ThumbnailLeaf(
            image: _providerImage,
@@ -13741,23 +14083,7 @@ index 847fa4e3819ddffd4b008f47900ad075c0cc2ff7..1062b3d7fe6b4234c7ad45fde30fac79
      _fadeController.removeStatusListener(_onAnimationStatusChanged);
      _fadeController.dispose();
      _stopListeningToStream();
-@@ -248,12 +292,23 @@ class _ThumbnailState extends State<Thumbnail> with SingleTickerProviderStateMix
-   }
- }
- 
-+class _SharpThumbnailPainter extends CustomPainter {
-+  final SharpPreviewCell cell;
-+  _SharpThumbnailPainter(this.cell);
-+  @override
-+  void paint(Canvas canvas, Size size) =>
-+      canvas.drawImageRect(cell.image, cell.source, Offset.zero & size, Paint()..filterQuality = FilterQuality.low);
-+  @override
-+  bool shouldRepaint(covariant _SharpThumbnailPainter oldDelegate) => oldDelegate.cell != cell;
-+}
-+
- class _ThumbnailLeaf extends LeafRenderObjectWidget {
-   final ui.Image? image;
-   final ui.Image? previousImage;
+@@ -254,6 +298,7 @@ class _ThumbnailLeaf extends LeafRenderObjectWidget {
    final double fadeValue;
    final BoxFit fit;
    final Gradient placeholderGradient;
@@ -13765,7 +14091,7 @@ index 847fa4e3819ddffd4b008f47900ad075c0cc2ff7..1062b3d7fe6b4234c7ad45fde30fac79
  
    const _ThumbnailLeaf({
      required this.image,
-@@ -261,6 +316,7 @@ class _ThumbnailLeaf extends LeafRenderObjectWidget {
+@@ -261,6 +306,7 @@ class _ThumbnailLeaf extends LeafRenderObjectWidget {
      required this.fadeValue,
      required this.fit,
      required this.placeholderGradient,
@@ -13773,7 +14099,7 @@ index 847fa4e3819ddffd4b008f47900ad075c0cc2ff7..1062b3d7fe6b4234c7ad45fde30fac79
    });
  
    @override
-@@ -271,6 +327,7 @@ class _ThumbnailLeaf extends LeafRenderObjectWidget {
+@@ -271,6 +317,7 @@ class _ThumbnailLeaf extends LeafRenderObjectWidget {
        fadeValue: fadeValue,
        fit: fit,
        placeholderGradient: placeholderGradient,
@@ -13781,7 +14107,7 @@ index 847fa4e3819ddffd4b008f47900ad075c0cc2ff7..1062b3d7fe6b4234c7ad45fde30fac79
      );
    }
  
-@@ -281,7 +338,8 @@ class _ThumbnailLeaf extends LeafRenderObjectWidget {
+@@ -281,7 +328,8 @@ class _ThumbnailLeaf extends LeafRenderObjectWidget {
        ..previousImage = previousImage
        ..fadeValue = fadeValue
        ..fit = fit
@@ -13791,7 +14117,7 @@ index 847fa4e3819ddffd4b008f47900ad075c0cc2ff7..1062b3d7fe6b4234c7ad45fde30fac79
    }
  }
  
-@@ -291,9 +349,10 @@ class _ThumbnailRenderBox extends RenderBox {
+@@ -291,9 +339,10 @@ class _ThumbnailRenderBox extends RenderBox {
    double _fadeValue;
    BoxFit _fit;
    Gradient _placeholderGradient;
@@ -13803,7 +14129,7 @@ index 847fa4e3819ddffd4b008f47900ad075c0cc2ff7..1062b3d7fe6b4234c7ad45fde30fac79
  
    _ThumbnailRenderBox({
      required this._image,
-@@ -301,6 +360,7 @@ class _ThumbnailRenderBox extends RenderBox {
+@@ -301,6 +350,7 @@ class _ThumbnailRenderBox extends RenderBox {
      required this._fadeValue,
      required this._fit,
      required this._placeholderGradient,
@@ -13811,7 +14137,7 @@ index 847fa4e3819ddffd4b008f47900ad075c0cc2ff7..1062b3d7fe6b4234c7ad45fde30fac79
    });
  
    @override
-@@ -373,4 +433,11 @@ class _ThumbnailRenderBox extends RenderBox {
+@@ -373,4 +423,11 @@ class _ThumbnailRenderBox extends RenderBox {
        markNeedsPaint();
      }
    }
@@ -14397,7 +14723,7 @@ index 355e1a01a816b65cd42b0339e30c4684281d8602..1364bf22577d7ca2c38ba2f6203ef1d2
        menuChildren.add(
          BaseActionButton(
 diff --git a/mobile/lib/presentation/widgets/timeline/fixed/segment.model.dart b/mobile/lib/presentation/widgets/timeline/fixed/segment.model.dart
-index 7712983fde901a85d1056562153da4d4a007cd91..81be83126abc383f2e92ae07a519642a9b25ef4f 100644
+index 7712983fde901a85d1056562153da4d4a007cd91..e7959024ad1289685a8007d43cb76e039f63e9c7 100644
 --- a/mobile/lib/presentation/widgets/timeline/fixed/segment.model.dart
 +++ b/mobile/lib/presentation/widgets/timeline/fixed/segment.model.dart
 @@ -1,14 +1,26 @@
@@ -14427,7 +14753,7 @@ index 7712983fde901a85d1056562153da4d4a007cd91..81be83126abc383f2e92ae07a519642a
  import 'package:immich_mobile/presentation/widgets/images/thumbnail_tile.widget.dart';
  import 'package:immich_mobile/presentation/widgets/timeline/fixed/row.dart';
  import 'package:immich_mobile/presentation/widgets/timeline/header.widget.dart';
-@@ -16,18 +28,1040 @@ import 'package:immich_mobile/presentation/widgets/timeline/segment.model.dart';
+@@ -16,18 +28,1041 @@ import 'package:immich_mobile/presentation/widgets/timeline/segment.model.dart';
  import 'package:immich_mobile/presentation/widgets/timeline/segment_builder.dart';
  import 'package:immich_mobile/presentation/widgets/timeline/timeline.state.dart';
  import 'package:immich_mobile/presentation/widgets/timeline/timeline_drag_region.dart';
@@ -14440,6 +14766,7 @@ index 7712983fde901a85d1056562153da4d4a007cd91..81be83126abc383f2e92ae07a519642a
  import 'package:immich_mobile/providers/timeline/multiselect.provider.dart';
  import 'package:immich_mobile/routing/router.dart';
 +import 'package:immich_mobile/presentation/widgets/timeline/fixed/thumbhash_cell.dart';
++import 'package:immich_mobile/presentation/widgets/timeline/fixed/thumbnail_frames.dart';
 +import 'package:immich_mobile/presentation/widgets/timeline/fixed/thumbnail_window.dart';
 +import 'package:path/path.dart' as path;
 +import 'package:path_provider/path_provider.dart';
@@ -15470,7 +15797,7 @@ index 7712983fde901a85d1056562153da4d4a007cd91..81be83126abc383f2e92ae07a519642a
  
    const FixedSegment({
      required super.firstIndex,
-@@ -38,11 +1072,13 @@ class FixedSegment extends Segment {
+@@ -38,11 +1073,13 @@ class FixedSegment extends Segment {
      required super.bucket,
      required this.tileHeight,
      required this.columnCount,
@@ -15485,7 +15812,7 @@ index 7712983fde901a85d1056562153da4d4a007cd91..81be83126abc383f2e92ae07a519642a
  
    @override
    double indexToLayoutOffset(int index) {
-@@ -68,12 +1104,22 @@ class FixedSegment extends Segment {
+@@ -68,12 +1105,22 @@ class FixedSegment extends Segment {
      return gridIndex + (adjustedOffset / mainAxisExtend).ceil() - 1;
    }
  
@@ -15510,7 +15837,7 @@ index 7712983fde901a85d1056562153da4d4a007cd91..81be83126abc383f2e92ae07a519642a
  
      if (index == firstIndex) {
        return TimelineHeader(bucket: bucket, header: header, height: headerExtent, assetOffset: firstAssetIndex);
-@@ -85,6 +1131,10 @@ class FixedSegment extends Segment {
+@@ -85,6 +1132,10 @@ class FixedSegment extends Segment {
        tileHeight: tileHeight,
        spacing: spacing,
        columnCount: columnCount,
@@ -15521,7 +15848,7 @@ index 7712983fde901a85d1056562153da4d4a007cd91..81be83126abc383f2e92ae07a519642a
      );
    }
  }
-@@ -95,6 +1145,8 @@ class _FixedSegmentRow extends ConsumerWidget {
+@@ -95,6 +1146,8 @@ class _FixedSegmentRow extends ConsumerWidget {
    final double tileHeight;
    final double spacing;
    final int columnCount;
@@ -15530,7 +15857,7 @@ index 7712983fde901a85d1056562153da4d4a007cd91..81be83126abc383f2e92ae07a519642a
  
    const _FixedSegmentRow({
      required this.assetIndex,
-@@ -102,60 +1154,128 @@ class _FixedSegmentRow extends ConsumerWidget {
+@@ -102,17 +1155,30 @@ class _FixedSegmentRow extends ConsumerWidget {
      required this.tileHeight,
      required this.spacing,
      required this.columnCount,
@@ -15542,21 +15869,12 @@ index 7712983fde901a85d1056562153da4d4a007cd91..81be83126abc383f2e92ae07a519642a
    Widget build(BuildContext context, WidgetRef ref) {
 -    final isScrubbing = ref.watch(timelineStateProvider.select((s) => s.isScrubbing));
 +    ref.watch(timelineAssetRevisionProvider((index: assetIndex, count: assetCount)));
-+    final timelineState = ref.watch(
-+      timelineStateProvider.select((state) => (isScrubbing: state.isScrubbing, isInteracting: state.isInteracting)),
-+    );
++    final isScrubbing = ref.watch(timelineStateProvider.select((state) => state.isScrubbing));
      final timelineService = ref.read(timelineServiceProvider);
 +    final cacheSlot = '${timelineService.origin.name}:$denseCacheSlot';
 +
 +    if (batchedGrid) {
-+      return _buildBatchedPanel(
-+        context,
-+        ref,
-+        timelineService,
-+        cacheSlot,
-+        isInteracting: timelineState.isInteracting,
-+        isScrubbing: timelineState.isScrubbing,
-+      );
++      return _buildBatchedPanel(context, ref, timelineService, cacheSlot, isScrubbing: isScrubbing);
 +    }
 +
      final isDynamicLayout = columnCount <= (context.isMobile ? 2 : 3);
@@ -15571,14 +15889,7 @@ index 7712983fde901a85d1056562153da4d4a007cd91..81be83126abc383f2e92ae07a519642a
          timelineService.getAssets(assetIndex, assetCount),
          timelineService,
          isDynamicLayout,
-       );
-     }
- 
--    if (isScrubbing) {
-+    if (timelineState.isScrubbing) {
-       return _buildPlaceholder(context);
-     }
- 
+@@ -126,36 +1192,80 @@ class _FixedSegmentRow extends ConsumerWidget {
      return FutureBuilder<List<BaseAsset>>(
        future: timelineService.loadAssets(assetIndex, assetCount),
        builder: (context, snapshot) {
@@ -15608,7 +15919,6 @@ index 7712983fde901a85d1056562153da4d4a007cd91..81be83126abc383f2e92ae07a519642a
 +    WidgetRef ref,
 +    TimelineService timelineService,
 +    String cacheSlot, {
-+    required bool isInteracting,
 +    required bool isScrubbing,
 +  }) {
 +    final denseStore = _denseAssetStores[timelineService] ??= DenseAssetChunkStore();
@@ -15636,7 +15946,6 @@ index 7712983fde901a85d1056562153da4d4a007cd91..81be83126abc383f2e92ae07a519642a
 +        tileExtent: tileHeight,
 +        columnCount: columnCount,
 +        cacheSlot: cacheSlot,
-+        deferHighResolution: isInteracting,
 +        onAssetTap: (index, asset) => _openAsset(context, ref, index, asset),
 +      ),
 +    );
@@ -15677,7 +15986,7 @@ index 7712983fde901a85d1056562153da4d4a007cd91..81be83126abc383f2e92ae07a519642a
  
      final widths = List.filled(assets.length, tileHeight);
  
-@@ -186,13 +1306,32 @@ class _FixedSegmentRow extends ConsumerWidget {
+@@ -186,13 +1296,32 @@ class _FixedSegmentRow extends ConsumerWidget {
        }
      }
  
@@ -15717,7 +16026,7 @@ index 7712983fde901a85d1056562153da4d4a007cd91..81be83126abc383f2e92ae07a519642a
        ),
      );
    }
-@@ -204,13 +1343,16 @@ class _AssetTileWidget extends ConsumerWidget {
+@@ -204,13 +1333,16 @@ class _AssetTileWidget extends ConsumerWidget {
  
    const _AssetTileWidget({super.key, required this.asset, required this.assetIndex});
  
@@ -15736,7 +16045,7 @@ index 7712983fde901a85d1056562153da4d4a007cd91..81be83126abc383f2e92ae07a519642a
        ref.read(isPlayingMotionVideoProvider.notifier).playing = false;
        AssetViewer.setAsset(ref, asset);
        unawaited(
-@@ -226,16 +1368,6 @@ class _AssetTileWidget extends ConsumerWidget {
+@@ -226,16 +1358,6 @@ class _AssetTileWidget extends ConsumerWidget {
      }
    }
  
@@ -15753,7 +16062,7 @@ index 7712983fde901a85d1056562153da4d4a007cd91..81be83126abc383f2e92ae07a519642a
    bool _getLockSelectionStatus(WidgetRef ref) {
      final lockSelectionAssets = ref.read(multiSelectProvider.select((state) => state.lockedSelectionAssets));
  
-@@ -256,21 +1388,2098 @@ class _AssetTileWidget extends ConsumerWidget {
+@@ -256,21 +1378,2106 @@ class _AssetTileWidget extends ConsumerWidget {
  
      final lockSelection = _getLockSelectionStatus(ref);
      final showStorageIndicator = ref.watch(timelineArgsProvider.select((args) => args.showStorageIndicator));
@@ -15880,6 +16189,7 @@ index 7712983fde901a85d1056562153da4d4a007cd91..81be83126abc383f2e92ae07a519642a
 +}
 +
 +final DenseThumbnailQueue _denseThumbnailQueue = DenseThumbnailQueue();
++final _thumbnailFrames = ThumbnailFrames();
 +
 +/// True while the dense grid is loading thumbnails for something on screen.
 +///
@@ -16243,14 +16553,13 @@ index 7712983fde901a85d1056562153da4d4a007cd91..81be83126abc383f2e92ae07a519642a
 +/// the database. The panel then keeps painting whatever texture it already
 +/// restored instead of being replaced by a separate placeholder widget, which
 +/// is what used to make the batched grid blink on every scroll and scrub.
-+class _DenseAssetRow extends StatefulWidget {
++class _DenseAssetRow extends ConsumerStatefulWidget {
 +  final List<BaseAsset>? assets;
 +  final int itemCount;
 +  final int firstAssetIndex;
 +  final double tileExtent;
 +  final int columnCount;
 +  final String cacheSlot;
-+  final bool deferHighResolution;
 +  final _DenseAssetTap onAssetTap;
 +
 +  const _DenseAssetRow({
@@ -16261,15 +16570,14 @@ index 7712983fde901a85d1056562153da4d4a007cd91..81be83126abc383f2e92ae07a519642a
 +    required this.tileExtent,
 +    required this.columnCount,
 +    required this.cacheSlot,
-+    required this.deferHighResolution,
 +    required this.onAssetTap,
 +  });
 +
 +  @override
-+  State<_DenseAssetRow> createState() => _DenseAssetRowState();
++  ConsumerState<_DenseAssetRow> createState() => _DenseAssetRowState();
 +}
 +
-+class _DenseAssetRowState extends State<_DenseAssetRow> {
++class _DenseAssetRowState extends ConsumerState<_DenseAssetRow> {
 +  static const int _offscreenPriority = 1 << 20;
 +
 +  /// How far beyond the visible viewport a panel may resolve thumbnails.
@@ -16364,7 +16672,7 @@ index 7712983fde901a85d1056562153da4d4a007cd91..81be83126abc383f2e92ae07a519642a
 +  int get _upgradeCount => _assets?.length ?? 0;
 +  bool get _allMerged => _mergedIndexes.length == _upgradeCount;
 +  final _window = ThumbnailWindow();
-+  int? _refillFrame;
++  late bool _deferHighResolution;
 +  int _readyCount = 0;
 +  final Set<int> _pendingIndexes = {};
 +  final Set<int> _mergedIndexes = {};
@@ -16377,6 +16685,19 @@ index 7712983fde901a85d1056562153da4d4a007cd91..81be83126abc383f2e92ae07a519642a
 +  @override
 +  void initState() {
 +    super.initState();
++    // Scrolling changes the work we admit, not any pixel of this panel. A
++    // subscription avoids rebuilding every FutureBuilder and painter on the
++    // starts and stops of a fling.
++    _deferHighResolution = ref.read(timelineStateProvider).isInteracting;
++    ref.listenManual(timelineStateProvider.select((state) => state.isInteracting), (_, moving) {
++      _deferHighResolution = moving;
++      if (moving) {
++        _thumbnailFrames.cancel(this);
++      } else if (mounted && !_persistentExact && _assets != null) {
++        _window.restart();
++        _queueVisibleOverviewWork();
++      }
++    });
 +    _updateAssetKeys();
 +    _slotAtlasKey = Object.hash('persistent-slot', widget.cacheSlot);
 +  }
@@ -16413,9 +16734,6 @@ index 7712983fde901a85d1056562153da4d4a007cd91..81be83126abc383f2e92ae07a519642a
 +        oldWidget.itemCount != widget.itemCount ||
 +        (widget.assets != null && !_sameAssets(_assets, widget.assets))) {
 +      _resetPanel();
-+    } else if (oldWidget.deferHighResolution && !widget.deferHighResolution) {
-+      _window.restart();
-+      _queueVisibleOverviewWork();
 +    }
 +  }
 +
@@ -16714,7 +17032,7 @@ index 7712983fde901a85d1056562153da4d4a007cd91..81be83126abc383f2e92ae07a519642a
 +    // per-asset upgrade below is restricted to what is actually on screen.
 +    final priority = _viewportState().priority;
 +    final targetGeneration = generation ?? _generation;
-+    if (!widget.deferHighResolution && ((_sharpPreviews?.cells.isNotEmpty ?? false) || _readyCount > 0)) {
++    if (!_deferHighResolution && ((_sharpPreviews?.cells.isNotEmpty ?? false) || _readyCount > 0)) {
 +      unawaited(_buildCompositeAtlas(targetGeneration));
 +    }
 +    if (!_baseAtlasReady && !_metadataAtlasRequested) {
@@ -16754,8 +17072,22 @@ index 7712983fde901a85d1056562153da4d4a007cd91..81be83126abc383f2e92ae07a519642a
 +  }
 +
 +  void _queueMissingActualThumbnails({int? generation}) {
++    if (_persistentExact || _deferHighResolution || _assets == null || !mounted || _thumbnailFrames.contains(this)) {
++      return;
++    }
++    final target = generation ?? _generation;
++    final work = _actualWorkGeneration;
++    _thumbnailFrames.schedule(this, () {
++      if (!mounted || target != _generation || work != _actualWorkGeneration || _deferHighResolution) {
++        return;
++      }
++      _fillWindow(target);
++    });
++  }
++
++  void _fillWindow(int targetGeneration) {
 +    final assets = _assets;
-+    if (_persistentExact || widget.deferHighResolution || assets == null || !mounted || assets.isEmpty) {
++    if (_persistentExact || assets == null || assets.isEmpty) {
 +      return;
 +    }
 +    final viewport = _viewportState();
@@ -16766,7 +17098,6 @@ index 7712983fde901a85d1056562153da4d4a007cd91..81be83126abc383f2e92ae07a519642a
 +      _scheduleUpgradeRetry();
 +      return;
 +    }
-+    final targetGeneration = generation ?? _generation;
 +    final panelPriority = viewport.priority;
 +    // The retry is this panel's only route back from a failed or rejected
 +    // request, so it must not be reachable only by the happy path. A throw from
@@ -16789,19 +17120,9 @@ index 7712983fde901a85d1056562153da4d4a007cd91..81be83126abc383f2e92ae07a519642a
 +  }
 +
 +  void _scheduleRefill(int generation) {
-+    if (_refillFrame != null ||
-+        widget.deferHighResolution ||
-+        !_window.needsRefill(_images.length, _pendingIndexes.length)) {
-+      return;
-+    }
-+    final work = _actualWorkGeneration;
-+    _refillFrame = SchedulerBinding.instance.scheduleFrameCallback((_) {
-+      if (!mounted || generation != _generation || work != _actualWorkGeneration) {
-+        return;
-+      }
-+      _refillFrame = null;
++    if (_window.needsRefill(_images.length, _pendingIndexes.length)) {
 +      _queueMissingActualThumbnails(generation: generation);
-+    });
++    }
 +  }
 +
 +  void _requestActualThumbnail(int index, int generation, {required int priority}) {
@@ -16831,7 +17152,7 @@ index 7712983fde901a85d1056562153da4d4a007cd91..81be83126abc383f2e92ae07a519642a
 +        return;
 +      }
 +      _pendingIndexes.remove(index);
-+      if (!widget.deferHighResolution) {
++      if (!_deferHighResolution) {
 +        _scheduleRefill(generation);
 +        _scheduleCompositeAtlas(generation);
 +      }
@@ -16883,7 +17204,7 @@ index 7712983fde901a85d1056562153da4d4a007cd91..81be83126abc383f2e92ae07a519642a
 +        _scheduleUpgradeRetry();
 +        return;
 +      }
-+      if (widget.deferHighResolution || !_viewportState().visible) {
++      if (_deferHighResolution || !_viewportState().visible) {
 +        // Still off-screen or still being flung: try again later instead of
 +        // competing with the panels the person is actually looking at.
 +        _scheduleUpgradeRetry();
@@ -16900,11 +17221,7 @@ index 7712983fde901a85d1056562153da4d4a007cd91..81be83126abc383f2e92ae07a519642a
 +    // result instead of clearing an index the retry pass has just re-queued.
 +    _actualWorkGeneration++;
 +    _window.restart();
-+    final refill = _refillFrame;
-+    if (refill != null) {
-+      SchedulerBinding.instance.cancelFrameCallbackWithId(refill);
-+      _refillFrame = null;
-+    }
++    _thumbnailFrames.cancel(this);
 +    _pendingIndexes.clear();
 +    for (final handle in _thumbnailHandles) {
 +      handle.cancel();
@@ -17062,7 +17379,7 @@ index 7712983fde901a85d1056562153da4d4a007cd91..81be83126abc383f2e92ae07a519642a
 +  Future<void> _loadAssetImage(int index, int generation, int actualWorkGeneration) async {
 +    final assets = _assets;
 +    if (!mounted ||
-+        widget.deferHighResolution ||
++        _deferHighResolution ||
 +        generation != _generation ||
 +        actualWorkGeneration != _actualWorkGeneration ||
 +        _persistentExact ||
@@ -17127,7 +17444,7 @@ index 7712983fde901a85d1056562153da4d4a007cd91..81be83126abc383f2e92ae07a519642a
 +    // Until a cell is composited the painter draws it individually, so collapse
 +    // them as soon as a meaningful batch exists. Thumbnails normally arrive far
 +    // slower than this, but a warm disk cache can deliver a whole panel at once.
-+    if ((_pendingIndexes.isEmpty && _refillFrame == null) || ready >= widget.columnCount * 2) {
++    if ((_pendingIndexes.isEmpty && !_thumbnailFrames.contains(this)) || ready >= widget.columnCount * 2) {
 +      _compositeTimer?.cancel();
 +      _compositeTimer = null;
 +      _compositeTier = 0;
@@ -17168,7 +17485,7 @@ index 7712983fde901a85d1056562153da4d4a007cd91..81be83126abc383f2e92ae07a519642a
 +    final assets = _assets;
 +    if (_atlasBuilding ||
 +        _persistentExact ||
-+        widget.deferHighResolution ||
++        _deferHighResolution ||
 +        assets == null ||
 +        !mounted ||
 +        generation != _generation) {
@@ -20758,7 +21075,7 @@ index 1876a784dc7e24f93780bdb2e48154f5b54ed6a8..13b7ff54fcb28b211d560f2a4cd71091
  /// [DriftEditImagePage]
  class DriftEditImageRoute extends PageRouteInfo<DriftEditImageRouteArgs> {
 diff --git a/mobile/lib/services/api.service.dart b/mobile/lib/services/api.service.dart
-index ab05ffc18f436571e8634a943eb7195a07cfe0c9..bf9c8723984539b2f7fc8f244a5908b1644c904f 100644
+index ab05ffc18f436571e8634a943eb7195a07cfe0c9..89f5747fd7c3fa27bba8c46c832801e218931ebf 100644
 --- a/mobile/lib/services/api.service.dart
 +++ b/mobile/lib/services/api.service.dart
 @@ -48,8 +48,11 @@ class ApiService {
@@ -20775,6 +21092,81 @@ index ab05ffc18f436571e8634a943eb7195a07cfe0c9..bf9c8723984539b2f7fc8f244a5908b1
      _apiClient.client = NetworkRepository.client;
    }
  
+@@ -80,7 +83,12 @@ class ApiService {
+   }
+ 
+   Future<String> resolveAndSetEndpoint(String serverUrl) async {
++    final session = Store.tryGet(StoreKey.accessToken);
++    final server = Store.tryGet(StoreKey.serverUrl);
+     final endpoint = await resolveEndpoint(serverUrl);
++    if (Store.tryGet(StoreKey.accessToken) != session || Store.tryGet(StoreKey.serverUrl) != server) {
++      throw StateError('The session changed while resolving the server');
++    }
+     setEndpoint(endpoint);
+ 
+     // Save in local database for next startup
+@@ -118,8 +126,10 @@ class ApiService {
+     }
+ 
+     try {
+-      await setEndpoint(serverUrl);
+-      await serverInfoApi.pingServer().timeout(const Duration(seconds: 5));
++      // The gallery can already be reading from the last confirmed server.
++      // A candidate must never replace that server during a reachability check.
++      final probe = ApiClient(basePath: serverUrl)..client = NetworkRepository.client;
++      await ServerApi(probe).pingServer().timeout(const Duration(seconds: 5));
+     } on TimeoutException catch (_) {
+       return false;
+     } on SocketException catch (_) {
+diff --git a/mobile/lib/services/auth.service.dart b/mobile/lib/services/auth.service.dart
+index 0de22fd1247e6890f5b076245d0397e132ab7b5c..77dd15de1ca71e1fde1bcd558059fcb93d2be646 100644
+--- a/mobile/lib/services/auth.service.dart
++++ b/mobile/lib/services/auth.service.dart
+@@ -144,7 +144,13 @@ class AuthService {
+       return null;
+     }
+ 
++    final session = Store.tryGet(StoreKey.accessToken);
++    final server = Store.tryGet(StoreKey.serverUrl);
++    bool isCurrent() => Store.tryGet(StoreKey.accessToken) == session && Store.tryGet(StoreKey.serverUrl) == server;
+     final wifiName = await _networkService.getWifiName();
++    if (!isCurrent()) {
++      return null;
++    }
+     final savedWifiName = _authRepository.getPreferredWifiName();
+     String? endpoint;
+ 
+@@ -152,7 +158,10 @@ class AuthService {
+       endpoint = await _setLocalConnection();
+     }
+ 
+-    endpoint ??= await _setRemoteConnection();
++    if (!isCurrent()) {
++      return null;
++    }
++    endpoint ??= await _setRemoteConnection(isCurrent);
+ 
+     return endpoint;
+   }
+@@ -171,7 +180,7 @@ class AuthService {
+     return null;
+   }
+ 
+-  Future<String?> _setRemoteConnection() async {
++  Future<String?> _setRemoteConnection(bool Function() isCurrent) async {
+     List<AuxilaryEndpoint> endpointList;
+ 
+     try {
+@@ -182,6 +191,9 @@ class AuthService {
+     }
+ 
+     for (final endpoint in endpointList) {
++      if (!isCurrent()) {
++        return null;
++      }
+       try {
+         return await _apiService.resolveAndSetEndpoint(endpoint.url);
+       } on ApiException catch (error) {
 diff --git a/mobile/lib/services/background_upload.service.dart b/mobile/lib/services/background_upload.service.dart
 index ec731c6f681412bbce0ed4e53f66a5bc2729dd60..5cd11a28f56ebf15cc04161d418638755a8467b5 100644
 --- a/mobile/lib/services/background_upload.service.dart
@@ -21608,26 +22000,69 @@ index fab4b9966a80b5f42507db12f2a18be08d0f5717..9abeeaff7e0d43f0c176535f1bcd1548
        sharePositionOrigin: box!.localToGlobal(Offset.zero) & box.size,
      ).then((value) => logFile.delete());
    }
+diff --git a/mobile/lib/theme/color_scheme.dart b/mobile/lib/theme/color_scheme.dart
+index f32b358ad9ae6c342c33aecf472ca9a63208ab82..6f296b9570f14c5fcd4f583fff8719cb8572d0f9 100644
+--- a/mobile/lib/theme/color_scheme.dart
++++ b/mobile/lib/theme/color_scheme.dart
+@@ -4,13 +4,25 @@ import 'package:immich_mobile/theme/theme_data.dart';
+ 
+ final Map<ImmichColorPreset, ImmichTheme> _themePresets = {
+   ImmichColorPreset.indigo: ImmichTheme(
+-    light: ColorScheme.fromSeed(
+-      seedColor: immichBrandColorLight,
+-    ).copyWith(primary: immichBrandColorLight, onSurface: const Color.fromARGB(255, 34, 31, 32)),
+-    dark: ColorScheme.fromSeed(
+-      seedColor: immichBrandColorDark,
+-      brightness: Brightness.dark,
+-    ).copyWith(primary: immichBrandColorDark),
++    light: ColorScheme.fromSeed(seedColor: immichBrandColorLight).copyWith(
++      primary: immichBrandColorLight,
++      onSurface: const Color(0xFF1F1F1F),
++      onSurfaceVariant: const Color(0xFF444746),
++      surface: Colors.white,
++      surfaceContainer: const Color(0xFFF0F4F9),
++      surfaceContainerLow: const Color(0xFFF8FAFD),
++      secondaryContainer: const Color(0xFFC2E7FF),
++      onSecondaryContainer: const Color(0xFF001D35),
++      primaryContainer: const Color(0xFFD3E3FD),
++      onPrimaryContainer: const Color(0xFF041E49),
++    ),
++    dark: ColorScheme.fromSeed(seedColor: immichBrandColorDark, brightness: Brightness.dark).copyWith(
++      primary: immichBrandColorDark,
++      surface: const Color(0xFF131314),
++      surfaceContainer: const Color(0xFF25272A),
++      secondaryContainer: const Color(0xFF084C72),
++      onSecondaryContainer: const Color(0xFFC2E7FF),
++    ),
+   ),
+   ImmichColorPreset.deepPurple: ImmichTheme(
+     light: ColorScheme.fromSeed(seedColor: const Color(0xFF6F43C0)),
 diff --git a/mobile/lib/utils/bootstrap.dart b/mobile/lib/utils/bootstrap.dart
-index 37ad748a57055be8baf8ccefc68d4229292e9c00..2c2d0433a7ffd0f108f9f8ea071d3b9407baa758 100644
+index 37ad748a57055be8baf8ccefc68d4229292e9c00..057405358d5ef62049c60c3eabad932713876dc4 100644
 --- a/mobile/lib/utils/bootstrap.dart
 +++ b/mobile/lib/utils/bootstrap.dart
-@@ -56,9 +56,12 @@ abstract final class Bootstrap {
+@@ -54,12 +54,16 @@ abstract final class Bootstrap {
+     await StoreService.init(storeRepository: storeRepo, listenUpdates: listenStoreUpdates);
+ 
      final settingsRepo = await SettingsRepository.ensureInitialized(drift);
-     final logDb = await _initLogger(settingsRepository: settingsRepo, shouldBufferLogs: shouldBufferLogs);
+-    final logDb = await _initLogger(settingsRepository: settingsRepo, shouldBufferLogs: shouldBufferLogs);
++    final logDb = _initLogger(settingsRepository: settingsRepo, shouldBufferLogs: shouldBufferLogs);
  
 -    await NetworkRepository.init();
 -    // Remove once all asset operations are migrated to Native APIs
 -    await PhotoManager.setIgnorePermissionCheck(true);
-+    // Independent native channels, both required before the session resumes.
-+    await Future.wait<void>([
+-    return (drift, logDb);
++    // The two native channels can start while SQLite opens the log database.
++    await Future.wait<Object?>([
++      logDb,
 +      NetworkRepository.init(),
 +      // Remove once all asset operations are migrated to Native APIs
 +      PhotoManager.setIgnorePermissionCheck(true),
 +    ]);
-     return (drift, logDb);
++    return (drift, await logDb);
    }
  }
+ 
 diff --git a/mobile/lib/utils/bytes_units.dart b/mobile/lib/utils/bytes_units.dart
 index 5eb15221fe14b091471348292076a111994d61f8..89e92eaf17b69754ea776d324448710312b489b4 100644
 --- a/mobile/lib/utils/bytes_units.dart
@@ -22460,7 +22895,7 @@ index a3692752821f8e1ca4462eb6cf66b58a0bfa8eaf..818769cc18a5b55f50d653019b325ba4
    }
  }
 diff --git a/mobile/lib/widgets/common/immich_sliver_app_bar.dart b/mobile/lib/widgets/common/immich_sliver_app_bar.dart
-index 6905b5b430d268c821a7a6a222e1dfa4a67ba305..f2dac8dda11add0feec653ab4b39bee0b45cb71f 100644
+index 6905b5b430d268c821a7a6a222e1dfa4a67ba305..e3c56e3fa7c9b3d09a00bb777c58b973d16b0d07 100644
 --- a/mobile/lib/widgets/common/immich_sliver_app_bar.dart
 +++ b/mobile/lib/widgets/common/immich_sliver_app_bar.dart
 @@ -4,7 +4,6 @@ import 'package:auto_route/auto_route.dart';
@@ -22516,7 +22951,7 @@ index 6905b5b430d268c821a7a6a222e1dfa4a67ba305..f2dac8dda11add0feec653ab4b39bee0
            centerTitle: false,
            title: title ?? const _ImmichLogoWithText(),
            actions: [
-@@ -90,9 +97,9 @@ class _ImmichLogoWithText extends StatelessWidget {
+@@ -90,9 +97,15 @@ class _ImmichLogoWithText extends StatelessWidget {
    Widget build(BuildContext context) => AnimatedOpacity(
      opacity: IconTheme.of(context).opacity ?? 1,
      duration: kThemeChangeDuration,
@@ -22525,21 +22960,30 @@ index 6905b5b430d268c821a7a6a222e1dfa4a67ba305..f2dac8dda11add0feec653ab4b39bee0
 -      height: 40,
 +    child: const Row(
 +      mainAxisSize: MainAxisSize.min,
-+      children: [ImmichLogo(size: 34), SizedBox(width: 8), ImmichTitleText(fontSize: 18)],
++      children: [
++        ExcludeSemantics(child: ImmichLogo(size: 34)),
++        SizedBox(width: 6),
++        Flexible(
++          child: FittedBox(fit: BoxFit.scaleDown, child: ImmichTitleText(fontSize: 19)),
++        ),
++      ],
      ),
    );
  }
 diff --git a/mobile/lib/widgets/common/immich_title_text.dart b/mobile/lib/widgets/common/immich_title_text.dart
-index 3a848a1db6dca3f126a4060497911bbcef3bb3fd..38b2a67d023abcdf4918357962da67be7400e726 100644
+index 3a848a1db6dca3f126a4060497911bbcef3bb3fd..c82e1966ab1dcaf885327d6015bccf6d0e0c92b5 100644
 --- a/mobile/lib/widgets/common/immich_title_text.dart
 +++ b/mobile/lib/widgets/common/immich_title_text.dart
-@@ -1,5 +1,4 @@
+@@ -1,19 +1,39 @@
  import 'package:flutter/material.dart';
 -import 'package:immich_mobile/extensions/build_context_extensions.dart';
  
  class ImmichTitleText extends StatelessWidget {
    final double fontSize;
-@@ -9,11 +8,16 @@ class ImmichTitleText extends StatelessWidget {
+   final Color? color;
+ 
+-  const ImmichTitleText({super.key, this.fontSize = 48, this.color});
++  const ImmichTitleText({super.key, this.fontSize = 32, this.color});
  
    @override
    Widget build(BuildContext context) {
@@ -22548,21 +22992,37 @@ index 3a848a1db6dca3f126a4060497911bbcef3bb3fd..38b2a67d023abcdf4918357962da67be
 -      width: fontSize * 4,
 -      filterQuality: FilterQuality.high,
 -      color: context.primaryColor,
-+    return Text(
-+      'inhouse photos',
++    return Text.rich(
++      TextSpan(
++        children: [
++          TextSpan(
++            text: 'inhouse',
++            style: TextStyle(
++              fontFamily: 'Comfortaa',
++              fontWeight: FontWeight.w700,
++              fontSize: fontSize * .94,
++              letterSpacing: -fontSize * .025,
++              color: color ?? Theme.of(context).colorScheme.onSurface,
++            ),
++          ),
++          const TextSpan(text: ' Photos'),
++        ],
++      ),
 +      maxLines: 1,
++      semanticsLabel: 'Inhouse Photos',
++      textDirection: TextDirection.ltr,
 +      style: TextStyle(
-+        fontFamily: 'Comfortaa',
++        fontFamily: 'GoogleSans',
 +        fontSize: fontSize,
-+        fontWeight: FontWeight.w700,
-+        letterSpacing: -1.2,
-+        color: color ?? Theme.of(context).colorScheme.primary,
++        fontWeight: FontWeight.w400,
++        letterSpacing: -fontSize * .035,
++        color: color ?? Theme.of(context).colorScheme.onSurfaceVariant,
 +      ),
      );
    }
  }
 diff --git a/mobile/lib/widgets/forms/login/login_form.dart b/mobile/lib/widgets/forms/login/login_form.dart
-index 79617f8fe4755676541ca54819242dc3a81169f7..810998a10d8f68089b9158aa4fa2658da693a3d7 100644
+index 79617f8fe4755676541ca54819242dc3a81169f7..60d518b4ec8191b4187342745767e239fb7b7830 100644
 --- a/mobile/lib/widgets/forms/login/login_form.dart
 +++ b/mobile/lib/widgets/forms/login/login_form.dart
 @@ -26,6 +26,7 @@ import 'package:immich_mobile/providers/view_intent/view_intent_handler.provider
@@ -22702,7 +23162,7 @@ index 79617f8fe4755676541ca54819242dc3a81169f7..810998a10d8f68089b9158aa4fa2658d
 +                        onPressed: () => context.pushRoute(const SettingsRoute()),
 +                      ),
 +                      ImmichTextButton(
-+                        labelText: 'Scan QR code',
++                        labelText: 'inhouse_pair_scan'.tr(context: context),
 +                        icon: Icons.qr_code_scanner,
 +                        variant: ImmichVariant.ghost,
 +                        onPressed: () => manualMode.value = false,
@@ -22724,33 +23184,153 @@ index 79617f8fe4755676541ca54819242dc3a81169f7..810998a10d8f68089b9158aa4fa2658d
          : AutofillGroup(
              child: Column(
                crossAxisAlignment: CrossAxisAlignment.stretch,
-@@ -494,19 +528,18 @@ class LoginForm extends HookConsumerWidget {
-                 mainAxisAlignment: MainAxisAlignment.center,
-                 children: [
-                   SizedBox(height: constraints.maxHeight / 5),
+@@ -485,35 +519,29 @@ class LoginForm extends HookConsumerWidget {
+ 
+     return LayoutBuilder(
+       builder: (context, constraints) {
++        // Center the short scan flow. When the keyboard opens, a larger
++        // form scrolls naturally with its focused field still in reach.
+         return SingleChildScrollView(
+-          child: Center(
+-            child: Container(
+-              constraints: const BoxConstraints(maxWidth: 300),
+-              child: Column(
+-                crossAxisAlignment: CrossAxisAlignment.stretch,
+-                mainAxisAlignment: MainAxisAlignment.center,
+-                children: [
+-                  SizedBox(height: constraints.maxHeight / 5),
 -                  Column(
-+                  const Column(
-                     crossAxisAlignment: CrossAxisAlignment.center,
-                     mainAxisAlignment: MainAxisAlignment.end,
-                     children: [
+-                    crossAxisAlignment: CrossAxisAlignment.center,
+-                    mainAxisAlignment: MainAxisAlignment.end,
+-                    children: [
 -                      GestureDetector(
 -                        onDoubleTap: () => populateTestLoginInfo(),
 -                        onLongPress: () => populateTestLoginInfo1(),
 -                        child: RotationTransition(
 -                          turns: logoAnimationController,
 -                          child: const ImmichLogo(heroTag: 'logo'),
-+                      ImmichLogo(heroTag: 'logo'),
-+                      Padding(
-+                        padding: EdgeInsets.only(top: 8.0, bottom: 16),
-+                        child: SizedBox(
-+                          width: double.infinity,
-+                          child: FittedBox(fit: BoxFit.scaleDown, child: ImmichTitleText()),
-                         ),
-                       ),
+-                        ),
+-                      ),
 -                      const Padding(padding: EdgeInsets.only(top: 8.0, bottom: 16), child: ImmichTitleText()),
-                     ],
-                   ),
+-                    ],
+-                  ),
+-
+-                  // Note: This used to have an AnimatedSwitcher, but was removed
+-                  // because of https://github.com/flutter/flutter/issues/120874
+-                  Form(key: loginFormKey, child: serverSelectionOrLogin),
+-                ],
++          child: ConstrainedBox(
++            constraints: BoxConstraints(minHeight: constraints.maxHeight),
++            child: Center(
++              child: Container(
++                constraints: const BoxConstraints(maxWidth: 376),
++                padding: const EdgeInsets.fromLTRB(28, 24, 28, 48),
++                child: Column(
++                  crossAxisAlignment: CrossAxisAlignment.stretch,
++                  mainAxisSize: MainAxisSize.min,
++                  children: [
++                    const ExcludeSemantics(child: ImmichLogo(size: 82, heroTag: 'logo')),
++                    const SizedBox(height: 10),
++                    const FittedBox(fit: BoxFit.scaleDown, child: ImmichTitleText(fontSize: 32)),
++                    const SizedBox(height: 24),
++
++                    // Note: This used to have an AnimatedSwitcher, but was removed
++                    // because of https://github.com/flutter/flutter/issues/120874
++                    Form(key: loginFormKey, child: serverSelectionOrLogin),
++                  ],
++                ),
+               ),
+             ),
+           ),
+diff --git a/mobile/lib/widgets/photo_view/src/photo_view_wrappers.dart b/mobile/lib/widgets/photo_view/src/photo_view_wrappers.dart
+index a9cfeb3a40d7b2792e0dde04deee81fd05cc5fcd..0e0d191dbae3833ec9469aaca59ee6ab781b64a9 100644
+--- a/mobile/lib/widgets/photo_view/src/photo_view_wrappers.dart
++++ b/mobile/lib/widgets/photo_view/src/photo_view_wrappers.dart
+@@ -82,7 +82,6 @@ class _ImageWrapperState extends State<ImageWrapper> {
+   ImageStreamListener? _imageStreamListener;
+   ImageStream? _imageStream;
+   ImageChunkEvent? _loadingProgress;
+-  ImageInfo? _imageInfo;
+   bool _loading = true;
+   Size? _imageSize;
+   Object? _lastException;
+@@ -91,8 +90,8 @@ class _ImageWrapperState extends State<ImageWrapper> {
  
+   @override
+   void dispose() {
+-    super.dispose();
+     _stopImageStream();
++    super.dispose();
+   }
+ 
+   @override
+@@ -127,7 +126,13 @@ class _ImageWrapperState extends State<ImageWrapper> {
+   }
+ 
+   ImageStreamListener _getOrCreateListener() {
++    final source = _imageStream;
++    bool active() => mounted && identical(source, _imageStream);
++
+     void handleImageChunk(ImageChunkEvent event) {
++      if (!active()) {
++        return;
++      }
+       setState(() {
+         _loadingProgress = event;
+         _lastException = null;
+@@ -135,10 +140,17 @@ class _ImageWrapperState extends State<ImageWrapper> {
+     }
+ 
+     void handleImageFrame(ImageInfo info, bool synchronousCall) {
++      // This listener only measures the frame. The Image widget in
++      // PhotoViewCore receives its own handle from the same stream.
++      final size = Size(info.image.width.toDouble(), info.image.height.toDouble());
++      info.dispose();
++      if (!active()) {
++        return;
++      }
++
+       setupCB() {
+-        _imageSize = Size(info.image.width.toDouble(), info.image.height.toDouble());
++        _imageSize = size;
+         _loading = false;
+-        _imageInfo = _imageInfo;
+ 
+         _loadingProgress = null;
+         _lastException = null;
+@@ -151,6 +163,9 @@ class _ImageWrapperState extends State<ImageWrapper> {
+     }
+ 
+     void handleError(dynamic error, StackTrace? stackTrace) {
++      if (!active()) {
++        return;
++      }
+       setState(() {
+         _loading = false;
+         _lastException = error;
+@@ -173,13 +188,20 @@ class _ImageWrapperState extends State<ImageWrapper> {
+     if (_imageStream?.key == newStream.key) {
+       return;
+     }
+-    _imageStream?.removeListener(_imageStreamListener!);
++    _stopImageStream();
++    _loadingProgress = null;
++    _lastException = null;
++    _lastStack = null;
++    _loading = _imageSize == null || !widget.gaplessPlayback;
+     _imageStream = newStream;
+     _imageStream!.addListener(_getOrCreateListener());
+   }
+ 
+   void _stopImageStream() {
+-    _imageStream?.removeListener(_imageStreamListener!);
++    final previous = _imageStream;
++    _imageStream = null;
++    previous?.removeListener(_imageStreamListener!);
++    _imageStreamListener = null;
+   }
+ 
+   @override
 diff --git a/mobile/lib/widgets/settings/asset_list_settings/asset_list_group_settings.dart b/mobile/lib/widgets/settings/asset_list_settings/asset_list_group_settings.dart
 index a5ced2ef5f341bb47af5e6d759e1f33879a1fdcd..b54e7dd5a37f5f05585497b2c5f1459ca6ff61a6 100644
 --- a/mobile/lib/widgets/settings/asset_list_settings/asset_list_group_settings.dart
@@ -23483,7 +24063,7 @@ index caee4cde22f374e270c9dd7374c175eaec70735c..7c9f4403a6385b9ee4f14d6a7e25e3a7
      dependency: "direct dev"
      description:
 diff --git a/mobile/pubspec.yaml b/mobile/pubspec.yaml
-index 811f8fd5bfb61e1fab81329dccdb7b49d3f68824..abca57a14a55c2bd28504e79859911efd1bd30d0 100644
+index 811f8fd5bfb61e1fab81329dccdb7b49d3f68824..bbed101b75924a9854d4554157f63ae4ed33f16e 100644
 --- a/mobile/pubspec.yaml
 +++ b/mobile/pubspec.yaml
 @@ -1,8 +1,8 @@
@@ -23539,13 +24119,13 @@ index 811f8fd5bfb61e1fab81329dccdb7b49d3f68824..abca57a14a55c2bd28504e79859911ef
    remove_alpha_ios: true
  
 +flutter_native_splash:
-+  color: '#F5F5F0'
-+  color_dark: '#000000'
++  color: '#FFFFFF'
++  color_dark: '#131314'
 +  image: 'assets/inhouse-photos-splash-light.png'
 +  image_dark: 'assets/inhouse-photos-splash.png'
 +  android_12:
-+    color: '#F5F5F0'
-+    color_dark: '#000000'
++    color: '#FFFFFF'
++    color_dark: '#131314'
 +    image: 'assets/inhouse-photos-splash-android12.png'
 +    image_dark: 'assets/inhouse-photos-splash-android12.png'
 +
@@ -25198,6 +25778,62 @@ index be7549e20281740ebe826083e99a5094fccca30d..1914c7bf603b3fdaab697941e0953cbf
      origin: origin,
    ));
  }
+diff --git a/mobile/test/services/auth.service_test.dart b/mobile/test/services/auth.service_test.dart
+index d71a52f2ae6653ff8992c02b07a6bc1f0d967532..e31124bb16ff5856d9e0cdbcf2a10c52333d7c4c 100644
+--- a/mobile/test/services/auth.service_test.dart
++++ b/mobile/test/services/auth.service_test.dart
+@@ -1,7 +1,10 @@
++import 'dart:async';
++
+ import 'package:drift/drift.dart' hide isNull;
+ import 'package:drift/native.dart';
+ import 'package:flutter/widgets.dart';
+ import 'package:flutter_test/flutter_test.dart';
++import 'package:immich_mobile/domain/models/store.model.dart';
+ import 'package:immich_mobile/domain/services/store.service.dart';
+ import 'package:immich_mobile/infrastructure/repositories/db.repository.dart';
+ import 'package:immich_mobile/infrastructure/repositories/store.repository.dart';
+@@ -102,6 +105,40 @@ void main() {
+       when(() => networkService.getWifiName()).thenAnswer((_) async => 'TestWifi');
+     });
+ 
++    test('ignore a Wi-Fi result received after switching accounts', () async {
++      final pending = Completer<String?>();
++      final store = StoreService.I;
++      await store.put(StoreKey.accessToken, 'first');
++      addTearDown(() => store.delete(StoreKey.accessToken));
++      when(() => authRepository.getEndpointSwitchingFeature()).thenReturn(true);
++      when(() => networkService.getWifiName()).thenAnswer((_) => pending.future);
++      final result = sut.setOpenApiServiceEndpoint();
++      await store.put(StoreKey.accessToken, 'second');
++      pending.complete('TestWifi');
++      expect(await result, isNull);
++      verifyNever(() => authRepository.getLocalEndpoint());
++      verifyNever(() => authRepository.getExternalEndpointList());
++      verifyNever(() => apiService.resolveAndSetEndpoint(any()));
++    });
++
++    test('do not try another address for a signed-out user', () async {
++      final store = StoreService.I;
++      await store.put(StoreKey.accessToken, 'first');
++      addTearDown(() => store.delete(StoreKey.accessToken));
++      when(() => authRepository.getEndpointSwitchingFeature()).thenReturn(true);
++      when(() => authRepository.getPreferredWifiName()).thenReturn('OtherWifi');
++      when(() => authRepository.getExternalEndpointList()).thenReturn(const [
++        AuxilaryEndpoint(url: 'https://first.invalid', status: AuxCheckStatus.valid),
++        AuxilaryEndpoint(url: 'https://second.invalid', status: AuxCheckStatus.valid),
++      ]);
++      when(() => apiService.resolveAndSetEndpoint('https://first.invalid')).thenAnswer((_) async {
++        await store.delete(StoreKey.accessToken);
++        throw Exception('offline');
++      });
++      expect(await sut.setOpenApiServiceEndpoint(), isNull);
++      verifyNever(() => apiService.resolveAndSetEndpoint('https://second.invalid'));
++    });
++
+     test('Should return null if auto endpoint switching is disabled', () async {
+       when(() => authRepository.getEndpointSwitchingFeature()).thenReturn((false));
+ 
 diff --git a/mobile/test/services/deep_link_service_test.dart b/mobile/test/services/deep_link_service_test.dart
 index ff090367ea02c1c31452cdf594183f059dcb5d34..8ab776fb96ac29c73005c0d66b4041c230c0e099 100644
 --- a/mobile/test/services/deep_link_service_test.dart

@@ -43,14 +43,15 @@ namespace InhousePhotos {
 
     internal static StackPanel OfferBody(string version,string notes,Action<bool> respond) {
       var body=new StackPanel{Margin=new Thickness(28)};
-      body.Children.Add(Ui.Icon("refresh",34,Ui.Accent));
-      var title=Ui.Title("Hay una actualización disponible");
-      title.Margin=new Thickness(0,18,0,4);body.Children.Add(title);
-      body.Children.Add(Ui.Caption("Inhouse Photos para Windows · "+version));
-      var detail=Ui.Body(notes);detail.Margin=new Thickness(0,18,0,12);body.Children.Add(detail);
-      body.Children.Add(Ui.Secondary("El gestor comprobará la descarga y se reiniciará. Tu biblioteca y tus ajustes se conservarán."));
+      var title=Ui.Text("Actualización disponible",24);
+      title.Margin=new Thickness(0,0,0,8);body.Children.Add(title);
+      var detail=Ui.Secondary(String.IsNullOrWhiteSpace(notes)?"Inhouse Photos "+version:notes);
+      detail.ToolTip="Inhouse Photos "+version;
+      body.Children.Add(detail);
+      var restart=Ui.Secondary("La app se reiniciará. Tus fotos se conservan.");
+      restart.Margin=new Thickness(0,4,0,0);body.Children.Add(restart);
       var actions=new WrapPanel{HorizontalAlignment=HorizontalAlignment.Right,Margin=new Thickness(0,22,0,0)};
-      var later=Ui.Button("Más tarde");later.Margin=new Thickness(0,0,8,0);later.IsCancel=true;
+      var later=Ui.Button("Más tarde","Link");later.Padding=new Thickness(14,8,14,8);later.Margin=new Thickness(0,0,8,0);later.IsCancel=true;
       later.ToolTip="Recordármelo dentro de 14 días";
       later.Click+=(s,e)=>respond(false);
       var apply=Ui.Button("Actualizar","Primary");apply.Click+=(s,e)=>respond(true);
@@ -76,7 +77,7 @@ namespace InhousePhotos {
       if(!IsActive)return;
       var manager=ManagerUpdates.Status();
       if(!manager.Available||manager.LatestVersion!=version)return;
-      var dialog=new Window{Owner=this,Title="Actualizar Inhouse Photos",Width=Math.Min(472,SystemParameters.WorkArea.Width-24),
+      var dialog=new Window{Owner=this,Title="Actualizar Inhouse Photos",Width=Math.Min(448,SystemParameters.WorkArea.Width-24),
         SizeToContent=SizeToContent.Height,MaxHeight=SystemParameters.WorkArea.Height-32,WindowStartupLocation=WindowStartupLocation.CenterOwner,
         ShowInTaskbar=false,ResizeMode=ResizeMode.NoResize};
       Ui.Apply(dialog);

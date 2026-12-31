@@ -1,8 +1,12 @@
-import { Body, Controller, Header, HttpCode, HttpStatus, Post } from '@nestjs/common';
-import { ApiTags } from '@nestjs/swagger';
+import { Body, Controller, ForbiddenException, Header, HttpCode, HttpStatus, Post, Req, Res } from '@nestjs/common';
+import { ApiExcludeEndpoint, ApiTags } from '@nestjs/swagger';
+import type { Request, Response } from 'express';
 import { Endpoint, HistoryBuilder } from 'src/decorators';
 import { AuthDto, LoginResponseDto } from 'src/dtos/auth.dto';
 import {
+  BrowserConfirmDto,
+  BrowserPollDto,
+  BrowserRequestDto,
   PairingClaimDto,
   PairingClaimResponseDto,
   PairingInviteDto,
@@ -12,15 +16,106 @@ import {
   PairingStartResponseDto,
   PairingStatusResponseDto,
 } from 'src/dtos/pairing.dto';
-import { ApiTag } from 'src/enum';
+import { ApiTag, AuthType, ImmichCookie } from 'src/enum';
 import { Auth, Authenticated, GetLoginDetails } from 'src/middleware/auth.guard';
 import { LoginDetails } from 'src/services/auth.service';
 import { PairingService } from 'src/services/pairing.service';
+import { respondWithCookie } from 'src/utils/response';
+
+// Only the verified manager and the gallery it opens on the same loopback
+// origin can participate. No forwarded deployment, URL credential or API key.
+export function checkBrowserOrigin(request: Request, manager = false) {
+  const { host, origin, authorization } = request.headers;
+  const port = Number(host?.split(':', 2)[1]);
+  if (
+    !host ||
+    !/^127\.0\.0\.1:[1-9]\d{3,4}$/.test(host) ||
+    port < 1024 ||
+    port > 65_535 ||
+    ['forwarded', 'x-forwarded-host', 'x-forwarded-for', 'x-forwarded-proto'].some((name) => name in request.headers) ||
+    (manager
+      ? origin !== undefined || !authorization?.startsWith('Bearer ') || request.headers['sec-fetch-site'] !== undefined
+      : origin !== 'http://' + host ||
+        request.headers['sec-fetch-site'] !== 'same-origin' ||
+        !request.is('application/json'))
+  ) {
+    throw new ForbiddenException('Local desktop connection required');
+  }
+}
 
 @ApiTags(ApiTag.Authentication)
 @Controller('auth/pairing')
 export class PairingController {
   constructor(private service: PairingService) {}
+
+  @Post('browser/start')
+  @ApiExcludeEndpoint()
+  @Authenticated({ admin: true })
+  @Header('Cache-Control', 'no-store')
+  @HttpCode(HttpStatus.OK)
+  startBrowser(@Req() request: Request, @Auth() auth: AuthDto, @GetLoginDetails() details: LoginDetails) {
+    checkBrowserOrigin(request, true);
+    return this.service.startBrowser(auth, details);
+  }
+
+  @Post('browser/claim')
+  @ApiExcludeEndpoint()
+  @Header('Cache-Control', 'no-store')
+  @HttpCode(HttpStatus.OK)
+  async claimBrowser(
+    @Req() request: Request,
+    @Body() dto: BrowserRequestDto,
+    @GetLoginDetails() details: LoginDetails,
+  ) {
+    checkBrowserOrigin(request);
+    const { claimToken, code, expiresAt } = await this.service.claim(
+      dto,
+      details.deviceType || 'Browser',
+      details.clientIp,
+    );
+    return { claimToken, code, expiresAt };
+  }
+
+  @Post('browser/confirm')
+  @ApiExcludeEndpoint()
+  @Header('Cache-Control', 'no-store')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  confirmBrowser(@Req() request: Request, @Body() dto: BrowserConfirmDto, @GetLoginDetails() details: LoginDetails) {
+    checkBrowserOrigin(request);
+    this.service.confirmPhone(dto, dto.claimToken, dto.code, details.clientIp);
+  }
+
+  @Post('browser/finish')
+  @ApiExcludeEndpoint()
+  @Header('Cache-Control', 'no-store')
+  @HttpCode(HttpStatus.OK)
+  async finishBrowser(
+    @Req() request: Request,
+    @Res({ passthrough: true }) res: Response,
+    @Body() dto: BrowserPollDto,
+    @GetLoginDetails() details: LoginDetails,
+  ) {
+    checkBrowserOrigin(request);
+    const { status } = this.service.phoneStatus(dto, dto.claimToken, details.clientIp);
+    if (status !== 'ready') {
+      return { status };
+    }
+    // Only the browser that confirmed the request receives its own fresh
+    // session. Never put an access token in the JSON returned to JavaScript.
+    const user = await this.service.redeem(dto, dto.claimToken, details);
+    return respondWithCookie(
+      res,
+      { status: 'signed-in' },
+      {
+        isSecure: details.isSecure,
+        values: [
+          { key: ImmichCookie.AccessToken, value: user.accessToken },
+          { key: ImmichCookie.AuthType, value: AuthType.Password },
+          { key: ImmichCookie.IsAuthenticated, value: 'true' },
+        ],
+      },
+    );
+  }
 
   @Post('start')
   @Authenticated({ admin: true })

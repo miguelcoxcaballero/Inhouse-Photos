@@ -136,13 +136,70 @@ async function waitForProcessedAssets(
   );
 }
 
+async function verifyGallery() {
+  const root = new URL(base).origin;
+  const html = await (await fetch(root + '/auth/login', { signal: AbortSignal.timeout(10_000) })).text();
+  assert.match(html, /inhouse-photos-mark\.svg/);
+  // Hashed modules must be the exact files shipped with this image. Check a
+  // compressed response too, as it is what the Windows browser will receive.
+  const entry = html.match(/_app\/immutable\/entry\/app\.[\w-]+\.js/)?.[0];
+  assert.ok(entry, 'Missing SvelteKit entry');
+  const file = path.join(__dirname, '../../../web/build', entry);
+  const response = await fetch(root + '/' + entry, {
+    headers: { 'Accept-Encoding': 'gzip' },
+    signal: AbortSignal.timeout(10_000),
+  });
+  assert.equal(response.status, 200);
+  assert.ok(Buffer.from(await response.arrayBuffer()).equals(fs.readFileSync(file)), 'Gallery entry point mismatch');
+
+  const { invite, requestId } = await api('POST', '/auth/pairing/browser/start', {});
+  assert.ok(requestId?.length === 32 && invite !== requestId);
+  async function browser(action, data) {
+    const reply = await fetch(base + '/auth/pairing/browser/' + action, {
+      method: 'POST',
+      headers: { origin: root, 'Sec-Fetch-Site': 'same-origin', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ requestId, ...data }),
+      redirect: 'error',
+      signal: AbortSignal.timeout(10_000),
+    });
+    assert.ok(reply.ok, 'Browser approval did not complete: ' + action + ' HTTP ' + reply.status);
+    return reply;
+  }
+  const claim = await (await browser('claim', {})).json();
+  assert.deepEqual(Object.keys(claim).sort(), ['claimToken', 'code', 'expiresAt']);
+  const { claimToken, code } = claim;
+  await browser('confirm', { claimToken, code });
+  const pending = await browser('finish', { claimToken });
+  assert.ok(!pending.headers.has('set-cookie'));
+  assert.equal((await pending.json()).status, 'phone-confirmed');
+  const approval = await api('POST', '/auth/pairing/status', { invite });
+  assert.ok(approval.code === code && approval.status === 'phone-confirmed');
+  await api('POST', '/auth/pairing/pc-confirm', { invite, code });
+  const signedIn = await browser('finish', { claimToken });
+  const result = await signedIn.json();
+  assert.ok(result.status === 'signed-in' && Object.keys(result).length === 1);
+  const cookie = signedIn.headers.getSetCookie().find((value) => value.startsWith('immich_access_token='));
+  assert.ok(cookie && /;\s*HttpOnly/i.test(cookie));
+  const me = await fetch(base + '/users/me', {
+    headers: { cookie: cookie.split(';')[0] },
+    signal: AbortSignal.timeout(10_000),
+  });
+  assert.ok(me.ok && (await me.json()).isAdmin);
+  const replay = await browser('finish', { claimToken });
+  assert.ok(!replay.headers.has('set-cookie') && (await replay.json()).status === 'redeemed');
+}
+
 async function main() {
   assert.ok(fixtureRoot, 'Set RUNTIME_TEST_FIXTURES to the generated benchmark fixtures directory');
   const apiVersion = await api('GET', '/server/version');
   const runtimeVersion = `${apiVersion.major}.${apiVersion.minor}.${apiVersion.patch}`;
   assert.match(runtimeVersion, /^\d+\.\d+\.\d+$/);
   if (process.env.RUNTIME_TEST_VERSION) {
-    assert.equal(runtimeVersion, process.env.RUNTIME_TEST_VERSION, 'Published server API must report the product version');
+    assert.equal(
+      runtimeVersion,
+      process.env.RUNTIME_TEST_VERSION,
+      'Published server API must report the product version',
+    );
   }
   const runtimeThreads = JSON.parse(
     nodeInServer(`
@@ -180,6 +237,7 @@ async function main() {
   const login = await api('POST', '/auth/login', { email: credentials.email, password: credentials.password });
   assert.equal(login.isAdmin, true);
   token = login.accessToken;
+  await verifyGallery();
   const config = await api('GET', '/system-config');
   config.machineLearning.enabled = false;
   await api('PUT', '/system-config', config);
@@ -297,6 +355,8 @@ async function main() {
     runtimeVersion,
     runtimeThreads,
     signupAndLogin: true,
+    galleryEntrypoint: true,
+    browserApprovalAndSingleUse: true,
     migrations,
     assetAndUserCounts: counts,
     separatedQueues: true,

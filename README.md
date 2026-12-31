@@ -2,7 +2,7 @@
 
 Este paquete contiene las personalizaciones de Inhouse Photos para Android, iOS, Windows, servidor, galería web, página de descargas, servicios de la suite y traducciones. La base original se obtiene directamente de [Immich](https://github.com/immich-app/immich). `plugin.json` identifica la versión, el commit de origen, el árbol verificado y los archivos de cada componente.
 
-Para usar Inhouse Photos en casa, [descarga la aplicación](https://fotos.miguelcoxcaballero.com/descargas/). Este ZIP sirve para compilarla desde su código fuente.
+Para usar Inhouse Photos en casa, [descarga la aplicación](https://inhouse.miguelcoxcaballero.com/fotos/). Este ZIP sirve para compilarla desde su código fuente.
 
 ## Reconstruir la aplicación
 

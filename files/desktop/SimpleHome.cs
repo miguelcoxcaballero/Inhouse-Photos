@@ -8,115 +8,117 @@ using System.Windows.Media;
 
 namespace InhousePhotos {
   public sealed partial class ServerWindow {
-    // One option of the first-run choice: icon, title, one sentence, actions.
-    StackPanel SetupCard(string icon,string title,string description,bool first=false) {
-      if(!first)content.Children.Add(Ui.Divider(new Thickness(0,28,0,28)));
-      var row=new Grid();
-      row.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(40)});
-      row.ColumnDefinitions.Add(new ColumnDefinition());
-      var glyph=Ui.Icon(icon,22,Ui.Ink2);glyph.VerticalAlignment=VerticalAlignment.Top;glyph.HorizontalAlignment=HorizontalAlignment.Left;glyph.Margin=new Thickness(0,0,0,0);row.Children.Add(glyph);
-      var body=new StackPanel();Grid.SetColumn(body,1);row.Children.Add(body);
-      body.Children.Add(Ui.Subtitle(title));
-      var detail=Ui.Secondary(description);detail.Margin=new Thickness(0,4,0,0);detail.MaxWidth=620;detail.HorizontalAlignment=HorizontalAlignment.Left;body.Children.Add(detail);
-      content.Children.Add(row);
-      return body;
+    int welcomeGeneration;
+
+    TextBlock WelcomeHeading(string text,Image picture=null) {
+      content.Children.Add(picture??Welcome.Illustration(true));
+      var title=Ui.Display(text);
+      title.TextAlignment=TextAlignment.Center;
+      title.Margin=new Thickness(0,22,0,14);
+      content.Children.Add(title);
+      return title;
     }
 
-    StackPanel SetupActions(StackPanel body) {
-      var actions=new StackPanel{Orientation=Orientation.Horizontal,Margin=new Thickness(0,16,0,0)};body.Children.Add(actions);return actions;
+    TextBlock DestinationLabel(string path) {
+      var label=Ui.Secondary(path);
+      label.TextAlignment=TextAlignment.Center;
+      label.TextTrimming=TextTrimming.CharacterEllipsis;label.TextWrapping=TextWrapping.NoWrap;
+      label.ToolTip=path;
+      AutomationProperties.SetName(label,path);
+      content.Children.Add(label);
+      return label;
     }
-    Button SetupAction(StackPanel host,string title,Func<Task> task,bool primary=false) {
-      var button=PlaceAction(host,title,task,primary);
-      if(!Horizontal(host))button.Margin=new Thickness(0,8,8,0);
+
+    Button WelcomeAction(Panel panel,string label,Func<Task> run,bool primary=false) {
+      var button=primary?PlaceAction(panel,label,run,true):PlaceLink(panel,label,run);
+      button.HorizontalAlignment=HorizontalAlignment.Center;
+      button.MinHeight=primary?48:40;
+      button.Padding=new Thickness(primary?26:12,0,primary?26:12,0);
+      button.Margin=new Thickness(0,primary?16:6,0,0);
+      button.FontSize=primary?16:14;
       return button;
     }
 
+    static bool ExistingLibrary(string folder) {
+      return !String.IsNullOrWhiteSpace(folder)&&
+        File.Exists(Path.Combine(folder,"docker-compose.yml"))&&File.Exists(Path.Combine(folder,".env"));
+    }
+
+    async Task SelectExisting(string folder) {
+      if(!ExistingLibrary(folder))throw new IOException("Elige la carpeta de la biblioteca de Inhouse Photos.");
+      Backend.RejectLinks(folder);
+      quickDestination=null;
+      prefs.Installation=folder;Backend.Save(prefs);
+      await Render();
+    }
+
+    async Task BrowseExisting() {
+      var selected=FolderPicker.Choose(this,"Elige tu biblioteca de Inhouse Photos",false);
+      if(selected==null)return;
+      var nested=Path.Combine(selected,"Inhouse Photos Library");
+      await SelectExisting(!ExistingLibrary(selected)&&ExistingLibrary(nested)?nested:selected);
+    }
+
+    // Look for recognised Docker installations without blocking the first
+    // frame. Discovery never selects a project or modifies preferences.
+    async void SuggestExisting(int generation,StackPanel host,Button newLibrary,Button lookup,TextBlock title) {
+      if(DisableTransitions||!EngineSetup.Installed)return;
+      try {
+        var matches=await Backend.DiscoverExistingInstallations();
+        if(matches.Count==0||generation!=welcomeGeneration||busy||host.Parent==null||!String.IsNullOrEmpty(prefs.Installation)||quickDestination!=null)return;
+        title.Text=matches.Count==1?"Encontramos tu biblioteca":"Elige tu biblioteca";
+        foreach(var match in matches) {
+          var folder=match;
+          var suggestion=WelcomeAction(host,folder,()=>SelectExisting(folder),matches.Count==1);
+          suggestion.Content=new TextBlock{Text=folder,TextTrimming=TextTrimming.CharacterEllipsis,MaxWidth=360,VerticalAlignment=VerticalAlignment.Center};
+          suggestion.ToolTip=folder;
+        }
+        Ui.SetCaption(newLibrary,"Crear otra biblioteca");Ui.SetStyle(newLibrary,"Link");
+        Ui.SetCaption(lookup,"Buscar otra biblioteca");
+      } catch { /* Manual folder selection is always available. */ }
+    }
+
     Task RenderSimpleHome() {
-
+      int generation=++welcomeGeneration;
       if(String.IsNullOrEmpty(prefs.Installation)) {
-        QuickStart();
-        if(File.Exists(NewServer.PendingFile)) {
-          PlaceLink(content,"Reanudar configuración manual",OpenAdvancedSetup);
-          return Task.CompletedTask;
-        }
-        var existing=SetupCard("photo","¿Ya tienes una biblioteca?","Conserva tus fotos y cuentas en su ubicación actual.",true);
-        var existingActions=SetupActions(existing);
-        var matchesPanel=new StackPanel{Margin=new Thickness(0,8,0,0)};
-        SetupAction(existingActions,"Buscar mi biblioteca",async()=>{
-          matchesPanel.Children.Clear();
-          var matches=await Backend.DiscoverExistingInstallations();
-          if(matches.Count==1){prefs.Installation=matches[0];Backend.Save(prefs);await Render();notice.Text="Hemos encontrado tu biblioteca. Comprueba la carpeta y pulsa Conectar.";return;}
-          if(matches.Count==0){notice.Text="No hemos podido encontrarla automáticamente. Elige la carpeta donde está tu servidor; no se modificará nada al seleccionarla.";return;}
-          notice.Text="Hay varias bibliotecas en este PC. Elige cuál quieres conectar:";
-          foreach(var folder in matches){var selected=folder;SetupAction(matchesPanel,"Usar "+selected,async()=>{prefs.Installation=selected;Backend.Save(prefs);await Render();});}
-        });
-        SetupAction(existingActions,"Elegir carpeta…",async()=>{
-          var folder=PickFolder();if(folder==null)return;
-          if(!File.Exists(Path.Combine(folder,"docker-compose.yml"))||!File.Exists(Path.Combine(folder,".env")))throw new IOException("Esa carpeta no contiene la configuración de un servidor compatible. No se ha cambiado nada.");
-          prefs.Installation=folder;Backend.Save(prefs);await Render();
-        });
-        existing.Children.Add(matchesPanel);
-
-      } else {
-        Heading("Conecta tu biblioteca","Comprobaremos el servidor antes de conectar el gestor.");
-        var found=SetupCard("folder","Biblioteca encontrada","Esta es la carpeta que vamos a comprobar. Puedes cambiarla antes de continuar.",true);
-        var pathRow=new Grid{Margin=new Thickness(0,12,0,0)};
-        pathRow.ColumnDefinitions.Add(new ColumnDefinition());pathRow.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
-        var path=Ui.Text(prefs.Installation,Ui.BodySize,Ui.Ink,true);path.VerticalAlignment=VerticalAlignment.Center;path.TextTrimming=TextTrimming.CharacterEllipsis;path.TextWrapping=TextWrapping.NoWrap;path.ToolTip=prefs.Installation;
-        pathRow.Children.Add(path);
-        var change=new StackPanel{Orientation=Orientation.Horizontal,Margin=new Thickness(16,0,0,0)};Grid.SetColumn(change,1);pathRow.Children.Add(change);
-        found.Children.Add(pathRow);
-        SetupAction(change,"Cambiar carpeta",async()=>{
-          var folder=PickFolder();if(folder==null)return;
-          if(!File.Exists(Path.Combine(folder,"docker-compose.yml"))||!File.Exists(Path.Combine(folder,".env")))throw new IOException("Esa carpeta no contiene la configuración de un servidor compatible. No se ha cambiado nada.");
-          prefs.Installation=folder;Backend.Save(prefs);await Render();
-        }).Margin=new Thickness(0);
-        var body=SetupCard("shield","Comprobación antes de conectar","Probamos una copia de la base de datos en un entorno aislado. El servidor seguirá encendido y las fotos permanecerán en su sitio.");
-        var names=new[]{"Comprobar el servidor","Guardar la base de datos para la prueba","Probar recuperación aislada","Confirmar que nada cambió","Conectar el gestor"};
-        var markers=new Ui.StepMarker[names.Length];var labels=new TextBlock[names.Length];
-        var checklist=new StackPanel{Margin=new Thickness(0,16,0,0)};body.Children.Add(checklist);
-        for(var i=0;i<names.Length;i++){
-          var step=new Grid{Margin=new Thickness(0,0,0,10)};step.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(34)});step.ColumnDefinitions.Add(new ColumnDefinition());
-          markers[i]=new Ui.StepMarker(i+1);markers[i].HorizontalAlignment=HorizontalAlignment.Left;step.Children.Add(markers[i]);
-          labels[i]=Ui.Text(names[i],Ui.BodySize,Ui.Ink2);labels[i].VerticalAlignment=VerticalAlignment.Center;Grid.SetColumn(labels[i],1);step.Children.Add(labels[i]);checklist.Children.Add(step);
-        }
-        var status=Ui.Secondary("Lista para comprobar. Puedes seguir usando tus fotos.");status.Margin=new Thickness(0,6,0,0);
-        AutomationProperties.SetLiveSetting(status,AutomationLiveSetting.Polite);body.Children.Add(status);
-        var progress=new ProgressBar{Minimum=0,Maximum=5,Value=0,Margin=new Thickness(0,12,0,0),Visibility=Visibility.Collapsed};
-        AutomationProperties.SetName(progress,"Progreso de la comprobación");body.Children.Add(Ui.Constrain(progress,420));
-        SetupAction(SetupActions(body),"Conectar esta biblioteca",async()=>{
-          progress.Visibility=Visibility.Visible;
-          Action<int,string> milestone=(index,message)=>Dispatcher.Invoke(()=>{
-            for(var i=0;i<labels.Length;i++){
-              markers[i].Set(i<index?Ui.StepState.Done:i==index?Ui.StepState.Current:Ui.StepState.Pending);
-              labels[i].Foreground=i<=index?Ui.Ink:Ui.Ink2;
-            }
-            progress.Value=index;
-            status.Text="Paso "+(index+1)+" de 5 · "+message;
-            notice.Text=message;
-          });
-          try {
-            await Backend.Adopt(prefs,text=>Dispatcher.Invoke(()=>status.Text=text),true,milestone);
-            status.Text="Comprobación terminada. Iniciando tu biblioteca si hace falta…";
-            await Backend.StartManaged(prefs,text=>Dispatcher.Invoke(()=>status.Text=text));
-            progress.Value=5;progress.Visibility=Visibility.Collapsed;
-            await Render();notice.Text="Listo. Tus fotos y cuentas siguen en el mismo sitio.";
-          }catch(Exception ex){
-            progress.Visibility=Visibility.Collapsed;
-            status.Text="No se ha completado la conexión. Puedes reintentarlo.";
-            if(prefs.Managed){await Render();notice.Text="La biblioteca se verificó, pero no respondió al iniciarla: "+ex.Message;}
-            else notice.Text="No hemos cambiado tus fotos ni cuentas. "+ex.Message;
-          }
-        },true);
-        var safety=Ui.Caption("Esta verificación comprueba la base de datos; no es una copia completa de tus fotos y vídeos.");
-        safety.Margin=new Thickness(0,12,0,0);body.Children.Add(safety);
-
-        var fresh=SetupCard("photo","Crear una biblioteca nueva","Solo si prefieres empezar de cero. La biblioteca encontrada no se sustituirá desde esta pantalla.");
-        SetupAction(SetupActions(fresh),File.Exists(NewServer.PendingFile)?"Continuar configuración nueva":"Configurar servidor nuevo",async()=>{
-          var wizard=new NewServerWindow{Owner=this};
-          if(wizard.ShowDialog()==true){prefs=wizard.Result;notice.Text="Tu biblioteca está preparada.";await Render();}
-        });
+        QuickStart(generation);
+        return Task.CompletedTask;
       }
+
+      // Adoption still verifies a separate copy and checks the active server
+      // before writing the receipt. Only surface the step currently underway.
+      var heading=WelcomeHeading("Conecta tu biblioteca");
+      DestinationLabel(prefs.Installation);
+      var detail=Ui.Secondary("Tus fotos y cuentas se quedarán donde están.");
+      detail.Margin=new Thickness(0,8,0,0);detail.TextAlignment=TextAlignment.Center;
+      AutomationProperties.SetLiveSetting(detail,AutomationLiveSetting.Polite);content.Children.Add(detail);
+      var progress=new ProgressBar{Minimum=0,Maximum=5,Margin=new Thickness(0,18,0,8),Visibility=Visibility.Collapsed,MaxWidth=360};
+      AutomationProperties.SetName(progress,"Progreso de la comprobación");content.Children.Add(progress);
+      var actions=Column();content.Children.Add(actions);
+      WelcomeAction(actions,"Conectar",async()=>{
+        actions.Visibility=Visibility.Collapsed;
+        progress.Visibility=Visibility.Visible;
+        heading.Text="Comprobando tu biblioteca";
+        notice.Text="";
+        Action<int,string> milestone=(index,message)=>Dispatcher.Invoke(()=>{
+          progress.Value=index;detail.Text=message;
+        });
+        try {
+          await Backend.Adopt(prefs,text=>Dispatcher.Invoke(()=>detail.Text=text),true,milestone);
+          detail.Text="Abriendo tu biblioteca…";
+          await Backend.StartManaged(prefs,text=>Dispatcher.Invoke(()=>detail.Text=text));
+          progress.Value=5;
+          await Render();notice.Text="";
+        } catch(Exception ex) {
+          actions.Visibility=Visibility.Visible;progress.Visibility=Visibility.Collapsed;
+          heading.Text="No se pudo conectar";
+          detail.Text="Se conservan tus fotos y cuentas.";
+          if(prefs.Managed)await Render();
+          notice.Text=ex.Message;
+        }
+      },true);
+      WelcomeAction(actions,"Cambiar carpeta",BrowseExisting);
+      WelcomeAction(actions,File.Exists(NewServer.PendingFile)?"Reanudar instalación":"Crear otra biblioteca",OpenAdvancedSetup);
       return Task.CompletedTask;
     }
   }

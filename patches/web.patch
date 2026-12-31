@@ -1,5 +1,5 @@
 diff --git a/web/src/app.css b/web/src/app.css
-index 31ac9eb4da600cfb196d44ac7006cd967afa2168..dbd4caed785de66aa61d63c06effbb5ff28671f4 100644
+index 31ac9eb4da600cfb196d44ac7006cd967afa2168..3d2bfae0e01c03871a4259ec628ec3a6a060d607 100644
 --- a/web/src/app.css
 +++ b/web/src/app.css
 @@ -19,7 +19,7 @@
@@ -7,56 +7,105 @@ index 31ac9eb4da600cfb196d44ac7006cd967afa2168..dbd4caed785de66aa61d63c06effbb5f
  
  @theme {
 -  --font-sans: 'GoogleSans', sans-serif;
-+  --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'GoogleSans', 'Segoe UI', sans-serif;
++  --font-sans: 'GoogleSans', 'Segoe UI', system-ui, sans-serif;
    --font-mono: 'GoogleSansCode', monospace;
  
    --spacing-18: 4.5rem;
-@@ -67,15 +67,28 @@
+@@ -66,16 +66,56 @@
+ 
  @layer base {
    :root {
-     /* light */
+-    /* light */
 -    --immich-primary: 66 80 175;
--    --immich-bg: 255 255 255;
++    --photos-chrome: #f0f4f9;
++    --photos-surface: #fff;
++    --photos-soft: #e9eef6;
++    --photos-hover: #e2e7ef;
++    --photos-active: #c2e7ff;
++    --photos-on-active: #001d35;
++    --photos-blue: #0b57d0;
++    --photos-blue-hover: #0849b3;
++    --photos-on-blue: #fff;
++    --photos-text: #1f1f1f;
++    --photos-secondary: #444746;
++    --photos-line: #c4c7c5;
++    --immich-primary: 11 87 208;
+     --immich-bg: 255 255 255;
 -    --immich-fg: 0 0 0;
-+    --immich-primary: 217 119 54;
-+    --immich-bg: 250 248 245;
-+    --immich-fg: 35 25 19;
- 
-     /* dark */
+-
+-    /* dark */
 -    --immich-dark-primary: 172 203 250;
 -    --immich-dark-bg: 10 10 10;
 -    --immich-dark-fg: 229 231 235;
 -    --immich-dark-gray: 33 33 33;
-+    --immich-dark-primary: 236 143 82;
-+    --immich-dark-bg: 18 12 8;
-+    --immich-dark-fg: 244 236 230;
-+    --immich-dark-gray: 39 29 23;
-+
-+    /* Inhouse copper scale used by the shared Immich UI component library. */
-+    --immich-ui-primary-50: #fff8f2;
-+    --immich-ui-primary-100: #ffead9;
-+    --immich-ui-primary-200: #ffd0ad;
-+    --immich-ui-primary-300: #f9ad78;
-+    --immich-ui-primary-400: #ed8e4f;
-+    --immich-ui-primary-500: #d97736;
-+    --immich-ui-primary-600: #bd5d25;
-+    --immich-ui-primary-700: #98451f;
-+    --immich-ui-primary-800: #79391f;
-+    --immich-ui-primary-900: #62311d;
-+    --immich-ui-primary-950: #35170c;
++    --immich-fg: 31 31 31;
++    --immich-dark-primary: 168 199 250;
++    --immich-dark-bg: 19 19 20;
++    --immich-dark-fg: 227 227 227;
++    --immich-dark-gray: 40 42 44;
++    --immich-ui-light: var(--photos-surface);
++    --immich-ui-dark: var(--photos-text);
++    --immich-ui-primary-50: #edf4ff;
++    --immich-ui-primary-100: #d3e3fd;
++    --immich-ui-primary-200: #b4d1ff;
++    --immich-ui-primary-300: #8ab4f8;
++    --immich-ui-primary-400: #4285f4;
++    --immich-ui-primary-500: var(--photos-blue);
++    --immich-ui-primary-600: #0849b3;
++    --immich-ui-primary-700: #0b4095;
++    --immich-ui-primary-800: #0a3273;
++    --immich-ui-primary-900: #072650;
++    --immich-ui-primary-950: #021634;
++  }
++  :root.dark {
++    --photos-chrome: #131314;
++    --photos-surface: #1e1f20;
++    --photos-soft: #282a2c;
++    --photos-hover: #333537;
++    --photos-active: #004a77;
++    --photos-on-active: #c2e7ff;
++    --photos-blue: #a8c7fa;
++    --photos-blue-hover: #c3dcff;
++    --photos-on-blue: #062e6f;
++    --photos-text: #e3e3e3;
++    --photos-secondary: #c4c7c5;
++    --photos-line: #5f6368;
++    --immich-ui-light: var(--photos-surface);
++    --immich-ui-dark: var(--photos-text);
++    --immich-ui-primary-500: var(--photos-blue);
++    --immich-ui-primary-600: #c3dcff;
    }
  
    button:not(:disabled),
-@@ -107,7 +120,7 @@
+@@ -88,10 +128,9 @@
+   @font-face {
+     font-family: 'GoogleSans';
+     src: url('$lib/assets/fonts/GoogleSans/GoogleSans.ttf') format('truetype-variations');
+-    font-weight: 410 900;
++    font-weight: 400 900;
++    font-display: swap;
+     font-style: normal;
+-    ascent-override: 106.25%;
+-    size-adjust: 106.25%;
+   }
+ 
+   @font-face {
+@@ -103,11 +142,11 @@
+ 
+   :root {
+     font-family: var(--font-sans);
+-    letter-spacing: 0.1px;
++    letter-spacing: normal;
  
      /* Used by layouts to ensure proper spacing between navbar and content */
-     --navbar-height: calc(4.5rem + 4px);
+-    --navbar-height: calc(4.5rem + 4px);
 -    --navbar-height-md: calc(4.5rem + 4px - 14px);
-+    --navbar-height-md: calc(4.1rem + env(safe-area-inset-top));
++    --navbar-height: 4.5rem;
++    --navbar-height-md: calc(4rem + env(safe-area-inset-top));
    }
  
    :root.dark {
-@@ -121,6 +134,10 @@
+@@ -121,6 +160,10 @@
    html {
      height: 100%;
      width: 100%;
@@ -67,7 +116,7 @@ index 31ac9eb4da600cfb196d44ac7006cd967afa2168..dbd4caed785de66aa61d63c06effbb5f
    }
  
    html::-webkit-scrollbar {
-@@ -146,7 +163,116 @@
+@@ -146,7 +189,94 @@
  
    body {
      margin: 0;
@@ -144,8 +193,6 @@ index 31ac9eb4da600cfb196d44ac7006cd967afa2168..dbd4caed785de66aa61d63c06effbb5f
 +      height: 100%;
 +      border: 0;
 +      background: rgb(0 0 0 / 38%);
-+      -webkit-backdrop-filter: blur(1px);
-+      backdrop-filter: blur(1px);
 +    }
 +
 +    .inhouse-sidebar-open {
@@ -157,35 +204,15 @@ index 31ac9eb4da600cfb196d44ac7006cd967afa2168..dbd4caed785de66aa61d63c06effbb5f
 +      height: 100%;
 +      padding-top: 1rem !important;
 +      border: 0 !important;
-+      border-right: 1px solid rgb(var(--immich-fg) / 9%) !important;
 +      border-radius: 0 1.5rem 1.5rem 0;
-+      background: color-mix(in srgb, rgb(var(--immich-bg)) 88%, transparent) !important;
-+      box-shadow: 24px 0 64px rgb(24 12 5 / 24%);
-+      -webkit-backdrop-filter: saturate(180%) blur(28px);
-+      backdrop-filter: saturate(180%) blur(28px);
-+    }
-+
-+    .dark .inhouse-sidebar-open {
-+      border-right-color: rgb(var(--immich-dark-fg) / 10%) !important;
-+      background: color-mix(in srgb, rgb(var(--immich-dark-bg)) 88%, transparent) !important;
-+    }
-+  }
-+
-+  @media (prefers-reduced-transparency: reduce) and (max-width: 767px) {
-+    .inhouse-sidebar-open {
-+      background: rgb(var(--immich-bg)) !important;
-+      -webkit-backdrop-filter: none;
-+      backdrop-filter: none;
-+    }
-+
-+    .dark .inhouse-sidebar-open {
-+      background: rgb(var(--immich-dark-bg)) !important;
++      background: var(--photos-chrome) !important;
++      box-shadow: 0 4px 16px rgb(31 31 31 / 18%);
 +    }
    }
  
    body.asset-viewer-open {
 diff --git a/web/src/app.html b/web/src/app.html
-index a9987697043e7d738406102635f0c34c07035315..c5ddac799b01a628948cae81454e9506d065d1f8 100644
+index a9987697043e7d738406102635f0c34c07035315..7371efab6d337f9605a19cc2471da8d2439cd6a3 100644
 --- a/web/src/app.html
 +++ b/web/src/app.html
 @@ -5,14 +5,16 @@
@@ -226,12 +253,12 @@ index a9987697043e7d738406102635f0c34c07035315..c5ddac799b01a628948cae81454e9506
 -      html.dark {
 -        background-color: black;
 +        min-height: 100%;
-+        background: #120c08;
++        background: #131314;
        }
  
        html.light {
 -        background-color: white;
-+        background: #faf8f5;
++        background: #f0f4f9;
        }
  
        body,
@@ -294,7 +321,7 @@ index a9987697043e7d738406102635f0c34c07035315..c5ddac799b01a628948cae81454e9506
  
 -  <noscript style="position: absolute; top: 0px; z-index: 1000; color: black; background-color: white">
 -    To use Immich, you must enable JavaScript or use a JavaScript compatible browser.
-+  <noscript style="position: absolute; inset: 0; z-index: 1000; padding: 2rem; color: #231913; background: #faf8f5">
++  <noscript style="position: absolute; inset: 0; z-index: 1000; padding: 2rem; color: #1f1f1f; background: #f0f4f9">
 +    Inhouse Photos needs JavaScript enabled in your browser.
    </noscript>
  
@@ -432,24 +459,29 @@ index 7f294e2c2071981967354c659ad86beec0ccd6bb..10ca0a0eb02dcfe95434ed50c2b77bd4
        {/snippet}
  
 diff --git a/web/src/lib/components/layouts/AuthPageLayout.svelte b/web/src/lib/components/layouts/AuthPageLayout.svelte
-index bdc3c5d9ef666e16e3f59fff2b241c4a97a37171..b17d8fd120df77bb91046b88a14f375c88bca92f 100644
+index bdc3c5d9ef666e16e3f59fff2b241c4a97a37171..41ca85205be13b48e777ef46fb82aaf333d4f530 100644
 --- a/web/src/lib/components/layouts/AuthPageLayout.svelte
 +++ b/web/src/lib/components/layouts/AuthPageLayout.svelte
-@@ -1,5 +1,6 @@
+@@ -1,42 +1,92 @@
  <script lang="ts">
 -  import { Card, CardBody, CardHeader, Heading, immichLogo, Logo, VStack } from '@immich/ui';
 +  import InhouseBrand from '$lib/components/shared-components/InhouseBrand.svelte';
-+  import { Card, CardBody, CardHeader, Heading, VStack } from '@immich/ui';
    import type { Snippet } from 'svelte';
++
    interface Props {
      title?: string;
-@@ -11,25 +12,16 @@
-   let { title, children, withHeader = true, withBackdrop = true }: Props = $props();
+     children?: Snippet;
+     withHeader?: boolean;
+     withBackdrop?: boolean;
++    split?: boolean;
+   }
+ 
+-  let { title, children, withHeader = true, withBackdrop = true }: Props = $props();
++  let { title, children, withHeader = true, withBackdrop = true, split = false }: Props = $props();
  </script>
  
 -<section class="relative isolate flex min-h-dvh min-w-dvw items-center justify-center">
-+<section class="inhouse-auth relative isolate flex min-h-dvh min-w-dvw items-center justify-center">
-   {#if withBackdrop}
+-  {#if withBackdrop}
 -    <div class="absolute -z-10 flex size-full place-content-center place-items-center">
 -      <img
 -        src={immichLogo}
@@ -460,84 +492,98 @@ index bdc3c5d9ef666e16e3f59fff2b241c4a97a37171..b17d8fd120df77bb91046b88a14f375c
 -        class="absolute inset-s-0 top-0 h-[99%] w-full bg-transparent backdrop-blur-[200px] dark:bg-immich-dark-bg/20"
 -      ></div>
 -    </div>
-+    <div class="inhouse-auth-backdrop absolute -z-10 size-full" aria-hidden="true"></div>
-   {/if}
- 
+-  {/if}
+-
 -  <Card color="secondary" class="m-2 w-full max-w-xl border">
-+  <Card color="secondary" class="inhouse-auth-card m-4 w-full max-w-xl border">
++<section class="inhouse-auth" class:backdrop={withBackdrop}>
++  <div class="inhouse-auth-card" class:split>
      {#if withHeader}
-       <CardHeader class="mt-6">
-         <VStack>
+-      <CardHeader class="mt-6">
+-        <VStack>
 -          <Logo variant="icon" size="giant" />
-+          <InhouseBrand class="auth-brand" />
-           <Heading size="large" class="font-semibold" color="primary" tag="h1">{title}</Heading>
-         </VStack>
-       </CardHeader>
-@@ -40,3 +32,62 @@
-     </CardBody>
-   </Card>
+-          <Heading size="large" class="font-semibold" color="primary" tag="h1">{title}</Heading>
+-        </VStack>
+-      </CardHeader>
++      <header>
++        <InhouseBrand />
++        <h1>{title}</h1>
++      </header>
+     {/if}
+-
+-    <CardBody class="p-8">
++    <div class="auth-content">
+       {@render children?.()}
+-    </CardBody>
+-  </Card>
++    </div>
++  </div>
  </section>
 +
 +<style>
 +  .inhouse-auth {
++    min-height: 100dvh;
 +    padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right))
 +      max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
++    display: grid;
++    place-items: center;
++    color: var(--photos-text);
 +  }
-+
-+  .inhouse-auth-backdrop {
-+    background:
-+      radial-gradient(circle at 18% 12%, rgb(217 119 54 / 24%), transparent 32rem),
-+      radial-gradient(circle at 88% 86%, rgb(217 119 54 / 12%), transparent 28rem),
-+      rgb(var(--immich-bg));
++  .inhouse-auth.backdrop {
++    background: var(--photos-chrome);
 +  }
-+
-+  :global(.dark) .inhouse-auth-backdrop {
-+    background:
-+      radial-gradient(circle at 18% 12%, rgb(217 119 54 / 22%), transparent 32rem),
-+      radial-gradient(circle at 88% 86%, rgb(217 119 54 / 10%), transparent 28rem),
-+      rgb(var(--immich-dark-bg));
++  .inhouse-auth-card {
++    width: min(100%, 36rem);
++    min-width: 0;
++    border-radius: 28px;
++    padding: 2.5rem;
++    background: var(--photos-surface);
++    display: grid;
++    grid-template-columns: minmax(0, 1fr);
++    gap: 2rem;
 +  }
-+
-+  :global(.inhouse-auth-card) {
-+    overflow: hidden;
-+    border-color: rgb(255 255 255 / 30%) !important;
-+    border-radius: 2rem !important;
-+    background: color-mix(in srgb, rgb(var(--immich-bg)) 69%, transparent) !important;
-+    box-shadow: 0 24px 80px rgb(33 17 8 / 18%), inset 0 1px 0 rgb(255 255 255 / 45%);
-+    -webkit-backdrop-filter: saturate(180%) blur(30px);
-+    backdrop-filter: saturate(180%) blur(30px);
++  .auth-content {
++    min-width: 0;
 +  }
-+
-+  :global(.dark .inhouse-auth-card) {
-+    background: color-mix(in srgb, rgb(var(--immich-dark-bg)) 67%, transparent) !important;
++  h1 {
++    margin: 1.4rem 0 0;
++    line-height: 1.18;
++    font-size: clamp(1.75rem, 3.1vw, 2.25rem);
++    font-weight: 425;
++    letter-spacing: -0.025em;
++    text-wrap: balance;
 +  }
-+
-+  :global(.auth-brand) {
-+    font-size: clamp(1.8rem, 7vw, 2.6rem);
++  @media (min-width: 840px) {
++    .inhouse-auth-card.split {
++      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
++      column-gap: clamp(2rem, 5.5vw, 5rem);
++      width: min(100%, 62rem);
++      min-height: 22rem;
++    }
++    .split .auth-content {
++      align-self: end;
++      padding-top: 2.75rem;
++    }
++    .split h1 {
++      margin-top: 2rem;
++    }
 +  }
-+
-+  :global(.auth-brand img) {
-+    width: clamp(3.25rem, 15vw, 5rem);
-+    height: clamp(3.25rem, 15vw, 5rem);
-+  }
-+
-+  :global(.inhouse-auth-card input) {
-+    background: color-mix(in srgb, rgb(var(--immich-dark-fg)) 7%, transparent) !important;
-+  }
-+
-+  :global(.inhouse-auth-card div:has(> input)) {
-+    background: color-mix(in srgb, rgb(var(--immich-dark-fg)) 7%, transparent) !important;
-+    border-color: rgb(255 255 255 / 12%) !important;
-+  }
-+
-+  :global(.inhouse-auth-card button[type='submit']) {
-+    background: rgb(var(--immich-primary)) !important;
-+    color: white !important;
-+    box-shadow: 0 9px 24px rgb(217 119 54 / 24%);
++  @media (max-width: 580px) {
++    .inhouse-auth.backdrop {
++      background: var(--photos-surface);
++    }
++    .inhouse-auth {
++      align-items: start;
++      padding: 0;
++    }
++    .inhouse-auth-card {
++      padding: max(2rem, env(safe-area-inset-top)) max(1.5rem, env(safe-area-inset-right)) 2rem
++        max(1.5rem, env(safe-area-inset-left));
++      border-radius: 0;
++    }
 +  }
 +</style>
 diff --git a/web/src/lib/components/layouts/UserPageLayout.svelte b/web/src/lib/components/layouts/UserPageLayout.svelte
-index 9e0bb86d4e4a29047dc3a7932231a554aacb7f7d..ef1bd47d59ae2c23b797c9128bcea1ddd82e4d40 100644
+index 9e0bb86d4e4a29047dc3a7932231a554aacb7f7d..2c029cae075f57b50ba0364c5097217fbadf5036 100644
 --- a/web/src/lib/components/layouts/UserPageLayout.svelte
 +++ b/web/src/lib/components/layouts/UserPageLayout.svelte
 @@ -5,6 +5,7 @@
@@ -548,20 +594,34 @@ index 9e0bb86d4e4a29047dc3a7932231a554aacb7f7d..ef1bd47d59ae2c23b797c9128bcea1dd
    import UserSidebar from '$lib/components/shared-components/side-bar/UserSidebar.svelte';
    import type { HeaderButtonActionItem } from '$lib/types';
    import { openFileUploadDialog } from '$lib/utils/file-uploader';
-@@ -64,16 +65,16 @@
+@@ -53,7 +54,7 @@
+ </header>
+ <div
+   tabindex="-1"
+-  class="relative z-0 grid grid-cols-[--spacing(0)_auto] overflow-hidden sidebar:grid-cols-[--spacing(64)_auto]
++  class="library-layout relative z-0 grid grid-cols-[--spacing(0)_auto] overflow-hidden sidebar:grid-cols-[--spacing(64)_auto]
+     {hideNavbar ? 'h-dvh' : 'h-[calc(100dvh-var(--navbar-height))] max-md:h-[calc(100dvh-var(--navbar-height-md))]'}
+     {hideNavbar ? 'pt-(--navbar-height)' : ''}
+     {hideNavbar ? 'max-md:pt-(--navbar-height-md)' : ''}"
+@@ -64,16 +65,21 @@
      <UserSidebar />
    {/if}
  
 -  <main class="relative">
 -    <div class="{scrollbarClass} absolute {hasTitleClass} w-full overflow-y-auto p-2" use:useActions={use}>
-+  <main class="relative col-start-2 min-w-0">
-+    <div class="inhouse-page-scroll {scrollbarClass} absolute {hasTitleClass} w-full overflow-y-auto p-2" use:useActions={use}>
++  <main class="library-surface relative col-start-2 min-w-0">
++    <div
++      class="inhouse-page-scroll {scrollbarClass} absolute {hasTitleClass} w-full overflow-y-auto p-2"
++      use:useActions={use}
++    >
        {@render children?.()}
      </div>
  
      {#if title || buttons}
 -      <div class="absolute flex h-16 w-full place-items-center justify-between border-b p-2 text-dark">
-+      <div class="inhouse-page-titlebar absolute flex h-16 w-full place-items-center justify-between border-b p-2 text-dark">
++      <div
++        class="inhouse-page-titlebar absolute flex h-16 w-full place-items-center justify-between border-b p-2 text-dark"
++      >
          <div class="flex items-center gap-2">
            {#if title}
 -            <div class="pe-8 outline-none" tabindex="-1" id={headerId}>{title}</div>
@@ -569,7 +629,7 @@ index 9e0bb86d4e4a29047dc3a7932231a554aacb7f7d..ef1bd47d59ae2c23b797c9128bcea1dd
            {/if}
            {#if description}
              <p class="text-sm text-gray-400 dark:text-gray-600">{description}</p>
-@@ -106,3 +107,7 @@
+@@ -106,3 +112,43 @@
      {/if}
    </main>
  </div>
@@ -577,6 +637,42 @@ index 9e0bb86d4e4a29047dc3a7932231a554aacb7f7d..ef1bd47d59ae2c23b797c9128bcea1dd
 +{#if !hideNavbar}
 +  <MobileGlassNavigation />
 +{/if}
++
++<style>
++  .library-layout {
++    background: var(--photos-chrome);
++  }
++  .library-surface {
++    background: var(--photos-surface);
++    min-height: 0;
++  }
++  @media (min-width: 768px) {
++    .library-surface {
++      border-radius: 24px;
++      overflow: clip;
++      margin-inline-end: 14px;
++      margin-bottom: 14px;
++    }
++    .inhouse-page-titlebar {
++      height: 64px;
++      border-bottom: 0;
++      padding-inline: 24px;
++    }
++    .inhouse-page-title {
++      font-size: 1.5rem;
++      letter-spacing: -0.02em;
++      font-weight: 450;
++    }
++    .inhouse-page-scroll {
++      padding-inline: 16px;
++    }
++  }
++  @media (min-width: 768px) and (max-width: 849px) {
++    .library-surface {
++      margin-inline-start: 14px;
++    }
++  }
++</style>
 diff --git a/web/src/lib/components/pages/SharedLinkErrorPage.svelte b/web/src/lib/components/pages/SharedLinkErrorPage.svelte
 index 9fc8f3be96b729573451714ea5f0be9582228685..776d57e29bcb0bd8800fc8c524b7fa3b0696f6c1 100644
 --- a/web/src/lib/components/pages/SharedLinkErrorPage.svelte
@@ -684,7 +780,7 @@ index a119f4ffea1fb9a90a4ebb808ed0cfb58f2dbccc..5f04d9a9a86394c0d4168f7b6dad8512
          {/snippet}
  
 diff --git a/web/src/lib/components/shared-components/navigation-bar/AccountInfoPanel.svelte b/web/src/lib/components/shared-components/navigation-bar/AccountInfoPanel.svelte
-index 624230962254e61fd6388f045683b5d1444b2f12..ea0ef7ae88c07d2d229940a4769e3a4e43342de4 100644
+index 624230962254e61fd6388f045683b5d1444b2f12..e33870d5ada965b3dcd464e0d0aba4115577fb69 100644
 --- a/web/src/lib/components/shared-components/navigation-bar/AccountInfoPanel.svelte
 +++ b/web/src/lib/components/shared-components/navigation-bar/AccountInfoPanel.svelte
 @@ -7,8 +7,8 @@
@@ -728,34 +824,18 @@ index 624230962254e61fd6388f045683b5d1444b2f12..ea0ef7ae88c07d2d229940a4769e3a4e
 -        {authManager.user.name}
 -      </p>
 -      <p class="text-sm text-gray-500 dark:text-immich-dark-fg">{authManager.user.email}</p>
-+    <div class="identity">
-+      <p>{authManager.user.name}</p>
-+      <span>{authManager.user.email}</span>
-     </div>
-+  </div>
-+
-+  <div class="account-actions">
-+    <a class="account-row" href={Route.userSettings()} onclick={onClose}>
-+      <span class="row-icon"><Icon icon={mdiCog} size="20" aria-hidden /></span>
-+      <span>{$t('account_settings')}</span>
-+      <Icon icon={mdiChevronRight} size="20" aria-hidden />
-+    </a>
- 
+-    </div>
+-
 -    <div class="flex flex-col gap-1">
 -      <Button
 -        href={Route.userSettings()}
-+    {#if authManager.user.isAdmin}
-+      <a
-+        class="account-row"
-+        href={Route.systemSettings()}
-         onclick={onClose}
+-        onclick={onClose}
 -        size="small"
 -        color="secondary"
 -        variant="ghost"
 -        shape="round"
 -        class="border hover:bg-immich-primary/10 dark:border-immich-dark-gray dark:bg-gray-500 dark:text-white dark:hover:bg-immich-dark-primary/50"
-+        aria-current={page.url.pathname.includes('/admin') ? 'page' : undefined}
-       >
+-      >
 -        <div class="flex place-content-center place-items-center gap-2 px-2 text-center">
 -          <Icon icon={mdiCog} size="18" aria-hidden />
 -          {$t('account_settings')}
@@ -777,10 +857,14 @@ index 624230962254e61fd6388f045683b5d1444b2f12..ea0ef7ae88c07d2d229940a4769e3a4e
 -            {$t('administration')}
 -          </div>
 -        </Button>
--      {/if}
--    </div>
--  </div>
--
++    <div class="identity">
++      <p>{authManager.user.name}</p>
++      {#if !authManager.user.email.endsWith('@inhouse.invalid')}
++        <span>{authManager.user.email}</span>
+       {/if}
+     </div>
+   </div>
+ 
 -  <div class="mb-4 flex flex-col">
 -    <Button
 -      class="m-1 mx-4 rounded-none rounded-b-3xl bg-white p-3 dark:bg-immich-dark-primary/10"
@@ -789,6 +873,20 @@ index 624230962254e61fd6388f045683b5d1444b2f12..ea0ef7ae88c07d2d229940a4769e3a4e
 -      variant="ghost"
 -      color="secondary">{$t('sign_out')}</Button
 -    >
++  <div class="account-actions">
++    <a class="account-row" href={Route.userSettings()} onclick={onClose}>
++      <span class="row-icon"><Icon icon={mdiCog} size="20" aria-hidden /></span>
++      <span>{$t('account_settings')}</span>
++      <Icon icon={mdiChevronRight} size="20" aria-hidden />
++    </a>
++
++    {#if authManager.user.isAdmin}
++      <a
++        class="account-row"
++        href={Route.systemSettings()}
++        onclick={onClose}
++        aria-current={page.url.pathname.includes('/admin') ? 'page' : undefined}
++      >
 +        <span class="row-icon"><Icon icon={mdiWrench} size="20" aria-hidden /></span>
 +        <span>{$t('administration')}</span>
 +        <Icon icon={mdiChevronRight} size="20" aria-hidden />
@@ -832,18 +930,16 @@ index 624230962254e61fd6388f045683b5d1444b2f12..ea0ef7ae88c07d2d229940a4769e3a4e
 +    overflow: hidden;
 +    border: 1px solid rgb(var(--immich-fg) / 9%);
 +    border-radius: 1.4rem;
-+    background: rgb(250 248 245 / 88%);
++    background: var(--photos-chrome);
 +    color: rgb(var(--immich-fg));
-+    box-shadow: 0 20px 56px rgb(31 17 8 / 22%);
-+    -webkit-backdrop-filter: saturate(170%) blur(28px);
-+    backdrop-filter: saturate(170%) blur(28px);
++    box-shadow: 0 2px 8px rgb(31 31 31 / 17%);
 +  }
 +
 +  :global(.dark) .account-sheet {
 +    border-color: rgb(255 255 255 / 11%);
-+    background: rgb(28 21 17 / 90%);
++    background: var(--photos-soft);
 +    color: rgb(var(--immich-dark-fg));
-+    box-shadow: 0 22px 64px rgb(0 0 0 / 42%);
++    box-shadow: 0 3px 12px rgb(0 0 0 / 32%);
 +  }
 +
 +  .account-profile {
@@ -980,7 +1076,7 @@ index 624230962254e61fd6388f045683b5d1444b2f12..ea0ef7ae88c07d2d229940a4769e3a4e
 +  }
 +</style>
 diff --git a/web/src/lib/components/shared-components/navigation-bar/NavigationBar.svelte b/web/src/lib/components/shared-components/navigation-bar/NavigationBar.svelte
-index ac7c30d2ccc164f703cab618f97201eedd662695..856fe2a6c02f13263eb1fd3ee5953dc09c2adc95 100644
+index ac7c30d2ccc164f703cab618f97201eedd662695..b3aad64edf051b2dbfa8eb2886159fcee0f9320a 100644
 --- a/web/src/lib/components/shared-components/navigation-bar/NavigationBar.svelte
 +++ b/web/src/lib/components/shared-components/navigation-bar/NavigationBar.svelte
 @@ -7,16 +7,16 @@
@@ -1011,7 +1107,8 @@ index ac7c30d2ccc164f703cab618f97201eedd662695..856fe2a6c02f13263eb1fd3ee5953dc0
 +<nav id="dashboard-navbar" class="inhouse-topbar h-(--navbar-height) w-full text-sm max-md:h-(--navbar-height-md)">
    <SkipLink text={$t('skip_to_content')} />
    <div
-     class="grid h-full grid-cols-[--spacing(32)_auto] items-center py-2 sidebar:grid-cols-[--spacing(64)_auto] {noBorder
+-    class="grid h-full grid-cols-[--spacing(32)_auto] items-center py-2 sidebar:grid-cols-[--spacing(64)_auto] {noBorder
++    class="grid h-full grid-cols-[17.5rem_minmax(0,1fr)] items-center py-2 sidebar:grid-cols-[--spacing(64)_auto] {noBorder
        ? ''
        : 'border-b'}"
    >
@@ -1020,12 +1117,12 @@ index ac7c30d2ccc164f703cab618f97201eedd662695..856fe2a6c02f13263eb1fd3ee5953dc0
        <IconButton
          id={menuButtonId}
          shape="round"
-@@ -74,10 +74,10 @@
+@@ -74,39 +74,26 @@
              event.stopPropagation();
            }
          }}
 -        class="sidebar:hidden"
-+        class="sidebar:hidden max-md:hidden"
++        class="shrink-0 max-md:hidden sidebar:hidden"
        />
 -      <a data-sveltekit-preload-data="hover" href={Route.photos()}>
 -        <Logo variant={mediaQueryManager.isFullSidebar ? 'inline' : 'icon'} class="max-md:h-12" />
@@ -1033,8 +1130,13 @@ index ac7c30d2ccc164f703cab618f97201eedd662695..856fe2a6c02f13263eb1fd3ee5953dc0
 +        <InhouseBrand />
        </a>
      </div>
-     <div class="flex justify-between gap-4 pe-6 lg:gap-8">
-@@ -88,20 +88,6 @@
+-    <div class="flex justify-between gap-4 pe-6 lg:gap-8">
+-      <div class="hidden w-full max-w-5xl flex-1 sm:block tall:ps-0">
++    <div class="flex min-w-0 justify-between gap-4 pe-5 max-md:pe-3 lg:gap-8">
++      <div class="hidden w-full max-w-3xl flex-1 md:block tall:ps-0">
+         {#if featureFlagsManager.value.search}
+           <SearchBar grayTheme={true} />
+         {/if}
        </div>
  
        <section class="flex w-full place-items-center justify-end gap-1 sm:w-auto md:gap-2">
@@ -1055,7 +1157,14 @@ index ac7c30d2ccc164f703cab618f97201eedd662695..856fe2a6c02f13263eb1fd3ee5953dc0
          {#if !page.url.pathname.includes('/admin') && onUploadClick}
            <Button
              leadingIcon={mdiTrayArrowUp}
-@@ -125,9 +111,10 @@
+             onclick={onUploadClick}
+-            class="hidden lg:flex"
++            class="add-media hidden lg:flex"
++            shape="round"
+             variant="ghost"
+             size="medium"
+             color="secondary"
+@@ -125,9 +112,10 @@
            />
          {/if}
  
@@ -1067,7 +1176,7 @@ index ac7c30d2ccc164f703cab618f97201eedd662695..856fe2a6c02f13263eb1fd3ee5953dc0
            use:clickOutside={{
              onOutclick: () => (shouldShowNotificationPanel = false),
              onEscape: () => (shouldShowNotificationPanel = false),
-@@ -158,7 +145,7 @@
+@@ -158,7 +146,7 @@
            {/if}
          </div>
  
@@ -1076,76 +1185,193 @@ index ac7c30d2ccc164f703cab618f97201eedd662695..856fe2a6c02f13263eb1fd3ee5953dc0
  
          <div
            use:clickOutside={{
-@@ -185,3 +172,24 @@
+@@ -170,7 +158,10 @@
+             type="button"
+             class="flex ps-2"
+             onclick={() => (shouldShowAccountInfoPanel = !shouldShowAccountInfoPanel)}
+-            title="{authManager.user.name} ({authManager.user.email})"
++            aria-expanded={shouldShowAccountInfoPanel}
++            title={authManager.user.email.endsWith('@inhouse.invalid')
++              ? authManager.user.name
++              : authManager.user.name + ' (' + authManager.user.email + ')'}
+           >
+             {#key authManager.user}
+               <UserAvatar user={authManager.user} size="md" noTitle interactive />
+@@ -185,3 +176,46 @@
      </div>
    </div>
  </nav>
 +
 +<style>
-+  :global(.inhouse-topbar) {
++  .inhouse-topbar {
 +    position: relative;
 +    z-index: 30;
-+    background: color-mix(in srgb, rgb(var(--immich-bg)) 86%, transparent);
-+    -webkit-backdrop-filter: saturate(160%) blur(18px);
-+    backdrop-filter: saturate(160%) blur(18px);
++    background: var(--photos-chrome);
++    color: var(--photos-secondary);
 +  }
-+
-+  :global(.dark .inhouse-topbar) {
-+    background: color-mix(in srgb, rgb(var(--immich-dark-bg)) 84%, transparent);
++  .inhouse-topbar > div {
++    border-color: transparent;
 +  }
-+
++  .inhouse-topbar :global(.add-media) {
++    min-height: 44px;
++    padding-inline: 18px;
++    font-size: 0.95rem;
++    color: var(--photos-text);
++    background: var(--photos-surface);
++  }
++  .inhouse-topbar :global(.add-media:hover) {
++    background: var(--photos-hover);
++  }
++  .inhouse-topbar :global(figure) {
++    border: 0;
++    box-shadow: none;
++    outline: 0 solid transparent;
++  }
++  .inhouse-topbar button:hover :global(figure) {
++    outline: 4px solid var(--photos-hover);
++  }
++  .inhouse-topbar a {
++    display: flex;
++    align-items: center;
++  }
 +  @media (max-width: 767px) {
-+    :global(.inhouse-topbar > div) {
++    .inhouse-topbar > div {
 +      grid-template-columns: minmax(0, 1fr) auto;
 +      padding-top: env(safe-area-inset-top);
++    }
++    .inhouse-topbar {
++      background: var(--photos-surface);
 +    }
 +  }
 +</style>
 diff --git a/web/src/lib/components/shared-components/search-bar/SearchBar.svelte b/web/src/lib/components/shared-components/search-bar/SearchBar.svelte
-index b099020e77da3d0d73ece3e3b56e4a32e73355b9..8d6747fae27359a4c53c7f538a6a022399326772 100644
+index b099020e77da3d0d73ece3e3b56e4a32e73355b9..5782e9b72261189da1b65e4ba1a9a03aa6241205 100644
 --- a/web/src/lib/components/shared-components/search-bar/SearchBar.svelte
 +++ b/web/src/lib/components/shared-components/search-bar/SearchBar.svelte
-@@ -320,8 +320,7 @@
+@@ -271,7 +271,7 @@
+     role="search"
+   >
+     <div use:focusOutside={{ onFocusOut: closeDropdown }} tabindex="-1">
+-      <label for="main-search-bar" class="sr-only">{$t('search_your_photos')}</label>
++      <label for="main-search-bar" class="sr-only">{$t('inhouse_search_photos')}</label>
+       <input
+         type="text"
+         name="q"
+@@ -281,7 +281,7 @@
+         {grayTheme ? 'dark:bg-immich-dark-gray' : 'dark:bg-immich-dark-bg'}
+         {showSuggestions && isSearchSuggestions ? 'rounded-t-3xl' : 'rounded-3xl bg-gray-200'}
+         {searchStore.isSearchEnabled ? 'border-gray-200 bg-white dark:border-gray-700' : 'border-transparent'}"
+-        placeholder={$t('search_your_photos')}
++        placeholder={$t('inhouse_search_photos')}
+         required
+         pattern="^(?!m:$).*$"
+         bind:value
+@@ -320,8 +320,8 @@
  
      <div
        id={searchTypeId}
 -      class="absolute inset-y-0 inset-e-16 flex items-center"
 -      class:max-md:hidden={value}
-+      class="absolute inset-y-0 inset-e-16 flex items-center max-md:hidden"
++      class="search-options absolute inset-y-0 inset-e-16 flex items-center max-md:hidden"
++      class:inactive={!searchStore.isSearchEnabled && !value && !showSearchTypeDropdown}
        class:inset-e-28={value.length > 0}
      >
        <div class="relative" use:focusOutside={{ onFocusOut: closeSearchTypeDropdown }}>
+@@ -398,3 +398,51 @@
+     />
+   </div>
+ </div>
++
++<style>
++  #main-search-bar {
++    height: 50px;
++    border: 1px solid transparent;
++    color: var(--photos-text);
++    font-size: 1.02rem;
++    background: var(--photos-soft);
++    transition:
++      background-color 0.12s,
++      box-shadow 0.12s;
++  }
++  #main-search-bar::placeholder {
++    color: var(--photos-secondary);
++    opacity: 1;
++  }
++  #main-search-bar:hover {
++    background: var(--photos-hover);
++  }
++  #main-search-bar:focus,
++  #main-search-bar[aria-expanded='true'] {
++    background: var(--photos-surface);
++    border-color: var(--photos-line);
++    outline: none;
++    box-shadow: 0 1px 3px rgb(31 31 31 / 10%);
++  }
++  #main-search-bar:focus-visible {
++    border-color: var(--photos-blue);
++  }
++  form:not(:focus-within) .search-options.inactive {
++    visibility: hidden;
++  }
++  @media (min-width: 768px) {
++    #main-search-bar:focus,
++    #main-search-bar:not(:placeholder-shown) {
++      padding-inline-end: min(42%, 14rem);
++    }
++  }
++  @media (min-width: 768px) and (max-width: 1100px) {
++    .search-options {
++      display: none;
++    }
++    #main-search-bar:focus,
++    #main-search-bar:not(:placeholder-shown) {
++      padding-inline-end: 6rem;
++    }
++  }
++</style>
 diff --git a/web/src/lib/components/shared-components/side-bar/BottomInfo.svelte b/web/src/lib/components/shared-components/side-bar/BottomInfo.svelte
-index 6d966e21a68ae1efb4567e42c82ab72e5ece1fc8..39720995541d48f4727d7a98f8fc8dcdff3ee8aa 100644
+index 6d966e21a68ae1efb4567e42c82ab72e5ece1fc8..4ab715173a0f2dde3a0f7ba20cca8ec7f1826f35 100644
 --- a/web/src/lib/components/shared-components/side-bar/BottomInfo.svelte
 +++ b/web/src/lib/components/shared-components/side-bar/BottomInfo.svelte
-@@ -1,5 +1,4 @@
+@@ -1,15 +1,17 @@
  <script lang="ts">
 -  import PurchaseInfo from './PurchaseInfo.svelte';
++  import { websocketStore } from '$lib/stores/websocket';
    import ServerStatus from './ServerStatus.svelte';
    import StorageSpace from './StorageSpace.svelte';
++
++  let { showDetails = true }: { showDetails?: boolean } = $props();
++  const { connected } = websocketStore;
  </script>
-@@ -8,8 +7,6 @@
-   <StorageSpace />
- </div>
  
+-<div class="mt-auto">
++<div class="mt-auto mb-6">
+   <StorageSpace />
+-</div>
+-
 -<PurchaseInfo />
 -
- <div class="mt-2 mb-6">
-   <ServerStatus />
+-<div class="mt-2 mb-6">
+-  <ServerStatus />
++  {#if showDetails || !$connected}
++    <div class="mt-3">
++      <ServerStatus />
++    </div>
++  {/if}
  </div>
 diff --git a/web/src/lib/components/shared-components/side-bar/ServerStatus.svelte b/web/src/lib/components/shared-components/side-bar/ServerStatus.svelte
-index 3b77048af993133b794ce09cde0719bdd0259cb6..bf44a6d473a2a98c108d61bc6f27debe4d339198 100644
+index 3b77048af993133b794ce09cde0719bdd0259cb6..e91b1fe720948a0e4a95cb06113287ff8bbcc6a7 100644
 --- a/web/src/lib/components/shared-components/side-bar/ServerStatus.svelte
 +++ b/web/src/lib/components/shared-components/side-bar/ServerStatus.svelte
-@@ -1,6 +1,4 @@
+@@ -1,20 +1,15 @@
  <script lang="ts">
 -  import { authManager } from '$lib/managers/auth-manager.svelte';
 -  import { releaseManager } from '$lib/managers/release-manager.svelte';
    import ServerAboutModal from '$lib/modals/ServerAboutModal.svelte';
    import { userInteraction } from '$lib/stores/user.svelte';
    import { websocketStore } from '$lib/stores/websocket';
-@@ -9,12 +7,10 @@
+   import { semverToName } from '$lib/utils';
+-  import { requestServerInfo } from '$lib/utils/auth';
    import {
      getAboutInfo,
      getVersionHistory,
@@ -1159,7 +1385,12 @@ index 3b77048af993133b794ce09cde0719bdd0259cb6..bf44a6d473a2a98c108d61bc6f27debe
    import { onMount } from 'svelte';
    import { t } from 'svelte-i18n';
  
-@@ -34,25 +30,7 @@
+@@ -29,34 +24,15 @@
+       versions = userInteraction.versions;
+       return;
+     }
+-    await requestServerInfo();
+     [info, versions] = await Promise.all([getAboutInfo(), getVersionHistory()]);
      userInteraction.aboutInfo = info;
      userInteraction.versions = versions;
    });
@@ -1185,7 +1416,12 @@ index 3b77048af993133b794ce09cde0719bdd0259cb6..bf44a6d473a2a98c108d61bc6f27debe
  </script>
  
  <div
-@@ -77,37 +55,10 @@
+-  class="flex min-w-52 place-content-center place-items-center justify-between overflow-hidden ps-5 pe-1 text-sm md:flex dark:text-immich-dark-fg"
++  class="flex min-w-44 items-center justify-between overflow-hidden ps-5 pe-3 text-xs text-immich-fg dark:text-immich-dark-fg"
+ >
+   {#if $connected}
+     <div class="flex place-content-center place-items-center gap-2">
+@@ -77,37 +53,10 @@
          onclick={() => info && modalManager.show(ServerAboutModal, { versions, info })}
          class="flex place-content-center place-items-center gap-1 dark:text-immich-gray"
        >
@@ -1224,11 +1460,245 @@ index 3b77048af993133b794ce09cde0719bdd0259cb6..bf44a6d473a2a98c108d61bc6f27debe
 -    </div>
 -  </a>
 -{/if}
+diff --git a/web/src/lib/components/shared-components/side-bar/StorageSpace.svelte b/web/src/lib/components/shared-components/side-bar/StorageSpace.svelte
+index 45c40f6c2da94413b5b32c6f52562890bc8f65b9..78009ff3a073d803a9ae3c1574198a9e5ce5efff 100644
+--- a/web/src/lib/components/shared-components/side-bar/StorageSpace.svelte
++++ b/web/src/lib/components/shared-components/side-bar/StorageSpace.svelte
+@@ -34,7 +34,7 @@
+ </script>
+ 
+ <div
+-  class="ms-4 min-w-52 rounded-lg bg-light-100 p-4 text-sm"
++  class="ms-5 me-3 mt-8 min-w-44 text-sm"
+   title={$t('storage_usage', {
+     values: {
+       used: getByteUnitString(usedBytes, $locale, 3),
+@@ -47,18 +47,18 @@
+       size="tiny"
+       class="bg-light-200"
+       containerClass="gap-2 leading-6"
+-      label={$t('storage')}
++      label={$t('inhouse_storage')}
+       valueLabel={$t('storage_usage', {
+         values: {
+           used: getByteUnitString(usedBytes, $locale),
+           available: getByteUnitString(availableBytes, $locale),
+         },
+       })}
+-      value={usedBytes / availableBytes}
++      value={availableBytes > 0 ? usedBytes / availableBytes : 0}
+       {thresholds}
+     />
+   {:else}
+-    <p class="mb-4 font-medium text-immich-dark-gray dark:text-white">{$t('storage')}</p>
++    <p class="mb-4 font-medium text-immich-dark-gray dark:text-white">{$t('inhouse_storage')}</p>
+     <LoadingSpinner />
+   {/if}
+ </div>
+diff --git a/web/src/lib/components/shared-components/side-bar/UserSidebar.svelte b/web/src/lib/components/shared-components/side-bar/UserSidebar.svelte
+index a01b4533fc6a769e910a9b90e9f43ab9bf41453b..39b212e9614f4961f6916bc9de9e20af5784f3da 100644
+--- a/web/src/lib/components/shared-components/side-bar/UserSidebar.svelte
++++ b/web/src/lib/components/shared-components/side-bar/UserSidebar.svelte
+@@ -1,4 +1,5 @@
+ <script lang="ts">
++  import { page } from '$app/state';
+   import BottomInfo from '$lib/components/shared-components/side-bar/BottomInfo.svelte';
+   import RecentAlbums from '$lib/components/shared-components/side-bar/RecentAlbums.svelte';
+   import Sidebar from '$lib/components/sidebar/Sidebar.svelte';
+@@ -6,8 +7,10 @@
+   import { featureFlagsManager } from '$lib/managers/feature-flags-manager.svelte';
+   import { Route } from '$lib/route';
+   import { recentAlbumsDropdown } from '$lib/stores/preferences.store';
+-  import { NavbarGroup, NavbarItem } from '@immich/ui';
++  import { Icon, NavbarItem } from '@immich/ui';
+   import {
++    mdiChevronDown,
++    mdiChevronUp,
+     mdiAccount,
+     mdiAccountMultiple,
+     mdiAccountMultipleOutline,
+@@ -35,6 +38,21 @@
+   } from '@mdi/js';
+   import { t } from 'svelte-i18n';
+   import { fly } from 'svelte/transition';
++
++  let manual = $state<boolean | undefined>();
++  const secondary = [
++    Route.map(),
++    Route.people(),
++    Route.sharedLinks(),
++    Route.tags(),
++    Route.recentlyAdded(),
++    Route.folders(),
++    Route.utilities(),
++    Route.archive(),
++    Route.locked(),
++    Route.trash(),
++  ];
++  const expanded = $derived(manual ?? secondary.some((path) => page.url.pathname.startsWith(path)));
+ </script>
+ 
+ <Sidebar ariaLabel={$t('primary')}>
+@@ -44,27 +62,6 @@
+     <NavbarItem title={$t('explore')} href={Route.explore()} icon={mdiMagnify} />
+   {/if}
+ 
+-  {#if featureFlagsManager.value.map}
+-    <NavbarItem title={$t('map')} href={Route.map()} icon={mdiMapOutline} activeIcon={mdiMap} />
+-  {/if}
+-
+-  {#if authManager.preferences.people.enabled && authManager.preferences.people.sidebarWeb}
+-    <NavbarItem title={$t('people')} href={Route.people()} icon={mdiAccountOutline} activeIcon={mdiAccount} />
+-  {/if}
+-
+-  {#if authManager.preferences.sharedLinks.enabled && authManager.preferences.sharedLinks.sidebarWeb}
+-    <NavbarItem title={$t('shared_links')} href={Route.sharedLinks()} icon={mdiLink} />
+-  {/if}
+-
+-  <NavbarItem
+-    title={$t('sharing')}
+-    href={Route.sharing()}
+-    icon={mdiAccountMultipleOutline}
+-    activeIcon={mdiAccountMultiple}
+-  />
+-
+-  <NavbarGroup title={$t('library')} size="tiny" />
+-
+   <NavbarItem title={$t('favorites')} href={Route.favorites()} icon={mdiHeartOutline} activeIcon={mdiHeart} />
+ 
+   <NavbarItem
+@@ -80,36 +77,91 @@
+     {/snippet}
+   </NavbarItem>
+ 
+-  {#if authManager.preferences.tags.enabled && authManager.preferences.tags.sidebarWeb}
+-    <NavbarItem title={$t('tags')} href={Route.tags()} icon={{ icon: mdiTagMultipleOutline, flipped: true }} />
+-  {/if}
+-
+-  {#if authManager.preferences.recentlyAdded.sidebarWeb}
+-    <NavbarItem
+-      title={$t('recently_added')}
+-      href={Route.recentlyAdded()}
+-      icon={{ icon: mdiUploadOutline, flipped: true }}
+-    />
+-  {/if}
+-
+-  {#if authManager.preferences.folders.enabled && authManager.preferences.folders.sidebarWeb}
+-    <NavbarItem title={$t('folders')} href={Route.folders()} icon={{ icon: mdiFolderOutline, flipped: true }} />
+-  {/if}
+-
+-  <NavbarItem title={$t('utilities')} href={Route.utilities()} icon={mdiToolboxOutline} activeIcon={mdiToolbox} />
+-
+   <NavbarItem
+-    title={$t('archive')}
+-    href={Route.archive()}
+-    icon={mdiArchiveArrowDownOutline}
+-    activeIcon={mdiArchiveArrowDown}
++    title={$t('sharing')}
++    href={Route.sharing()}
++    icon={mdiAccountMultipleOutline}
++    activeIcon={mdiAccountMultiple}
+   />
+ 
+-  <NavbarItem title={$t('locked_folder')} href={Route.locked()} icon={mdiLockOutline} activeIcon={mdiLock} />
++  <button
++    type="button"
++    class="more"
++    aria-expanded={expanded}
++    aria-controls="other-collections"
++    onclick={() => (manual = !expanded)}
++  >
++    <Icon icon={expanded ? mdiChevronUp : mdiChevronDown} size="22" aria-hidden />
++    <span>{$t(expanded ? 'inhouse_less' : 'inhouse_more')}</span>
++  </button>
++  <div id="other-collections" hidden={!expanded}>
++    {#if featureFlagsManager.value.map}
++      <NavbarItem title={$t('map')} href={Route.map()} icon={mdiMapOutline} activeIcon={mdiMap} />
++    {/if}
++
++    {#if authManager.preferences.people.enabled && authManager.preferences.people.sidebarWeb}
++      <NavbarItem title={$t('people')} href={Route.people()} icon={mdiAccountOutline} activeIcon={mdiAccount} />
++    {/if}
++
++    {#if authManager.preferences.sharedLinks.enabled && authManager.preferences.sharedLinks.sidebarWeb}
++      <NavbarItem title={$t('shared_links')} href={Route.sharedLinks()} icon={mdiLink} />
++    {/if}
++
++    {#if authManager.preferences.tags.enabled && authManager.preferences.tags.sidebarWeb}
++      <NavbarItem title={$t('tags')} href={Route.tags()} icon={{ icon: mdiTagMultipleOutline, flipped: true }} />
++    {/if}
++
++    {#if authManager.preferences.recentlyAdded.sidebarWeb}
++      <NavbarItem
++        title={$t('recently_added')}
++        href={Route.recentlyAdded()}
++        icon={{ icon: mdiUploadOutline, flipped: true }}
++      />
++    {/if}
++
++    {#if authManager.preferences.folders.enabled && authManager.preferences.folders.sidebarWeb}
++      <NavbarItem title={$t('folders')} href={Route.folders()} icon={{ icon: mdiFolderOutline, flipped: true }} />
++    {/if}
++
++    <NavbarItem title={$t('utilities')} href={Route.utilities()} icon={mdiToolboxOutline} activeIcon={mdiToolbox} />
+ 
+-  {#if featureFlagsManager.value.trash}
+-    <NavbarItem title={$t('trash')} href={Route.trash()} icon={mdiTrashCanOutline} activeIcon={mdiTrashCan} />
+-  {/if}
++    <NavbarItem
++      title={$t('archive')}
++      href={Route.archive()}
++      icon={mdiArchiveArrowDownOutline}
++      activeIcon={mdiArchiveArrowDown}
++    />
+ 
+-  <BottomInfo />
++    <NavbarItem title={$t('locked_folder')} href={Route.locked()} icon={mdiLockOutline} activeIcon={mdiLock} />
++
++    {#if featureFlagsManager.value.trash}
++      <NavbarItem title={$t('trash')} href={Route.trash()} icon={mdiTrashCanOutline} activeIcon={mdiTrashCan} />
++    {/if}
++  </div>
++  <BottomInfo showDetails={expanded} />
+ </Sidebar>
++
++<style>
++  .more {
++    display: flex;
++    align-items: center;
++    min-height: 46px;
++    width: 100%;
++    gap: 16px;
++    padding-inline: 20px;
++    font-size: 0.95rem;
++    font-weight: 500;
++    border-radius: 99px;
++    color: var(--photos-secondary);
++  }
++  .more:hover {
++    background: var(--photos-hover);
++  }
++  .more:focus-visible {
++    outline: 2px solid var(--photos-blue);
++    outline-offset: -2px;
++  }
++  #other-collections[hidden] {
++    display: none;
++  }
++</style>
 diff --git a/web/src/lib/components/sidebar/Sidebar.svelte b/web/src/lib/components/sidebar/Sidebar.svelte
-index 54f96a5c0933891f92b0fa6817a078221c7383d7..7967cc26ff0a4d2f5bd9ad9240ba57a087b2f414 100644
+index 54f96a5c0933891f92b0fa6817a078221c7383d7..8be3b829a610a0200b9680c25ccdfad4b6902427 100644
 --- a/web/src/lib/components/sidebar/Sidebar.svelte
 +++ b/web/src/lib/components/sidebar/Sidebar.svelte
-@@ -31,11 +31,22 @@
+@@ -5,6 +5,7 @@
+   import { mediaQueryManager } from '$lib/stores/media-query-manager.svelte';
+   import { sidebarStore } from '$lib/stores/sidebar.svelte';
+   import { onMount, type Snippet } from 'svelte';
++  import { t } from 'svelte-i18n';
+ 
+   interface Props {
+     ariaLabel?: string;
+@@ -31,11 +32,22 @@
    };
  </script>
  
@@ -1236,7 +1706,7 @@ index 54f96a5c0933891f92b0fa6817a078221c7383d7..7967cc26ff0a4d2f5bd9ad9240ba57a0
 +  <button
 +    type="button"
 +    class="inhouse-sidebar-scrim hidden max-md:block"
-+    aria-label="Close library"
++    aria-label={$t('inhouse_menu_close')}
 +    onclick={closeSidebar}
 +  ></button>
 +{/if}
@@ -1246,12 +1716,68 @@ index 54f96a5c0933891f92b0fa6817a078221c7383d7..7967cc26ff0a4d2f5bd9ad9240ba57a0
    aria-label={ariaLabel}
    tabindex="-1"
 -  class="relative z-1 w-0 immich-scrollbar overflow-x-hidden overflow-y-auto bg-light pt-8 transition-all duration-200 sidebar:w-64"
-+  class="inhouse-sidebar relative z-1 w-0 immich-scrollbar overflow-x-hidden overflow-y-auto bg-light pt-8 transition-all duration-200 sidebar:w-64"
++  class="inhouse-sidebar relative z-1 w-0 immich-scrollbar overflow-x-hidden overflow-y-auto bg-light pt-2 transition-[width] duration-150 sidebar:w-64"
 +  class:inhouse-sidebar-open={sidebarStore.isOpen}
 +  class:inhouse-sidebar-closed={!sidebarStore.isOpen}
    class:shadow-2xl={isExpanded}
    class:dark:border-e-immich-dark-gray={isExpanded}
    class:border-r={isExpanded}
+@@ -45,7 +57,41 @@
+   use:clickOutside={{ onOutclick: closeSidebar, onEscape: closeSidebar }}
+   use:focusTrap={{ active: isExpanded }}
+ >
+-  <div class="flex h-max min-h-full flex-col gap-1 pe-6">
++  <div class="flex h-max min-h-full flex-col gap-0.5 ps-3 pe-4">
+     {@render children?.()}
+   </div>
+ </nav>
++
++<style>
++  .inhouse-sidebar {
++    background: var(--photos-chrome);
++    color: var(--photos-secondary);
++  }
++  .inhouse-sidebar :global(a) {
++    min-height: 46px;
++    padding-inline-start: 21px;
++    padding-inline-end: 10px;
++    border-radius: 99px;
++    font-size: 0.94rem;
++    font-weight: 500;
++    color: var(--photos-secondary);
++  }
++  .inhouse-sidebar :global(a:hover) {
++    color: var(--photos-text);
++    background: var(--photos-hover);
++  }
++  .inhouse-sidebar :global(a[aria-current='page']) {
++    color: var(--photos-on-active);
++    background: var(--photos-active);
++    font-weight: 575;
++  }
++  .inhouse-sidebar :global(a:focus-visible) {
++    outline: 2px solid var(--photos-blue);
++    outline-offset: -2px;
++  }
++  @media (prefers-reduced-motion: reduce) {
++    .inhouse-sidebar {
++      transition: none;
++    }
++  }
++</style>
+diff --git a/web/src/lib/components/timeline/Month.svelte b/web/src/lib/components/timeline/Month.svelte
+index 7cbfd67ddfd7d897f17bf5b0e58f0fcd547e1c3f..92e8399e676d21d6d3d9702ed13aaabae366e36c 100644
+--- a/web/src/lib/components/timeline/Month.svelte
++++ b/web/src/lib/components/timeline/Month.svelte
+@@ -74,7 +74,7 @@
+   >
+     <!-- Day title -->
+     <div
+-      class="flex h-6 place-items-center pt-7 pb-5 text-xs font-medium text-immich-fg max-md:pt-5 max-md:pb-3 md:text-sm dark:text-immich-dark-fg"
++      class="flex h-6 place-items-center pt-7 pb-5 text-sm font-medium text-immich-fg max-md:pt-5 max-md:pb-3 md:text-base dark:text-immich-dark-fg"
+       style:width={timelineDay.width + 'px'}
+     >
+       {#if !singleSelect}
 diff --git a/web/src/lib/components/timeline/actions/DownloadAction.svelte b/web/src/lib/components/timeline/actions/DownloadAction.svelte
 index 43916c2165ce4662fda355c1d49cf42b5a81e18d..51b21438e4bd9a8871ee1b8757da97c00eeda774 100644
 --- a/web/src/lib/components/timeline/actions/DownloadAction.svelte
@@ -1265,6 +1791,28 @@ index 43916c2165ce4662fda355c1d49cf42b5a81e18d..51b21438e4bd9a8871ee1b8757da97c0
  
    const handleDownloadFiles = async () => {
      const assets = assetMultiSelectManager.assets;
+diff --git a/web/src/lib/managers/timeline-manager/timeline-day.svelte.ts b/web/src/lib/managers/timeline-manager/timeline-day.svelte.ts
+index 2515acc385fa35ba01651570fb87c054292e9d77..6427ebde16894c0b9bde76f55b8f8ec0e9714d94 100644
+--- a/web/src/lib/managers/timeline-manager/timeline-day.svelte.ts
++++ b/web/src/lib/managers/timeline-manager/timeline-day.svelte.ts
+@@ -1,7 +1,7 @@
+ import { AssetOrder, AssetOrderBy } from '@immich/sdk';
+ import { SvelteSet } from 'svelte/reactivity';
+ import type { CommonLayoutOptions, CommonPosition } from '$lib/utils/layout-utils';
+-import { getJustifiedLayoutFromAssets } from '$lib/utils/layout-utils';
++import { fitDayRow, getJustifiedLayoutFromAssets } from '$lib/utils/layout-utils';
+ import { getOrderingDate, plainDateTimeCompare } from '$lib/utils/timeline-util';
+ import { TUNABLES } from '$lib/utils/tunables';
+ import type { TimelineMonth } from './timeline-month.svelte';
+@@ -164,7 +164,7 @@ export class TimelineDay {
+       return;
+     }
+     const assets = this.viewerAssets.map((viewerAsset) => viewerAsset.asset!);
+-    const geometry = getJustifiedLayoutFromAssets(assets, options);
++    const geometry = getJustifiedLayoutFromAssets(assets, fitDayRow(assets, options));
+     this.width = geometry.containerWidth;
+     this.height = assets.length === 0 ? 0 : geometry.containerHeight;
+     // TODO: lazily get positions instead of loading them all here
 diff --git a/web/src/lib/modals/AppDownloadModal.svelte b/web/src/lib/modals/AppDownloadModal.svelte
 index 84d7630909a1d0ca359b31c70921b73919e6092c..c417993a8480f0c28c89c2497d646c4831d55ada 100644
 --- a/web/src/lib/modals/AppDownloadModal.svelte
@@ -1516,6 +2064,96 @@ index fe1f7a6a0ca791dd03119979c53841a8eea31d5d..39ab15d94514a8ff23400fe72b29d4d6
      }
  
      const errorMessage = serverMessage || localizedMessage;
+diff --git a/web/src/lib/utils/layout-utils.spec.ts b/web/src/lib/utils/layout-utils.spec.ts
+index 94f1ffb335909c47f5775ce889b694357befe817..679ab4472ca350b5c9fd93ea6cc2ecafb85aab95 100644
+--- a/web/src/lib/utils/layout-utils.spec.ts
++++ b/web/src/lib/utils/layout-utils.spec.ts
+@@ -1,4 +1,6 @@
+ import { scaleToFit } from '$lib/utils/container-utils';
++import { fitDayRow, getJustifiedLayoutFromAssets, justifiedLayout } from '$lib/utils/layout-utils';
++import { timelineAssetFactory } from '@test-data/factories/asset-factory';
+ 
+ describe('scaleToFit', () => {
+   const tests = [
+@@ -52,3 +54,34 @@ describe('scaleToFit', () => {
+     });
+   }
+ });
++
++describe('small photo groups', () => {
++  it.each([
++    [374, 100, 5],
++    [304, 100, 4],
++    [1004, 235, 5],
++    [1390, 235, 7],
++  ])('keeps a nearly complete row together at %i px', (rowWidth, rowHeight, count) => {
++    const photos = timelineAssetFactory.buildList(count, { ratio: 1 });
++    const options = fitDayRow(photos, { rowWidth, rowHeight, spacing: 2, heightTolerance: 0.5 });
++    for (const layout of [getJustifiedLayoutFromAssets, justifiedLayout]) {
++      const boxes = layout(photos, options);
++      expect(boxes.getTop(count - 1)).toBe(0);
++      expect(boxes.getWidth(0)).toBeGreaterThanOrEqual(64);
++      expect(boxes.getLeft(count - 1) + boxes.getWidth(count - 1)).toBeCloseTo(rowWidth, 0);
++    }
++  });
++  it.each([
++    [1, 1],
++    [1, 1, 1, 1, 1, 1, 1],
++    [1, 1, 1, 1, 0.3],
++    [1, 1, 0],
++    [1, NaN, 1],
++    [1, 5, 1],
++    Array.from({ length: 30 }, () => 1),
++  ])('retains ordinary spacing for large or narrow groups', (...ratios) => {
++    const photos = ratios.map((ratio) => timelineAssetFactory.build({ ratio }));
++    const options = { rowWidth: 374, rowHeight: 100, spacing: 2, heightTolerance: 0.5 };
++    expect(fitDayRow(photos, options)).toBe(options);
++  });
++});
+diff --git a/web/src/lib/utils/layout-utils.ts b/web/src/lib/utils/layout-utils.ts
+index 141d2013560ebdb994fbabfaea780aa0a95c6aab..07434c7e7bcca0751cb900f8e0516b3c08f3c07b 100644
+--- a/web/src/lib/utils/layout-utils.ts
++++ b/web/src/lib/utils/layout-utils.ts
+@@ -27,6 +27,29 @@ export type CommonLayoutOptions = {
+   heightTolerance: number;
+ };
+ 
++// A small group can end up one image over the default row width.
++// Give it a single, slightly shorter row only when every item stays easy to
++// select. Keep the normal layout for large days, panoramas and thin portraits.
++export function fitDayRow(assets: TimelineAsset[], options: CommonLayoutOptions): CommonLayoutOptions {
++  if (assets.length < 3 || assets.length > 12 || options.rowWidth <= 0 || options.rowHeight <= 0) {
++    return options;
++  }
++  let total = 0;
++  let narrowest = Infinity;
++  for (const { ratio } of assets) {
++    if (!Number.isFinite(ratio) || ratio <= 0) {
++      return options;
++    }
++    total += ratio;
++    narrowest = Math.min(narrowest, ratio);
++  }
++  const height = (options.rowWidth - options.spacing * (assets.length - 1)) / total;
++  if (height >= options.rowHeight || height < Math.max(64, options.rowHeight * 0.7) || height * narrowest < 48) {
++    return options;
++  }
++  return { ...options, rowHeight: height, heightTolerance: 0.01 };
++}
++
+ export function getJustifiedLayoutFromAssets(
+   assets: TimelineAsset[] | AssetResponseDto[],
+   options: CommonLayoutOptions,
+@@ -104,7 +127,8 @@ export function justifiedLayout(assets: (TimelineAsset | AssetResponseDto)[], op
+     targetRowHeight: options.rowHeight,
+     containerWidth: options.rowWidth,
+     boxSpacing: options.spacing,
+-    targetRowHeightTolerange: options.heightTolerance,
++    // Preserve the JS renderer’s 25% default outside the compact layout.
++    targetRowHeightTolerance: Math.min(0.25, options.heightTolerance),
+     containerPadding: 0,
+   };
+ 
 diff --git a/web/src/lib/utils/shared-links.ts b/web/src/lib/utils/shared-links.ts
 index be47df1dbacb979b15c593e8a18833518e6d8d99..8c401da44031c855d43f4e69b6cf3ba977c11ed2 100644
 --- a/web/src/lib/utils/shared-links.ts
@@ -1664,6 +2302,28 @@ index 3fe707c6df63ef9a03c05e362591977971815da8..869dde183eb4e0d865dbb73f233ff279
          <MenuOption
            icon={mdiAccountMultipleCheckOutline}
            text={$t('fix_incorrect_match')}
+diff --git a/web/src/routes/(user)/photos/[[assetId=id]]/+page.svelte b/web/src/routes/(user)/photos/[[assetId=id]]/+page.svelte
+index 44c1ac4e6591c069cdf2a035231c631c15fef7c1..2c8fc53c3156709223bbcdf0ed41915f29a37181 100644
+--- a/web/src/routes/(user)/photos/[[assetId=id]]/+page.svelte
++++ b/web/src/routes/(user)/photos/[[assetId=id]]/+page.svelte
+@@ -2,7 +2,7 @@
+   import ActionMenuItem from '$lib/components/ActionMenuItem.svelte';
+   import UserPageLayout from '$lib/components/layouts/UserPageLayout.svelte';
+   import ButtonContextMenu from '$lib/components/shared-components/context-menu/ButtonContextMenu.svelte';
+-  import EmptyPlaceholder from '$lib/components/shared-components/EmptyPlaceholder.svelte';
++  import EmptyGallery from './EmptyGallery.svelte';
+   import ArchiveAction from '$lib/components/timeline/actions/ArchiveAction.svelte';
+   import ChangeDate from '$lib/components/timeline/actions/ChangeDateAction.svelte';
+   import ChangeDescription from '$lib/components/timeline/actions/ChangeDescriptionAction.svelte';
+@@ -106,7 +106,7 @@
+       <ImageCarousel {items} />
+     {/if}
+     {#snippet empty()}
+-      <EmptyPlaceholder text={$t('no_assets_message')} onClick={() => openFileUploadDialog()} class="mx-auto mt-10" />
++      <EmptyGallery onAdd={() => openFileUploadDialog()} />
+     {/snippet}
+   </Timeline>
+ </UserPageLayout>
 diff --git a/web/src/routes/(user)/search/[[photos=photos]]/[[assetId=id]]/+page.svelte b/web/src/routes/(user)/search/[[photos=photos]]/[[assetId=id]]/+page.svelte
 index e7a18f1d0ffb51931eaff7a24d0f0221c3ba57ff..7691ed3983ac7c32fc326deb1c0238ef68dc6762 100644
 --- a/web/src/routes/(user)/search/[[photos=photos]]/[[assetId=id]]/+page.svelte
@@ -1753,7 +2413,7 @@ index af44a3caa8106d5591aed2987bbf2a0f019f4639..2b00f04a95e4831c436fdb268b861edd
      type="button"
      onclick={() => modalManager.show(AppDownloadModal, {})}
 diff --git a/web/src/routes/+layout.svelte b/web/src/routes/+layout.svelte
-index f07b2774a5398d80f84c3a86d0a19346b6f9325a..7db7daae26bb22f4b94748c739171660f3e3203a 100644
+index f07b2774a5398d80f84c3a86d0a19346b6f9325a..9e4c1a66446519617d416d40e7f82c0fb5e7b876 100644
 --- a/web/src/routes/+layout.svelte
 +++ b/web/src/routes/+layout.svelte
 @@ -235,10 +235,13 @@
@@ -1766,8 +2426,8 @@ index f07b2774a5398d80f84c3a86d0a19346b6f9325a..7db7daae26bb22f4b94748c739171660
 -  <meta name="theme-color" content="black" media="(prefers-color-scheme: dark)" />
 +  <title>{page.data.meta?.title || 'Photos'} · Inhouse Photos</title>
 +  <link rel="manifest" href="/manifest.json?v=8" crossorigin="use-credentials" />
-+  <meta name="theme-color" content="#faf8f5" media="(prefers-color-scheme: light)" />
-+  <meta name="theme-color" content="#120c08" media="(prefers-color-scheme: dark)" />
++  <meta name="theme-color" content="#f0f4f9" media="(prefers-color-scheme: light)" />
++  <meta name="theme-color" content="#131314" media="(prefers-color-scheme: dark)" />
 +  <meta name="apple-mobile-web-app-capable" content="yes" />
 +  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 +  <meta name="apple-mobile-web-app-title" content="Inhouse Photos" />
@@ -1881,6 +2541,204 @@ index fb0b14bf23c08d3e6decc544f161da4d6fca674c..1f744e467f4f33f75f006e243aa8384b
      {
        component: FFmpegSettings,
        title: $t('admin.transcoding_settings'),
+diff --git a/web/src/routes/auth/login/+page.svelte b/web/src/routes/auth/login/+page.svelte
+index 78cd5fdba366f33265b4f07a61718ed8dbd9b810..207adebe6679e9bc94b6a32eb7fb40dff0713a19 100644
+--- a/web/src/routes/auth/login/+page.svelte
++++ b/web/src/routes/auth/login/+page.svelte
+@@ -1,5 +1,5 @@
+ <script lang="ts">
+-  import { goto } from '$app/navigation';
++  import { goto, replaceState } from '$app/navigation';
+   import AuthPageLayout from '$lib/components/layouts/AuthPageLayout.svelte';
+   import { eventManager } from '$lib/managers/event-manager.svelte';
+   import { featureFlagsManager } from '$lib/managers/feature-flags-manager.svelte';
+@@ -9,8 +9,9 @@
+   import { getServerErrorMessage, handleError } from '$lib/utils/handle-error';
+   import { login, type LoginResponseDto } from '@immich/sdk';
+   import { Alert, Button, Field, Input, PasswordInput, Stack } from '@immich/ui';
+-  import { onMount } from 'svelte';
++  import { onMount, tick } from 'svelte';
+   import { t } from 'svelte-i18n';
++  import DesktopLogin from './DesktopLogin.svelte';
+   import type { PageData } from './$types';
+ 
+   interface Props {
+@@ -19,6 +20,11 @@
+ 
+   let { data }: Props = $props();
+ 
++  let desktop = $state(
++    location.hostname === '127.0.0.1' && location.protocol === 'http:'
++      ? (/^#desktop=([a-f0-9]{32})$/.exec(location.hash)?.[1] ?? '')
++      : '',
++  );
+   let errorMessage: string = $state('');
+   let email = $state('');
+   let password = $state('');
+@@ -37,6 +43,12 @@
+   const onOnboarding = () => goto(Route.onboarding());
+ 
+   onMount(async () => {
++    if (desktop) {
++      await tick();
++      replaceState(Route.login(), {});
++      oauthLoading = false;
++      return;
++    }
+     if (!featureFlagsManager.value.oauth) {
+       oauthLoading = false;
+       return;
+@@ -126,62 +138,95 @@
+   };
+ </script>
+ 
+-<AuthPageLayout title={data.meta.title}>
+-  <Stack gap={4}>
+-    {#if serverConfig.loginPageMessage}
+-      <Alert color="primary" class="mb-6">
+-        <!-- eslint-disable-next-line svelte/no-at-html-tags -->
+-        {@html serverConfig.loginPageMessage}
+-      </Alert>
+-    {/if}
+-
+-    {#if !oauthLoading && featureFlagsManager.value.passwordLogin}
+-      <form {onsubmit} class="flex flex-col gap-4">
+-        {#if errorMessage}
+-          <Alert color="danger" title={errorMessage} closable />
+-        {/if}
++<AuthPageLayout split title={desktop ? $t('inhouse_desktop_title') : $t('inhouse_login_title')}>
++  {#if desktop}
++    <DesktopLogin requestId={desktop} manual={() => (desktop = '')} />
++  {:else}
++    <Stack gap={4}>
++      {#if serverConfig.loginPageMessage}
++        <Alert color="primary" class="mb-6">
++          <!-- eslint-disable-next-line svelte/no-at-html-tags -->
++          {@html serverConfig.loginPageMessage}
++        </Alert>
++      {/if}
+ 
+-        <Field label={$t('email')} required="indicator">
+-          <Input id="email" name="email" type="email" autocomplete="email" bind:value={email} />
+-        </Field>
+-
+-        <Field label={$t('password')} required="indicator">
+-          <PasswordInput id="password" bind:value={password} autocomplete="current-password" />
+-        </Field>
+-
+-        <Button type="submit" size="large" shape="round" fullWidth {loading} class="mt-6">{$t('to_login')}</Button>
+-      </form>
+-    {/if}
+-
+-    {#if featureFlagsManager.value.oauth}
+-      {#if featureFlagsManager.value.passwordLogin}
+-        <div class="my-4 inline-flex w-full items-center justify-center">
+-          <hr class="my-4 h-px w-3/4 border-0 bg-gray-200 dark:bg-gray-600" />
+-          <span
+-            class="absolute inset-s-1/2 -translate-x-1/2 bg-gray-50 px-3 font-medium text-gray-900 uppercase dark:bg-neutral-900 dark:text-white"
+-          >
+-            {$t('or')}
+-          </span>
+-        </div>
++      {#if !oauthLoading && featureFlagsManager.value.passwordLogin}
++        <form {onsubmit} class="credentials">
++          {#if errorMessage}
++            <Alert color="danger" title={errorMessage} closable />
++          {/if}
++
++          <Field label={$t('email')}>
++            <Input id="email" name="email" type="email" required autocomplete="username" bind:value={email} />
++          </Field>
++
++          <Field label={$t('password')}>
++            <PasswordInput id="password" required bind:value={password} autocomplete="current-password" />
++          </Field>
++
++          <Button type="submit" size="large" shape="round" fullWidth {loading} class="mt-3">{$t('to_login')}</Button>
++        </form>
+       {/if}
+-      {#if oauthError}
+-        <Alert color="danger" title={oauthError} closable />
++
++      {#if featureFlagsManager.value.oauth}
++        {#if featureFlagsManager.value.passwordLogin}
++          <div class="my-4 inline-flex w-full items-center justify-center">
++            <hr class="my-4 h-px w-3/4 border-0 bg-gray-200 dark:bg-gray-600" />
++            <span
++              class="absolute inset-s-1/2 -translate-x-1/2 bg-gray-50 px-3 font-medium text-gray-900 uppercase dark:bg-neutral-900 dark:text-white"
++            >
++              {$t('or')}
++            </span>
++          </div>
++        {/if}
++        {#if oauthError}
++          <Alert color="danger" title={oauthError} closable />
++        {/if}
++        <Button
++          shape="round"
++          loading={loading || oauthLoading}
++          disabled={loading || oauthLoading}
++          size="large"
++          fullWidth
++          color={featureFlagsManager.value.passwordLogin ? 'secondary' : 'primary'}
++          onclick={handleOAuthLogin}
++        >
++          {serverConfig.oauthButtonText}
++        </Button>
++      {/if}
++
++      {#if !featureFlagsManager.value.passwordLogin && !featureFlagsManager.value.oauth}
++        <Alert color="warning" title={$t('login_has_been_disabled')} />
+       {/if}
+-      <Button
+-        shape="round"
+-        loading={loading || oauthLoading}
+-        disabled={loading || oauthLoading}
+-        size="large"
+-        fullWidth
+-        color={featureFlagsManager.value.passwordLogin ? 'secondary' : 'primary'}
+-        onclick={handleOAuthLogin}
+-      >
+-        {serverConfig.oauthButtonText}
+-      </Button>
+-    {/if}
+-
+-    {#if !featureFlagsManager.value.passwordLogin && !featureFlagsManager.value.oauth}
+-      <Alert color="warning" title={$t('login_has_been_disabled')} />
+-    {/if}
+-  </Stack>
++    </Stack>
++  {/if}
+ </AuthPageLayout>
++
++<style>
++  .credentials {
++    display: flex;
++    flex-direction: column;
++    gap: 1.25rem;
++  }
++  .credentials :global(label) {
++    font-weight: 500;
++    color: var(--photos-secondary);
++  }
++  .credentials :global(input) {
++    font-family: inherit;
++    font-size: 1rem;
++    color: var(--photos-text);
++  }
++  .credentials :global(button[type='submit']) {
++    width: auto;
++    align-self: flex-end;
++    min-height: 44px;
++    font-size: 0.95rem;
++    padding-inline: 1.75rem;
++    background: var(--photos-blue);
++    color: var(--photos-on-blue);
++  }
++  .credentials :global(button[type='submit']:hover) {
++    background: var(--photos-blue-hover);
++  }
++</style>
 diff --git a/web/src/routes/auth/onboarding/OnboardingHello.svelte b/web/src/routes/auth/onboarding/OnboardingHello.svelte
 index 533de49f810d9e52316a10bdf50164cf5d5e96cd..3aa2d25945a6291d56b2f4cb5c00dfca9562f026 100644
 --- a/web/src/routes/auth/onboarding/OnboardingHello.svelte
@@ -1972,14 +2830,14 @@ index 6115773152a57f403370ee95de6a3798f3485a40..7de354ef35bf236c8cad5bf2a4daa335
  Preferred-Languages: en
  Expires: 2027-05-01T23:59:00.000Z
 diff --git a/web/static/manifest.json b/web/static/manifest.json
-index bde00b3c5f9ed3d71425f4445fd668934441da79..71356ad60f559e27c8b8a1d549a55d183cae154a 100644
+index bde00b3c5f9ed3d71425f4445fd668934441da79..cf22e4654a96bec531daa76efaef626209f0df7a 100644
 --- a/web/static/manifest.json
 +++ b/web/static/manifest.json
 @@ -1,31 +1,34 @@
  {
 -  "background_color": "#ffffff",
 -  "description": "Self-hosted photo and video backup solution directly from your mobile phone.",
-+  "background_color": "#120c08",
++  "background_color": "#131314",
 +  "description": "Your private Inhouse photo and video library.",
    "dir": "auto",
    "display": "standalone",
@@ -2029,5 +2887,5 @@ index bde00b3c5f9ed3d71425f4445fd668934441da79..71356ad60f559e27c8b8a1d549a55d18
    ],
 -  "start_url": "/"
 +  "start_url": "/photos",
-+  "theme_color": "#120c08"
++  "theme_color": "#131314"
  }

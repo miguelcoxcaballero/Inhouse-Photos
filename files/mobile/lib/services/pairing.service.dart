@@ -156,7 +156,7 @@ class PairingService {
     final claimToken = _string(response, 'claimToken');
     final code = _string(response, 'code');
     if (!_tokenPattern.hasMatch(claimToken) || !_codePattern.hasMatch(code)) {
-      throw const PairingException('The pairing response was invalid.');
+      throw const PairingException('inhouse_pair_invalid');
     }
     return PairingClaim(
       claimToken: claimToken,
@@ -198,15 +198,15 @@ class PairingService {
           )
           .timeout(const Duration(seconds: 10));
     } catch (_) {
-      throw const PairingException('Could not reach the server. Check your connection and try again.');
+      throw const PairingException('inhouse_pair_unavailable');
     }
 
     // Never surface or log a raw response body; it can contain one-time secrets.
     if (response.statusCode == 429) {
-      throw const PairingException('Too many pairing attempts. Please start again on your computer.');
+      throw const PairingException('inhouse_pair_attempts');
     }
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw const PairingException('Pairing expired or was declined. Start again on your computer.');
+      throw const PairingException('inhouse_pair_expired');
     }
     try {
       final decoded = jsonDecode(response.body);
@@ -216,7 +216,7 @@ class PairingService {
     } catch (_) {
       // Report a generic error without including the potentially sensitive body.
     }
-    throw const PairingException('The pairing response was invalid.');
+    throw const PairingException('inhouse_pair_invalid');
   }
 
   String _string(Map<String, dynamic> data, String key) {
@@ -224,13 +224,13 @@ class PairingService {
     if (value is String && value.isNotEmpty) {
       return value;
     }
-    throw const PairingException('The pairing response was invalid.');
+    throw const PairingException('inhouse_pair_invalid');
   }
 
   DateTime _expiresAt(Map<String, dynamic> data) {
     final value = DateTime.tryParse(_string(data, 'expiresAt'));
     if (value == null) {
-      throw const PairingException('The pairing response was invalid.');
+      throw const PairingException('inhouse_pair_invalid');
     }
     return value.toUtc();
   }
@@ -238,7 +238,7 @@ class PairingService {
   PairingStatus _status(Map<String, dynamic> data) {
     final status = _string(data, 'status');
     if (!_statuses.contains(status)) {
-      throw const PairingException('The pairing response was invalid.');
+      throw const PairingException('inhouse_pair_invalid');
     }
     return PairingStatus(status: status, expiresAt: _expiresAt(data));
   }

@@ -40,18 +40,24 @@ namespace InhousePhotos {
   /// The manager pins the already verified public engine. No phone input can
   /// select a release, URL, script, command, Docker context or recovery path.
   public static class RuntimeUpdates {
-    public const string LatestVersion="3.1.97";
-    public const string LatestImage="inhouse-photos-server:v3.1.97";
-    public const string LatestImageId="sha256:0ec3b4b5226a68e34d1bde5030c7881f834ca5cf8cf68da1a8f8ae194217ee4f";
-    public const string LatestConfigImageId="sha256:232e88db3013f55fa317c11d8776282ec38e9c5cf2f1ee593c8ae8d0c1351e1e";
-    public const string SourceCommit="ff35cc4b08d0cab1da2ee94e5f2449e737cc6f53";
+    public const string LatestVersion="3.1.113";
+    public const string LatestImage="inhouse-photos-server:v3.1.113";
+    public const string LatestImageId="sha256:2ce0c3087e983ea2e631e7a762855d02565f36817b7b29ec1448626093c50bc9";
+    public const string LatestConfigImageId="sha256:c28705fd63cd77b5ce0f9f9caee3aefb5e55008b911c5dc9454b0b20a5b52189";
+    public const string SourceCommit="bca7531704a8a39be558ad0e88e6f02a90dfa2ba";
     public const string SchemaSha256="ab48e687123b61185a4467ca2b70a3a66ebfdaa93f5a78b5d7ae9eed613c699f";
-    public const string ArchiveFile="inhouse-server-3.1.97.tar.gz";
-    public const string ArchiveSha256="836f290a8d001e5bc3b96202a8543f772966e9fea8d6095e64019114ad98e226";
-    public const string ManifestSha256="5253ada8ebfd9bb0fd0175084dfc719a7ca5a06d15d9fb95204b0a43237bc5d7";
-    public const string PackageSha256="adee8af6a06023ccaca589c39ef68b7b356ab1f70c618e41757479f88f368b15";
-    public const string PackageFile="Inhouse-Photos-Server-Runtime-3.1.97.zip";
-    public const string PackageUrl="https://github.com/miguelcoxcaballero/Inhouse-Photos/releases/download/server-runtime-v3.1.97-r2/"+PackageFile;
+    public const string ArchiveFile="inhouse-server-3.1.113.tar.gz";
+    public const string ArchiveSha256="52e39441c5d01898016564da2f60b5475b270309a64937b68fc8710f00f51a2d";
+    public const string ManifestSha256="354028aadf47d8587d6dfce881dfb54e33d2e95810d73218d88cf0faf36b02e5";
+    public const string PackageSha256="5d402a61ad465f982530f6ab55027a9fc7d5177b0d1450f87371be8226623a35";
+    public const string PackageFile="Inhouse-Photos-Server-Runtime-3.1.113.zip";
+    public const string PackageUrl="https://github.com/miguelcoxcaballero/Inhouse-Photos/releases/download/server-runtime-v3.1.113/"+PackageFile;
+    // Keep known 3.1.97 transactions recoverable under either Docker image store.
+    const string GalleryBaseImage="sha256:0ec3b4b5226a68e34d1bde5030c7881f834ca5cf8cf68da1a8f8ae194217ee4f";
+    const string GalleryBaseConfig="sha256:232e88db3013f55fa317c11d8776282ec38e9c5cf2f1ee593c8ae8d0c1351e1e";
+    const string GalleryBaseSource="ff35cc4b08d0cab1da2ee94e5f2449e737cc6f53";
+    const string GalleryBaseVersion="3.1.97";
+    const string GalleryBaseSchema="ab48e687123b61185a4467ca2b70a3a66ebfdaa93f5a78b5d7ae9eed613c699f";
     const string PreviousImage="sha256:0781b4081482853b34963f4e8faefc4c92d4a25da87f45dd3cf9f93ce645062c";
     const string PreviousManifestImage="sha256:29f28e05d28b2c84554dd67ccc2ae99d114c22bdbaf7410998e2f2281c19314a";
     const string PreviousVersion="3.1.96";
@@ -65,7 +71,7 @@ namespace InhousePhotos {
     const string LegacyDurableVersion="3.1.0-durable-upload-20261003";
     const string LegacyDurableSource="f661cdd96ebfb50349ca60a40a7cff3e4511f995";
     const string LegacyDurableSchema="ab48e687123b61185a4467ca2b70a3a66ebfdaa93f5a78b5d7ae9eed613c699f";
-    const string Notes="Guarda originales y trabajos pendientes en el servidor; el móvil puede seguir subiendo mientras se procesan. Durante la instalación se reinicia brevemente el motor de fotos.";
+    const string Notes="Galería renovada y acceso desde este PC.";
     static readonly object StateGate=new object();
     static readonly SemaphoreSlim CheckGate=new SemaphoreSlim(1,1),DownloadGate=new SemaphoreSlim(1,1);
     static string current="",phase="idle",error="";
@@ -112,6 +118,8 @@ namespace InhousePhotos {
       if(image.ImageId==OriginalImage||image.ImageId==OriginalConfig)return "3.1.0-pairing-20260929";
       if(image.ImageId==FastImage)return "3.1.0-storage-saver-20261002";
       if(IsLatestImageId(image.ImageId)&&image.Version==LatestVersion&&image.SourceCommit==SourceCommit&&image.SchemaSha256==SchemaSha256)return LatestVersion;
+      if((image.ImageId==GalleryBaseImage||image.ImageId==GalleryBaseConfig)&&image.Version==GalleryBaseVersion&&
+        image.SourceCommit==GalleryBaseSource&&image.SchemaSha256==GalleryBaseSchema)return GalleryBaseVersion;
       if((image.ImageId==PreviousImage||image.ImageId==PreviousManifestImage)&&image.Version==PreviousVersion&&image.SourceCommit==PreviousSource&&image.SchemaSha256==PreviousSchema)return PreviousVersion;
       if((image.ImageId==LegacyDurableImage||image.ImageId==LegacyDurableManifestImage)&&image.Version==LegacyDurableVersion&&image.SourceCommit==LegacyDurableSource&&image.SchemaSha256==LegacyDurableSchema)return LegacyDurableVersion;
       return "";
@@ -162,6 +170,7 @@ namespace InhousePhotos {
     internal static bool MatchesRecovery(RuntimeTransaction record,Preferences prefs) {
       return record!=null&&prefs!=null&&record.format==1&&
         ((record.sourceCommit==SourceCommit&&IsLatestImageId(record.newImageId))||
+         (record.sourceCommit==GalleryBaseSource&&(record.newImageId==GalleryBaseImage||record.newImageId==GalleryBaseConfig))||
          (record.sourceCommit==PreviousSource&&(record.newImageId==PreviousImage||record.newImageId==PreviousManifestImage))||
          (record.sourceCommit==LegacyDurableSource&&(record.newImageId==LegacyDurableImage||record.newImageId==LegacyDurableManifestImage)))&&
         record.installation==prefs.Installation&&record.project==prefs.ProjectName&&record.receiptPath==prefs.ReceiptPath;
@@ -481,6 +490,18 @@ namespace InhousePhotos {
       transaction.newImageId=LegacyDurableImage;transaction.sourceCommit=LegacyDurableSource;
       if(!MatchesRecovery(transaction,prefs))return 11;
       transaction.sourceCommit=new string('b',40);if(MatchesRecovery(transaction,prefs))return 12;
+      foreach(var id in new[]{GalleryBaseConfig,GalleryBaseImage}) {
+        transaction.sourceCommit=GalleryBaseSource;transaction.newImageId=id;
+        if(!MatchesRecovery(transaction,prefs))return 21;
+        transaction.sourceCommit=PreviousSource;if(MatchesRecovery(transaction,prefs))return 22;
+        var prior=new RuntimeImageIdentity{ImageId=id,Version=GalleryBaseVersion,SourceCommit=GalleryBaseSource,SchemaSha256=GalleryBaseSchema};
+        if(KnownVersion(prior)!=GalleryBaseVersion)return 23;
+        prior.SourceCommit=PreviousSource;if(KnownVersion(prior)!="")return 24;
+        prior.SourceCommit=GalleryBaseSource;prior.SchemaSha256=new string('b',64);
+        if(KnownVersion(prior)!="")return 25;
+        prior.SchemaSha256=GalleryBaseSchema;prior.Version=PreviousVersion;
+        if(KnownVersion(prior)!="")return 26;
+      }
       transaction.sourceCommit=PreviousSource;transaction.newImageId=PreviousImage;
       if(!MatchesRecovery(transaction,prefs))return 15;
       transaction.sourceCommit=new string('b',40);if(MatchesRecovery(transaction,prefs))return 16;

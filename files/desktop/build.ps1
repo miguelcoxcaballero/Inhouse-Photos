@@ -79,11 +79,22 @@ try {
   $writer.Write($png.ToArray())
 } finally { $writer.Dispose(); $png.Dispose() }
 $sources = (Get-ChildItem -LiteralPath $desktopRoot -Filter '*.cs' -File).FullName
+# Pack application fonts as WPF resources. No font installation or elevation.
+$fontPack = Join-Path $outDir 'photos-fonts.resources'
+$fontResources = New-Object System.Resources.ResourceWriter($fontPack)
+try {
+  foreach ($family in @('Regular','Medium')) {
+    $fontPath = Join-Path $desktopRoot ("fonts\" + $family + ".ttf")
+    $fontResources.AddResource("fonts/" + $family.ToLowerInvariant() + ".ttf", [IO.File]::OpenRead($fontPath), $true)
+  }
+  $fontResources.Generate()
+} finally { $fontResources.Dispose() }
 $publicDownloads = Join-Path $outDir 'public-downloads.zip'
 & (Join-Path $desktopRoot 'package-public-downloads.ps1') -OutFile $publicDownloads | Out-Null
 & $compilerExe /nologo /target:winexe /platform:x64 /optimize+ /utf8output /langversion:latest /deterministic /main:InhousePhotos.Program `
+  "/resource:$fontPack,Inhouse-Photos-Server.g.resources" "/resource:$desktopRoot\fonts\OFL.txt,InhousePhotos.OFL.txt" `
   "/out:$outDir\Inhouse-Photos-Server.exe" `
-  "/win32icon:$iconPath" "/resource:$brandPath,InhousePhotos.brand.xaml" "/resource:$desktopRoot\Recuerdos.jpg,InhousePhotos.Recuerdos.jpg" `
+  "/win32icon:$iconPath" "/resource:$brandPath,InhousePhotos.brand.xaml" `
   "/resource:$auth,InhousePhotos.google-oauth.js" "/resource:$desktopRoot\GoogleLogin.js,InhousePhotos.GoogleLogin.js" `
   "/resource:$qrDll,InhousePhotos.QRCoder.dll" "/reference:$qrDll" `
   "/resource:$qrLicense,InhousePhotos.QRCoder-LICENSE.txt" `
@@ -101,8 +112,9 @@ if ($LASTEXITCODE -ne 0) { throw 'Windows compilation failed' }
 $payloadHash = Join-Path $outDir 'payload.sha256'
 [IO.File]::WriteAllText($payloadHash,(Get-FileHash (Join-Path $outDir 'Inhouse-Photos-Server.exe') -Algorithm SHA256).Hash.ToLowerInvariant())
 & $compilerExe /nologo /target:winexe /platform:x64 /optimize+ /utf8output /langversion:latest /deterministic /main:InhousePhotos.SetupProgram `
+  "/resource:$fontPack,Inhouse-Photos-Server-Setup.g.resources" "/resource:$desktopRoot\fonts\OFL.txt,InhousePhotos.OFL.txt" `
   "/out:$outDir\Inhouse-Photos-Server-Setup.exe" "/win32icon:$iconPath" `
-  "/resource:$brandPath,InhousePhotos.brand.xaml" "/resource:$desktopRoot\Recuerdos.jpg,InhousePhotos.Recuerdos.jpg" "/resource:$outDir\Inhouse-Photos-Server.exe,InhousePhotos.payload.exe" "/resource:$payloadHash,InhousePhotos.payload.sha256" `
+  "/resource:$brandPath,InhousePhotos.brand.xaml" "/resource:$outDir\Inhouse-Photos-Server.exe,InhousePhotos.payload.exe" "/resource:$payloadHash,InhousePhotos.payload.sha256" `
   "/resource:$auth,InhousePhotos.google-oauth.js" "/resource:$desktopRoot\GoogleLogin.js,InhousePhotos.GoogleLogin.js" `
   "/resource:$qrDll,InhousePhotos.QRCoder.dll" "/reference:$qrDll" `
   "/resource:$qrLicense,InhousePhotos.QRCoder-LICENSE.txt" `

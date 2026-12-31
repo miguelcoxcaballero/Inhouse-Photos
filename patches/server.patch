@@ -24,14 +24,14 @@ index 15f4411959e11f549df770adf536c55f7cc4a86d..8a1f8968ec7f4c326ccb780626da480a
    fi
  else
 diff --git a/server/package.json b/server/package.json
-index 048ea060406a380557d01d383e846dcbb9c45221..017b959da8123f5991e5da5c97a7a799456bc8c1 100644
+index 048ea060406a380557d01d383e846dcbb9c45221..0790f9920f6af83a9e11495ed10486331ac219a4 100644
 --- a/server/package.json
 +++ b/server/package.json
 @@ -1,6 +1,6 @@
  {
    "name": "immich",
 -  "version": "3.1.0",
-+  "version": "3.1.97",
++  "version": "3.1.113",
    "description": "",
    "author": "",
    "private": true,

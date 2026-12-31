@@ -30,6 +30,7 @@ namespace InhousePhotos {
     public string BackupDestination { get; set; }
     public string ProjectName { get; set; }
     public string LocalEndpoint { get; set; }
+    public PrivatePhoneConsent PrivatePhone { get; set; }
     public string ReceiptPath { get; set; }
     public bool Managed { get; set; }
   }
@@ -258,10 +259,13 @@ namespace InhousePhotos {
     readonly TranslateTransform contentMotion=new TranslateTransform();
     readonly TextBlock notice=new TextBlock();
     readonly Dictionary<string,Button> tabs=new Dictionary<string,Button>();
-    readonly Dictionary<string,Border> navRails=new Dictionary<string,Border>();
+    readonly ColumnDefinition navigationWidth=new ColumnDefinition();
+    readonly Border navigationShell=new Border{Background=Ui.Sidebar};
+    readonly Border pageSurface=new Border{Background=Ui.Surface};
+    readonly Grid welcomeBrand=new Grid{HorizontalAlignment=HorizontalAlignment.Left};
     readonly Dictionary<string,TextBlock> navTitles=new Dictionary<string,TextBlock>();
     readonly Dictionary<string,Viewbox> navIcons=new Dictionary<string,Viewbox>();
-    readonly TextBlock sidebarLocation=new TextBlock();
+
     readonly ScrollViewer pageScroll=new ScrollViewer();
     string page="Inicio"; bool busy, refreshing;
     string renderedPage;
@@ -274,51 +278,60 @@ namespace InhousePhotos {
       Ui.Apply(this);
       var workWidth=Math.Max(320,SystemParameters.WorkArea.Width-28);
       var workHeight=Math.Max(320,SystemParameters.WorkArea.Height-28);
-      Title="Inhouse Photos"; Width=Math.Min(1080,workWidth);Height=Math.Min(760,workHeight);
+      Title="Inhouse Photos"; Width=Math.Min(996,workWidth);Height=Math.Min(700,workHeight);
       MinWidth=Math.Min(820,workWidth);MinHeight=Math.Min(560,workHeight);
       WindowStartupLocation=WindowStartupLocation.CenterScreen;
-      var root=new Grid{Background=Ui.Paper}; root.ColumnDefinitions.Add(new ColumnDefinition {Width=new GridLength(210)});root.ColumnDefinitions.Add(new ColumnDefinition());Content=root;
-      var sidebarShell=new Border{Background=Ui.Sidebar,BorderBrush=Ui.Hairline,BorderThickness=new Thickness(0,0,1,0)};
-      root.Children.Add(sidebarShell);
-      var sidebar=new Grid{Margin=new Thickness(12,20,12,16)};sidebar.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});sidebar.RowDefinitions.Add(new RowDefinition());sidebar.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});sidebarShell.Child=sidebar;
+      var root=new Grid{Background=Ui.Sidebar};
+      root.ColumnDefinitions.Add(navigationWidth);root.ColumnDefinitions.Add(new ColumnDefinition());Content=root;
+      root.Children.Add(navigationShell);
+      var sidebar=new Grid{Margin=new Thickness(12,18,12,16)};
+      sidebar.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});sidebar.RowDefinitions.Add(new RowDefinition());sidebar.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
+      navigationShell.Child=sidebar;
       using(var brandStream=typeof(ServerWindow).Assembly.GetManifestResourceStream("InhousePhotos.brand.xaml"))Icon=(ImageSource)XamlReader.Load(brandStream);
-      var brandBlock=new Grid{Margin=new Thickness(8,0,8,24)};
-      brandBlock.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});brandBlock.ColumnDefinitions.Add(new ColumnDefinition());
-      brandBlock.Children.Add(new Image{Source=Icon,Width=32,Height=32,VerticalAlignment=VerticalAlignment.Center});
-      var brandWords=new StackPanel{Margin=new Thickness(10,0,0,0),VerticalAlignment=VerticalAlignment.Center};Grid.SetColumn(brandWords,1);
-      var wordmark=Ui.Text("Inhouse Photos",15,Ui.Ink,true);wordmark.LineHeight=20;brandWords.Children.Add(wordmark);
-      var product=Ui.Caption("Este ordenador");product.LineHeight=16;brandWords.Children.Add(product);
-      brandBlock.Children.Add(brandWords);Grid.SetRow(brandBlock,0);sidebar.Children.Add(brandBlock);
+      StackPanel BrandMark() {
+        var bar=new StackPanel{Orientation=Orientation.Horizontal};
+        bar.Children.Add(new Image{Source=Icon,Width=42,Height=42,VerticalAlignment=VerticalAlignment.Center});
+        var wordmark=Ui.Text("",19,Ui.Ink2);
+        wordmark.Inlines.Add(new System.Windows.Documents.Run("inhouse"){FontWeight=FontWeights.Medium,Foreground=Ui.Ink});
+        wordmark.Inlines.Add(" Photos");
+        wordmark.Margin=new Thickness(5,0,0,0);wordmark.VerticalAlignment=VerticalAlignment.Center;
+        bar.Children.Add(wordmark);
+        return bar;
+      }
+      var brand=BrandMark();brand.Margin=new Thickness(2,0,0,25);sidebar.Children.Add(brand);
       var navigation=new StackPanel();
       AutomationProperties.SetName(navigation,"Navegación");
       var navScroll=new ScrollViewer{Content=navigation,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,Focusable=false};
       Grid.SetRow(navScroll,1);sidebar.Children.Add(navScroll);
-      var navLabels=new Dictionary<string,string>{{"Inicio","Inicio"},{"Conectar","Conectar móvil"},{"Protección","Copias"},{"Discos","Almacenamiento"},{"Configuración","Ajustes"}};
-      var navGlyphs=new Dictionary<string,string>{{"Inicio","home"},{"Conectar","phone"},{"Protección","shield"},{"Discos","drive"},{"Configuración","sliders"}};
-      foreach(var name in new[]{"Inicio","Conectar","Protección","Discos","Configuración"}) {
-        var captured=name;var row=new Grid{MinHeight=44};
-        row.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(3)});row.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});row.ColumnDefinitions.Add(new ColumnDefinition());
-        var rail=new Border{Width=3,Height=16,CornerRadius=new CornerRadius(1.5),Background=accent,Visibility=Visibility.Hidden,VerticalAlignment=VerticalAlignment.Center};row.Children.Add(rail);
-        var glyph=Ui.Icon(navGlyphs[name],19,Ui.Ink2);glyph.Margin=new Thickness(11,0,12,0);glyph.VerticalAlignment=VerticalAlignment.Center;Grid.SetColumn(glyph,1);row.Children.Add(glyph);
-        var title=new TextBlock{Text=navLabels[name],FontSize=14,VerticalAlignment=VerticalAlignment.Center,TextTrimming=TextTrimming.CharacterEllipsis};Grid.SetColumn(title,2);row.Children.Add(title);
+      var navLabels=new Dictionary<string,string>{{"Inicio","Inicio"},{"Conectar","Conectar móvil"},{"Importar","Importar"},{"Protección","Copias"},{"Discos","Almacenamiento"},{"Configuración","Ajustes"}};
+      var navGlyphs=new Dictionary<string,string>{{"Inicio","home"},{"Conectar","phone"},{"Importar","photo"},{"Protección","shield"},{"Discos","drive"},{"Configuración","sliders"}};
+      foreach(var name in new[]{"Inicio","Conectar","Importar","Protección","Discos","Configuración"}) {
+        var captured=name;var row=new Grid{MinHeight=48};
+        row.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});row.ColumnDefinitions.Add(new ColumnDefinition());
+        var glyph=Ui.Icon(navGlyphs[name],22,Ui.Ink2,1.8);glyph.Margin=new Thickness(16,0,14,0);glyph.VerticalAlignment=VerticalAlignment.Center;row.Children.Add(glyph);
+        var title=Ui.Text(navLabels[name],15,Ui.Ink2);title.VerticalAlignment=VerticalAlignment.Center;Grid.SetColumn(title,1);row.Children.Add(title);
         var button=new Button{Content=row,Style=Ui.StyleOf("Nav")};
         AutomationProperties.SetName(button,navLabels[name]);
-        button.Click+=async(s,e)=>{if(!busy||backupCancellation!=null){page=captured;notice.Text="";await Render();}};
-        tabs[name]=button;navRails[name]=rail;navTitles[name]=title;navIcons[name]=glyph;navigation.Children.Add(button);
+        if(name=="Importar") {
+          Wire(button,OpenImport);
+          button.ToolTip="Importar de Google Fotos";
+        } else {
+          button.Click+=async(s,e)=>{if(!busy||backupCancellation!=null){page=captured;notice.Text="";await Render();}};
+        }
+        tabs[name]=button;navTitles[name]=title;navIcons[name]=glyph;
+        if(name=="Configuración"){Grid.SetRow(button,2);sidebar.Children.Add(button);}
+        else navigation.Children.Add(button);
       }
-      var footer=new StackPanel{Margin=new Thickness(8,0,8,0)};Grid.SetRow(footer,2);sidebar.Children.Add(footer);
-      footer.Children.Add(Ui.Divider(new Thickness(0,0,0,12)));
-      footer.Children.Add(Ui.Caption("Biblioteca"));
-      sidebarLocation.FontSize=13;sidebarLocation.Foreground=Ui.Ink;sidebarLocation.TextTrimming=TextTrimming.CharacterEllipsis;sidebarLocation.Margin=new Thickness(0,2,0,8);footer.Children.Add(sidebarLocation);
-      footer.Children.Add(Ui.Caption("Versión "+Backend.Version));
-      var right=new DockPanel();Grid.SetColumn(right,1);root.Children.Add(right);
+      var right=new DockPanel{LastChildFill=true};Grid.SetColumn(pageSurface,1);pageSurface.Child=right;root.Children.Add(pageSurface);
+      welcomeBrand.Children.Add(BrandMark());welcomeBrand.Margin=new Thickness(20,14,16,0);
+      DockPanel.SetDock(welcomeBrand,Dock.Top);right.Children.Add(welcomeBrand);
       notice.TextWrapping=TextWrapping.Wrap;notice.Foreground=Ui.Ink;notice.FontSize=14;notice.VerticalAlignment=VerticalAlignment.Center;
       Typography.SetNumeralAlignment(notice,FontNumeralAlignment.Tabular);
       AutomationProperties.SetLiveSetting(notice,AutomationLiveSetting.Polite);
       var noticeRow=new Grid();noticeRow.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});noticeRow.ColumnDefinitions.Add(new ColumnDefinition());
       var noticeIcon=Ui.Icon("info",18,accent);noticeIcon.Margin=new Thickness(0,1,12,0);noticeIcon.VerticalAlignment=VerticalAlignment.Top;noticeRow.Children.Add(noticeIcon);
       Grid.SetColumn(notice,1);noticeRow.Children.Add(notice);
-      var noticePanel=new Border{Background=Ui.Surface,BorderBrush=Ui.Stroke,BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(8),Padding=new Thickness(14,11,16,11),Margin=new Thickness(40,0,40,16),Child=noticeRow,Visibility=Visibility.Collapsed};
+      var noticePanel=new Border{Background=Ui.NeutralTint,CornerRadius=new CornerRadius(16),Padding=new Thickness(14,11,16,11),Margin=new Thickness(40,0,40,16),Child=noticeRow,Visibility=Visibility.Collapsed};
       DependencyPropertyDescriptor.FromProperty(TextBlock.TextProperty,typeof(TextBlock)).AddValueChanged(notice,(s,e)=>{
         var show=!String.IsNullOrWhiteSpace(notice.Text);
         if(show&&noticePanel.Visibility!=Visibility.Visible&&!DisableTransitions)Ui.Enter(noticePanel,4,140);
@@ -326,8 +339,8 @@ namespace InhousePhotos {
       });
       DockPanel.SetDock(noticePanel,Dock.Bottom);right.Children.Add(noticePanel);
       content.RenderTransform=contentMotion;
-      // Every page shares one measure: left aligned, fluid up to 880 px.
-      var measure=Ui.Constrain(content,880);measure.Margin=new Thickness(40,32,40,40);
+      // The welcome view and the library status share the center of the window.
+      var measure=new Grid{Margin=new Thickness(36,30,36,32)};measure.Children.Add(content);
       pageScroll.Content=measure;pageScroll.VerticalScrollBarVisibility=ScrollBarVisibility.Auto;pageScroll.HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled;pageScroll.Focusable=false;
       right.Children.Add(pageScroll);
       Loaded+=async(s,e)=>await Render();
@@ -352,7 +365,7 @@ namespace InhousePhotos {
       var button=Ui.Button(title,primary?"Primary":"Secondary",icon);button.Margin=new Thickness(0,16,8,0);
       button.Click+=async(s,e)=>{if(busy||SystemUpdates.BlocksOperations(prefs)||RuntimeUpdates.BlocksOperations(prefs)){notice.Text="Espera a que termine o se recupere la actualización actual.";return;}busy=true;button.IsEnabled=false;notice.Text="Trabajando…";try{await task();if(notice.Text=="Trabajando…")notice.Text="";}catch(Exception ex){notice.Text=ex.Message;}finally{busy=false;button.IsEnabled=true;}};content.Children.Add(button);return button;
     }
-    string PickFolder(){using(var dialog=new System.Windows.Forms.FolderBrowserDialog()){dialog.Description="Selecciona una carpeta";return dialog.ShowDialog()==System.Windows.Forms.DialogResult.OK?dialog.SelectedPath:null;}}
+    string PickFolder(){return FolderPicker.Choose(this,"Elige una carpeta o un disco");}
     bool Confirm(string message){return MessageBox.Show(this,message,"Inhouse Photos",MessageBoxButton.OKCancel,MessageBoxImage.Warning)==MessageBoxResult.OK;}
     void Open(string url){Process.Start(new ProcessStartInfo(url){UseShellExecute=true});}
     bool sampleLibrary;
@@ -365,19 +378,21 @@ namespace InhousePhotos {
       page=target;
     }
     // Preview only: shows the Copias page mid-copy without starting a copy.
-    internal void PreviewBackupRunning() {prefs=Backend.Load();if(String.IsNullOrWhiteSpace(prefs.BackupDestination))prefs.BackupDestination=@"E:\";busy=true;backupCancellation=new CancellationTokenSource();backupProgressText="2 de 3 · Copiando fotos y vídeos nuevos…";page="Protección";}
+    internal void PreviewBackupRunning() {PreviewPage("Protección");prefs.BackupDestination=@"E:\";busy=true;backupCancellation=new CancellationTokenSource();backupProgressText="2 de 3 · Copiando fotos y vídeos nuevos…";page="Protección";}
+    internal void PreviewQr() {PreviewPage("Conectar");prefs.Endpoint="https://photos.example.com";lastEndpoint=true;}
     internal void PreviewMigration() {prefs=new Preferences{Installation=@"D:\Immich",Managed=false,Endpoint="",LocalEndpoint="http://127.0.0.1:2283"};busy=true;page="Inicio";}
     public async Task Render(){
       if(refreshing)return;
       if(!busy&&!sampleLibrary)prefs=Backend.Load();
       if(!prefs.Managed)page="Inicio";
       var pageChanged=renderedPage!=null&&!String.Equals(renderedPage,page,StringComparison.Ordinal);
-      try{
-        var library=sampleLibrary?prefs.Installation:prefs.Managed?Backend.Library(prefs):null;
-        sidebarLocation.Text=prefs.Managed?"Fotos en "+Path.GetPathRoot(library).TrimEnd('\\'):"Aún sin conectar";
-        sidebarLocation.ToolTip=library??sidebarLocation.Text;
-      }
-      catch{sidebarLocation.Text="Biblioteca no disponible";sidebarLocation.ToolTip=null;}
+      navigationWidth.Width=new GridLength(prefs.Managed?220:0);
+      navigationShell.Visibility=prefs.Managed?Visibility.Visible:Visibility.Collapsed;
+      welcomeBrand.Visibility=prefs.Managed?Visibility.Collapsed:Visibility.Visible;
+      pageSurface.Margin=prefs.Managed?new Thickness(0,12,12,12):new Thickness(0);
+      pageSurface.CornerRadius=new CornerRadius(prefs.Managed?24:0);
+      content.MaxWidth=page=="Inicio"?560:880;
+      pageScroll.VerticalAlignment=page=="Inicio"?VerticalAlignment.Center:VerticalAlignment.Stretch;
       refreshing=true;
       // A refresh must never inherit an unfinished page animation.
       content.BeginAnimation(UIElement.OpacityProperty,null);
@@ -391,9 +406,9 @@ namespace InhousePhotos {
         item.Value.Visibility=(prefs.Managed&&item.Key!="Discos")||item.Key=="Inicio"?Visibility.Visible:Visibility.Collapsed;
         var selected=item.Key==page||(page=="Discos"&&item.Key=="Inicio");
         item.Value.Tag=selected?"Selected":null;
-        navRails[item.Key].Visibility=selected?Visibility.Visible:Visibility.Hidden;
-        navTitles[item.Key].Foreground=selected?Ui.Accent:Ui.Ink2;
-        Ui.IconPath(navIcons[item.Key]).Stroke=selected?Ui.Accent:Ui.Ink2;
+        navTitles[item.Key].FontWeight=selected?FontWeights.Medium:FontWeights.Normal;
+        navTitles[item.Key].Foreground=selected?Ui.Ink:Ui.Ink2;
+        Ui.IconPath(navIcons[item.Key]).Stroke=selected?Ui.Ink:Ui.Ink2;
         if(selected)AutomationProperties.SetItemStatus(item.Value,"Página actual");else AutomationProperties.SetItemStatus(item.Value,"");
       }
       var pageRendered=false;
@@ -443,6 +458,10 @@ namespace InhousePhotos {
     [STAThread] public static int Main(string[] args){
       PairingClient.RegisterQrAssembly();
       ServicePointManager.SecurityProtocol=SecurityProtocolType.Tls12;
+      if(args.Length==1&&args[0]=="--verify-fonts"){
+        var fontApp=new Application();
+        return Ui.CheckFonts()?0:41;
+      }
       if(args.Length==1&&args[0]=="--complete-product-install")return ProductInstallation.Complete();
       if(args.Length==1&&args[0]==UsbNetworkSafety.HelperArgument)return UsbNetworkSafety.RunElevated();
       // Offscreen previews of the secondary windows. They construct the UI
@@ -454,16 +473,24 @@ namespace InhousePhotos {
         if(setupStep<0||setupStep>4)throw new ArgumentOutOfRangeException("step");
         previewApp.Dispatcher.BeginInvoke(new Action(()=>{setupWindow.PreviewStep(setupStep);SavePreview((FrameworkElement)setupWindow.Content,700,780,setupScale,args[1]);previewApp.Shutdown();}));return previewApp.Run();
       }
-      if(args.Length>=2&&args.Length<=3&&(args[0]=="--render-installer-preview"||args[0]=="--render-storage-preview"||args[0]=="--render-import-preview"||args[0]=="--render-takeout-preview"||args[0]=="--render-update-preview")) {
+      if(args.Length>=2&&args.Length<=3&&(args[0]=="--render-installer-preview"||args[0]=="--render-storage-preview"||args[0]=="--render-import-preview"||args[0]=="--render-whole-preview"||args[0]=="--render-drive-preview"||args[0]=="--render-drivepc-preview"||args[0]=="--render-mounted-preview"||args[0]=="--render-takeout-preview"||args[0]=="--render-browser-preview"||args[0]=="--render-update-preview")) {
         Ui.ReduceMotion=true;
         var previewApp=new Application();var scale=args.Length==3?PreviewScale(args[2]):1;
         Window previewWindow;
         if(args[0]=="--render-installer-preview")previewWindow=new SetupProgram.SetupWindow();
         else if(args[0]=="--render-import-preview")previewWindow=new ImportWindow(new Preferences(),true);
+        else if(args[0]=="--render-whole-preview")previewWindow=new ImportWindow(new Preferences(),true,false,"whole");
+        else if(args[0]=="--render-drive-preview")previewWindow=new ImportWindow(new Preferences(),true,false,"drive");
+        else if(args[0]=="--render-mounted-preview")previewWindow=new ImportWindow(new Preferences(),true,false,"mounted");
+        else if(args[0]=="--render-drivepc-preview")previewWindow=new ImportWindow(new Preferences(),true,false,"drivepc");
         else if(args[0]=="--render-takeout-preview")previewWindow=new ImportWindow(new Preferences(),true,true);
+        else if(args[0]=="--render-browser-preview"){
+          previewWindow=new Window{Width=408,Height=227};Ui.Apply(previewWindow);
+          previewWindow.Content=new Border{Background=Ui.Paper,Child=ServerWindow.BrowserPermission("246810",accepted=>{})};
+        }
         else if(args[0]=="--render-update-preview"){
-          previewWindow=new Window{Width=472,Height=322};Ui.Apply(previewWindow);
-          previewWindow.Content=new Border{Background=Ui.Paper,Child=ServerWindow.OfferBody(Backend.Version,"Encuentra los ZIP de Google Takeout en Descargas.",accepted=>{})};
+          previewWindow=new Window{Width=448,Height=228};Ui.Apply(previewWindow);
+          previewWindow.Content=new Border{Background=Ui.Paper,Child=ServerWindow.OfferBody(Backend.Version,"Una forma más fácil de guardar e importar tus fotos.",accepted=>{})};
         }
         else {var storage=new StorageWindow();storage.PreviewInventory();previewWindow=storage;}
         previewApp.Dispatcher.BeginInvoke(new Action(()=>{SavePreview((FrameworkElement)previewWindow.Content,(int)previewWindow.Width,(int)previewWindow.Height,scale,args[1]);previewApp.Shutdown();}));return previewApp.Run();
@@ -509,6 +536,7 @@ namespace InhousePhotos {
              reminder.Suppresses("3.1.112",checkedAt.AddDays(14)))return 62;
           if(RuntimeUpdates.SelfTest()!=0)return 59;
           if(SystemUpdates.SelfTest()!=0)return 60;
+          var phoneTest=PrivatePhone.SelfTest();if(phoneTest!=0)return phoneTest;
           if(UsbNetworkSafety.SelfTest()!=0)return 29;
           if(UsbDeviceMonitor.SelfTest()!=0)return 56;
           var browserToken=new string('A',43);
@@ -587,6 +615,11 @@ namespace InhousePhotos {
           if(Backend.CanonicalEndpoint("https://example.com/")!="https://example.com")return 1;
           foreach(var bad in new[]{null,"","http://example.com","https://user:password@example.com","file:///D:/Immich","https://example.com?key=secret"}){try{Backend.CanonicalEndpoint(bad);return 2;}catch(ArgumentException){}}
           var sampleInvite=new string('A',43);
+          if(PairingClient.MobileAddress("  photos.example.com/  ")!="https://photos.example.com")return 39;
+          foreach(var badOrigin in new[]{"http://photos.example.com","https://localhost","https://127.0.0.1","https://[::1]","https://photos.example.com:1234","https://photos.example.com/api","https://photos.example.com/?x=y"}) {
+            try{PairingClient.MobileAddress(badOrigin);return 40;}catch(ArgumentException){}
+            try{PairingClient.Link(badOrigin,sampleInvite);return 41;}catch(ArgumentException){}
+          }
           var pairingLink=PairingClient.Link("https://photos.example.com/",sampleInvite);
           if(pairingLink!="https://fotos.miguelcoxcaballero.com/vincular#origin=https%3A%2F%2Fphotos.example.com&invite="+sampleInvite||new Uri(pairingLink).Query!="")return 34;
           var qrPng=PairingClient.QrPng(pairingLink);
@@ -688,7 +721,7 @@ namespace InhousePhotos {
         var previewHeight=args.Length>=5?int.Parse(args[4]):760;
         var previewScale=args.Length>=6?PreviewScale(args[5]):1;
         if(previewWidth<760||previewHeight<600||previewWidth>2400||previewHeight>1800)throw new ArgumentOutOfRangeException("preview","Tamaño de vista previa no válido.");
-        if(args.Length>=3){if(args[2]=="Migracion")window.PreviewMigration();else if(args[2]=="CopiaEnCurso")window.PreviewBackupRunning();else window.PreviewPage(args[2]);}
+        if(args.Length>=3){if(args[2]=="Migracion")window.PreviewMigration();else if(args[2]=="CopiaEnCurso")window.PreviewBackupRunning();else if(args[2]=="QR")window.PreviewQr();else window.PreviewPage(args[2]);}
         app.Dispatcher.BeginInvoke(new Action(async()=>{await window.Render();SavePreview((FrameworkElement)window.Content,previewWidth,previewHeight,previewScale,args[1]);app.Shutdown();}));app.Run();return 0;
       }
       app.DispatcherUnhandledException+=(s,e)=>{MessageBox.Show("No se pudo completar la operación. Reinicia la aplicación; no se ha solicitado borrar datos.","Inhouse Photos");e.Handled=true;};

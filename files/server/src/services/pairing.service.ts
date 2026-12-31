@@ -9,7 +9,12 @@ import { LoginDetails } from 'src/services/auth.service';
 
 type PairingStatus = PairingStatusResponseDto['status'];
 
+// A desktop URL carries only a request locator. It cannot be used as a
+// mobile invitation, a claim token, a PC confirmation or an access token.
+type Peer = string | { requestId: string };
+
 interface PairingInvite {
+  requestId?: string;
   userId: string;
   pcSessionId: string;
   pcDeviceName: string;
@@ -38,6 +43,7 @@ export class PairingService {
   private static readonly maxInvites = 1000;
   private static readonly maxRateBuckets = 10_000;
   private readonly invites = new Map<string, PairingInvite>();
+  private readonly browserRequests = new Map<string, string>();
   private readonly rateBuckets = new Map<string, RateBucket>();
 
   constructor(
@@ -80,10 +86,18 @@ export class PairingService {
     return { invite, expiresAt: new Date(expiresAt).toISOString() };
   }
 
-  async claim(invite: string, deviceName: string | undefined, clientIp: string): Promise<PairingClaimResponseDto> {
+  startBrowser(auth: AuthDto, details: LoginDetails) {
+    const result = this.start(auth, details);
+    const requestId = this.cryptoRepository.randomBytes(16).toString('hex');
+    this.get(result.invite).requestId = requestId;
+    this.browserRequests.set(requestId, this.key(result.invite));
+    return { ...result, requestId };
+  }
+
+  async claim(invite: Peer, deviceName: string | undefined, clientIp: string): Promise<PairingClaimResponseDto> {
     this.sweep();
     this.limit(`claim:${clientIp}`, 20);
-    const item = this.get(invite);
+    const item = this.getPeer(invite);
     if (item.status !== 'pending') {
       throw new BadRequestException('Pairing invite is no longer available');
     }
@@ -123,18 +137,18 @@ export class PairingService {
     return this.mapStatus(item);
   }
 
-  phoneStatus(invite: string, claimToken: string, clientIp: string): PairingStatusResponseDto {
+  phoneStatus(invite: Peer, claimToken: string, clientIp: string): PairingStatusResponseDto {
     this.sweep();
     this.limit(`poll:${clientIp}`, 120);
-    const item = this.get(invite, true);
+    const item = this.getPeer(invite, true);
     this.requireClaim(item, claimToken);
     return this.mapStatus(item);
   }
 
-  confirmPhone(invite: string, claimToken: string, code: string, clientIp: string): PairingStatusResponseDto {
+  confirmPhone(invite: Peer, claimToken: string, code: string, clientIp: string): PairingStatusResponseDto {
     this.sweep();
     this.limit(`confirm:${clientIp}`, 20);
-    const item = this.get(invite);
+    const item = this.getPeer(invite);
     this.requireClaim(item, claimToken);
     if (this.isTerminal(item.status) || item.status === 'pending' || code !== item.code) {
       throw new BadRequestException('Pairing confirmation failed');
@@ -152,15 +166,18 @@ export class PairingService {
       throw new BadRequestException('Pairing confirmation failed');
     }
 
+    if (item.requestId && !item.phoneConfirmed) {
+      throw new BadRequestException('The browser has not confirmed this request');
+    }
     item.pcConfirmed = true;
     this.updateStatus(item);
     return this.mapStatus(item);
   }
 
-  async redeem(invite: string, claimToken: string, details: LoginDetails): Promise<LoginResponseDto> {
+  async redeem(invite: Peer, claimToken: string, details: LoginDetails): Promise<LoginResponseDto> {
     this.sweep();
     this.limit(`redeem:${details.clientIp}`, 20);
-    const item = this.get(invite);
+    const item = this.getPeer(invite);
     this.requireClaim(item, claimToken);
     if (item.status !== 'ready') {
       throw new BadRequestException('Pairing is not ready');
@@ -235,7 +252,28 @@ export class PairingService {
   }
 
   private get(invite: string, allowExpired = false): PairingInvite {
-    const item = this.invites.get(this.key(invite));
+    return this.lookup(this.key(invite), allowExpired);
+  }
+
+  private getPeer(peer: Peer, allowExpired = false): PairingInvite {
+    if (typeof peer === 'string') {
+      const item = this.get(peer, allowExpired);
+      if (item.requestId) {
+        throw new BadRequestException('Invalid or expired pairing invite');
+      }
+      return item;
+    }
+
+    const key = this.browserRequests.get(peer.requestId);
+    const item = key ? this.lookup(key, allowExpired) : undefined;
+    if (!item || item.requestId !== peer.requestId) {
+      throw new BadRequestException('Invalid or expired pairing invite');
+    }
+    return item;
+  }
+
+  private lookup(key: string, allowExpired: boolean): PairingInvite {
+    const item = this.invites.get(key);
     if (!item) {
       throw new BadRequestException('Invalid or expired pairing invite');
     }
@@ -285,8 +323,12 @@ export class PairingService {
   private sweep(): void {
     const now = Date.now();
     for (const [key, invite] of this.invites) {
-      if (invite.expiresAt + PairingService.ttlMs <= now) {
-        this.invites.delete(key);
+      if (invite.expiresAt + PairingService.ttlMs > now) {
+        continue;
+      }
+      this.invites.delete(key);
+      if (invite.requestId) {
+        this.browserRequests.delete(invite.requestId);
       }
     }
     for (const [key, bucket] of this.rateBuckets) {

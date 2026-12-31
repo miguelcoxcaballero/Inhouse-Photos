@@ -1,11 +1,12 @@
-# Inhouse Photos 3.1.113 para Windows
+# Inhouse Photos para Windows 3.1.113
 
-En **Inicio → Importar → Obtener mi copia**, abre Google Takeout y solicita una exportación de Google Fotos. Guarda todos los ZIP con sus nombres originales. **Buscar en Descargas** agrupa los archivos de la última exportación y te permite revisar el lote antes de importar.
+**Si ya usas Fotos**, pulsa **Actualizar** en el aviso o en **Ajustes**. Se conserva la biblioteca. El acceso se interrumpe unos minutos mientras se actualiza el servidor.
 
-- El asistente avisa si detecta descargas en curso o huecos en la numeración. Compara el número de ZIP con el aviso de Google para comprobar que llegó el último.
-- La importación distingue Google Fotos de Drive en exportaciones conjuntas, tanto comprimidas como descomprimidas. También reconoce archivos JSON con el número de copia después del sufijo de metadatos.
-- Para descargar una selección desde tu cuenta, configura una vez un cliente de escritorio de Google con Photos Picker API. Este permiso es de solo lectura.
+**Si empiezas hoy**, descarga [el instalador completo](https://github.com/miguelcoxcaballero/Inhouse-Photos/releases/download/server-v3.1.113/Inhouse-Photos-Server-Full-Setup.exe) y elige una carpeta. Windows puede pedir permiso para preparar Docker o reiniciar. El instalador aún no lleva firma de editor. Puedes comprobar el archivo con `SHA256SUMS.txt`.
 
-Puedes actualizar desde Ajustes sin mover la biblioteca. Se conservan las cuentas, las fotos, los álbumes y el motor 3.1.97. Si tienes Windows 3.1.111, actualiza antes de importar.
+- **Abrir Fotos** muestra la galería. En el primer acceso, comprueba los seis dígitos.
+- **[Conectar móvil](https://github.com/miguelcoxcaballero/Inhouse-Photos/blob/main/desktop/CONEXION.md)** muestra el QR. Si no tienes una dirección, puedes usar Tailscale.
+- **Importar → Toda la biblioteca → [Conectar con Google](https://github.com/miguelcoxcaballero/Inhouse-Photos/blob/main/desktop/GOOGLE.md)** trae toda tu biblioteca. Con Drive para ordenadores, pulsa **Crear e importar** y confirma **Añadir a Drive** en Google Takeout. Si ya descargaste los ZIP, elige **Usar archivos ZIP**.
+- **Elegir fotos y vídeos** usa el selector de Google en modo de solo lectura. Necesita configurar un cliente de Google una vez. Google omite la ubicación en esta opción.
 
-En una primera instalación, descarga el instalador completo. Windows puede avisar de que el ejecutable carece de firma de editor. Comprueba su SHA-256 en el archivo de sumas de esta publicación.
+La actualización incluye el motor 3.1.113 y conserva el esquema de datos de 3.1.97.
