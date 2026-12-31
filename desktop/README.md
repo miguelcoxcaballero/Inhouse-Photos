@@ -23,6 +23,14 @@ phone. The page supports expiry and cancellation. Manual address-and-password
 connection remains available under a secondary disclosure. New-server setup
 stores its already-verified admin session for this flow when possible.
 
+## Manager 3.1.116
+
+The [four-step guide](https://inhouse.miguelcoxcaballero.com/fotos/google/)
+opens from the waiting screen without interrupting the import. The read-only
+Drive client retries temporary failures during session refresh and archive
+checks. The download portal supports keyboard navigation in Help. The server
+runtime stays at 3.1.113.
+
 ## Manager 3.1.115
 
 The [Google Photos import](GOOGLE.md) can start before the first Takeout

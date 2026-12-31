@@ -54,6 +54,7 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/consent"
           "$RUNNER_TEMP/consent/bin/python" -m pip install --only-binary=:all: playwright==1.62.0
           "$RUNNER_TEMP/consent/bin/python" .github/scripts/verify_google_return.py "$RUNNER_TEMP/assembled/desktop/tests/PhotoImports"
+          "$RUNNER_TEMP/consent/bin/python" .github/scripts/verify_portal_keyboard.py "$RUNNER_TEMP/assembled/portal"
       - name: Apply the new plugin to earlier hosts and compile their original import checks
         if: runner.os == 'Linux'
         run: python3 inhouse/tests/check_previous_host.py

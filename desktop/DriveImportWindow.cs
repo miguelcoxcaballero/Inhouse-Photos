@@ -206,7 +206,9 @@ namespace InhousePhotos {
     void WaitingForGoogle() {
       Busy("Puedes minimizar esta ventana mientras llega la copia.");
       status.Text="Esperando a Google…";
-      Choice(body,"Ver mis exportaciones",()=>SafeOpen("https://takeout.google.com/manage"),"Link","external");
+      var help=new WrapPanel();body.Children.Add(help);
+      Choice(help,"Ver mis exportaciones",()=>SafeOpen("https://takeout.google.com/manage"),"Link","external");
+      Choice(help,"Ver los pasos",()=>SafeOpen("https://inhouse.miguelcoxcaballero.com/fotos/google/#copia"),"Link","external");
     }
     async Task<DriveBatch> WaitForDrive(GooglePhotos drive,DriveBatch previous,CancellationToken token,bool sameExport=false) {
       WaitingForGoogle();

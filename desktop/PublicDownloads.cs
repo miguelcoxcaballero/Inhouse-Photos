@@ -48,7 +48,7 @@ namespace InhousePhotos {
       {"vincular.js","a6c20b7d187d7b0f14860cf07cb40427eb6a9a8771c686380d682dfb30b8b744"}
     };
     // Stock portal text shipped before the new layout (19e6b9f) and through
-    // manager 3.1.114 (ac7ae1f). A restored PC may have lost its local receipt.
+    // manager 3.1.115 (388b79b). A restored PC may have lost its local receipt.
     // Fingerprint each whole file. Only CRLF and the release numbers populated
     // by the manager vary across otherwise identical installations.
     static readonly Dictionary<string,string[]> PreviousPortal=new Dictionary<string,string[]>(StringComparer.Ordinal) {
@@ -56,6 +56,7 @@ namespace InhousePhotos {
                    "37a8d7a0a457d3865d0032e1bc8fde32052018569d80155cbd241bdcbe4b450d"}},
       {"servidor/index.html",new[]{"ca8ba9ccf79fda2da68c40f505d313bd8f980c8641dd9afb41ae1be35021ecd3"}},
       {"servidor/usb.js",new[]{"4a10587d505b2b454f2a37cfa67fe905b4662d8772021cc951ef98f66b9284dc"}},
+      {"photos.js",new[]{"adf254feb93923a57c8cf42a5d966747906f2e2e911d2efde60ad2846bbc5dfd"}},
       {"downloads.js",new[]{"9e21e6b5ba8549edc7316219f0b579b03ed75a4de0998a3e8db2b014925330c4",
                    "ff01cc779f77e92d0d3cf5f5c43b7d69bdb6b9ab9fa8e029f0e2c056b0f772cc"}},
       {"style.css",new[]{"4e01f3368c40441fd4220fbe39667a36b6cb8bf2dc54b1005820c03b3b4116f6",

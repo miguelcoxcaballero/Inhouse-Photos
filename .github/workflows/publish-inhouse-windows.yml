@@ -11,8 +11,8 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  WINDOWS_VERSION: '3.1.115'
-  WINDOWS_TAG: server-v3.1.115
+  WINDOWS_VERSION: '3.1.116'
+  WINDOWS_TAG: server-v3.1.116
   RUNTIME_VERSION: '3.1.113'
   RUNTIME_TAG: server-runtime-v3.1.113
   RUNTIME_PACKAGE: Inhouse-Photos-Server-Runtime-3.1.113.zip
@@ -136,12 +136,13 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Full-installer package and isolated lease verification failed' }
           $global:LASTEXITCODE = 0
 
-      - name: Download verified 3.1.114, 3.1.113, 3.1.112, 3.1.111, 3.1.99, 3.1.96, 1.2.17 and 1.2.16 upgrade fixtures
+      - name: Download verified 3.1.115, 3.1.114, 3.1.113, 3.1.112, 3.1.111, 3.1.99, 3.1.96, 1.2.17 and 1.2.16 upgrade fixtures
         if: steps.existing.outputs.published != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           $fixtures = @(
+            @{ version = '3.1.115'; sha256 = '783634ddf3ee99d4a3f3a96b2e58a04565df7c01848516aac0c7b1becc0579f8' },
             @{ version = '3.1.114'; sha256 = 'a39512cb796a420efd526eeb06a8951f8cef6854e0349e869eb24f310423ae88' },
             @{ version = '3.1.113'; sha256 = 'ad74bf66edc928646f09c6c998fda19f05b5d5d76a257bd6f47929c479d36993' },
             @{ version = '3.1.112'; sha256 = '6317d3e6d8664437d4a7c8f94900dede3bbcbb98a7b2d496497937ade7d0d158' },
@@ -163,7 +164,7 @@ jobs:
       - name: Verify manager and runtime versions, embedded downloads and seven installed upgrade paths
         if: steps.existing.outputs.published != 'true'
         run: |
-          & .\desktop\verify-windows-release.ps1 -Version $env:WINDOWS_VERSION -PinnedRuntimeVersion $env:RUNTIME_VERSION -FullInstallerPath .\desktop\dist\Inhouse-Photos-Server-Full-Setup.exe -SourceCommit $env:GITHUB_SHA -PreviousInstallerPath "$env:RUNNER_TEMP\previous-manager-1.2.17\Inhouse-Photos-Server-Setup.exe" -BootstrapInstallerPath "$env:RUNNER_TEMP\previous-manager-1.2.16\Inhouse-Photos-Server-Setup.exe" -Manager3114InstallerPath "$env:RUNNER_TEMP\previous-manager-3.1.114\Inhouse-Photos-Server-Setup.exe" -Manager3113InstallerPath "$env:RUNNER_TEMP\previous-manager-3.1.113\Inhouse-Photos-Server-Setup.exe" -Manager3112InstallerPath "$env:RUNNER_TEMP\previous-manager-3.1.112\Inhouse-Photos-Server-Setup.exe" -Manager3111InstallerPath "$env:RUNNER_TEMP\previous-manager-3.1.111\Inhouse-Photos-Server-Setup.exe" -CurrentManagerInstallerPath "$env:RUNNER_TEMP\previous-manager-3.1.99\Inhouse-Photos-Server-Setup.exe" -PreviousProductInstallerPath "$env:RUNNER_TEMP\previous-manager-3.1.96\Inhouse-Photos-Server-Setup.exe"
+          & .\desktop\verify-windows-release.ps1 -Version $env:WINDOWS_VERSION -PinnedRuntimeVersion $env:RUNTIME_VERSION -FullInstallerPath .\desktop\dist\Inhouse-Photos-Server-Full-Setup.exe -SourceCommit $env:GITHUB_SHA -PreviousInstallerPath "$env:RUNNER_TEMP\previous-manager-1.2.17\Inhouse-Photos-Server-Setup.exe" -BootstrapInstallerPath "$env:RUNNER_TEMP\previous-manager-1.2.16\Inhouse-Photos-Server-Setup.exe" -Manager3115InstallerPath "$env:RUNNER_TEMP\previous-manager-3.1.115\Inhouse-Photos-Server-Setup.exe" -Manager3114InstallerPath "$env:RUNNER_TEMP\previous-manager-3.1.114\Inhouse-Photos-Server-Setup.exe" -Manager3113InstallerPath "$env:RUNNER_TEMP\previous-manager-3.1.113\Inhouse-Photos-Server-Setup.exe" -Manager3112InstallerPath "$env:RUNNER_TEMP\previous-manager-3.1.112\Inhouse-Photos-Server-Setup.exe" -Manager3111InstallerPath "$env:RUNNER_TEMP\previous-manager-3.1.111\Inhouse-Photos-Server-Setup.exe" -CurrentManagerInstallerPath "$env:RUNNER_TEMP\previous-manager-3.1.99\Inhouse-Photos-Server-Setup.exe" -PreviousProductInstallerPath "$env:RUNNER_TEMP\previous-manager-3.1.96\Inhouse-Photos-Server-Setup.exe"
 
       - name: Save the verified Windows manifest and test report
         if: steps.existing.outputs.published != 'true'

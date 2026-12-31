@@ -7,6 +7,8 @@ static partial class Tests {
   sealed class DriveApi:HttpMessageHandler {
     public readonly byte[][] Data;
     public int Sessions,Refreshes,Media,ListCalls;
+    public bool RefreshUnavailable,OnePageUnavailable,Denied,RejectCode;
+    public CancellationTokenSource CancelDuringRead;
     public bool Interrupted,Corrupt,Overflow,WrongRange,Repeat,Changed,Incomplete,OnlyFirst;
     public string Scope=GooglePhotos.DriveScope;
     public DriveApi(params byte[][] data) {Data=data;}
@@ -29,9 +31,11 @@ static partial class Tests {
         Check(request.Method==HttpMethod.Post&&body.Contains("client_secret=synthetic-private-value"),"desktop secret only to Google");
         if(body.Contains("grant_type=refresh_token")) {
           Refreshes++;Check(body.Contains("refresh_token=synthetic-refresh"),"valid refresh from process memory");
+          if(RefreshUnavailable&&Refreshes==1)return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
           return JsonResponse(new GoogleAccess{access_token="synthetic-real-access",expires_in=3600});
         }
         Sessions++;
+        if(RejectCode)return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
         Check(body.Contains("code_verifier=")&&body.Contains("grant_type=authorization_code"),"Drive OAuth PKCE");
         return JsonResponse(new GoogleAccess{access_token="synthetic-real-access",expires_in=30,refresh_token="synthetic-refresh",scope=Scope});
       }
@@ -42,6 +46,15 @@ static partial class Tests {
         var query=Uri.UnescapeDataString(url.Query);
         Check(query.Contains("trashed = false and 'me' in owners and name contains 'takeout-'")&&query.Contains("spaces=drive"),"only inventory own Takeout archives");
         bool page=query.Contains("pageToken=another / page");
+        if(Denied)return new HttpResponseMessage(HttpStatusCode.Forbidden);
+        if(CancelDuringRead!=null){
+          CancelDuringRead.Cancel();
+          return new HttpResponseMessage(HttpStatusCode.TooManyRequests);
+        }
+        if(OnePageUnavailable&&page) {
+          OnePageUnavailable=false;
+          return new HttpResponseMessage(HttpStatusCode.RequestTimeout);
+        }
         var old=Item(1,"20250201T090809Z");
         var unrelated=Item(1);unrelated.name="private.zip";
         var foreign=Item(1,"20261227T195900Z");foreign.ownedByMe=false;
@@ -265,6 +278,30 @@ static partial class Tests {
     }
     using(var picker=new GooglePhotos(config,folder,new DriveApi(bytes)))
       await Expect<InvalidOperationException>(()=>picker.LatestTakeout(default),"never reuse Picker grant");
+    var reconnect=new DriveApi(bytes){RefreshUnavailable=true};
+    using(var recovering=new GooglePhotos(config,folder,reconnect,wholeLibrary:true)) {
+      await recovering.Connect("demo",new string('q',43),"http://127.0.0.1:7020/",default);
+      var batch=await recovering.LatestTakeout(default);
+      Check(batch.Matches(both)&&reconnect.Refreshes==2&&reconnect.Sessions==1,"temporary refresh outage never reuses the consent code");
+      reconnect.OnePageUnavailable=true;
+      using(var copy=await recovering.DownloadTakeout(batch,()=>long.MaxValue,null,default)) {
+        Check(copy.Inventory.Matches(batch)&&reconnect.ListCalls==6&&reconnect.Media==2,
+          "restart an interrupted inventory from page one without downloading any ZIP twice");
+      }
+      reconnect.Denied=true;
+      await Expect<StopImport>(()=>recovering.LatestTakeout(default),"no retry on revoked permissions");
+      Check(reconnect.ListCalls==7,"permission failures stop immediately");
+      reconnect.Denied=false;
+      using var stop=new CancellationTokenSource();
+      reconnect.CancelDuringRead=stop;
+      await Expect<OperationCanceledException>(()=>recovering.LatestTakeout(stop.Token),"cancel pending reconnect");
+      Check(reconnect.ListCalls==8&&reconnect.Sessions==1,"cancel leaves no Drive requests running");
+    }
+    var refusal=new DriveApi(bytes){RejectCode=true};
+    using(var unavailable=new GooglePhotos(config,folder,refusal,wholeLibrary:true)) {
+      await Expect<IOException>(()=>unavailable.Connect("demo",new string('q',43),"http://127.0.0.1:7020/",default),"one-use code rejected");
+      Check(refusal.Sessions==1&&refusal.Refreshes==0&&refusal.ListCalls==0,"no automatic login after consent fails");
+    }
     foreach(var denied in new[]{GooglePhotos.Scope,GooglePhotos.DriveScope+" other","https://www.googleapis.com/auth/drive"}) {
       using var rejected=new GooglePhotos(config,folder,new DriveApi(bytes){Scope=denied},wholeLibrary:true);
       await Expect<IOException>(()=>rejected.Connect("demo",new string('d',43),"http://127.0.0.1:7020/",default),"refuse non-readonly Drive scope");

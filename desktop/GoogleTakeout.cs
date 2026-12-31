@@ -165,7 +165,21 @@ namespace InhousePhotos {
     internal const string TakeoutUrl="https://takeout.google.com/settings/takeout/custom/photos";
     const long Reserve=1024L*1024*1024;
 
+    // A listing can fail after hours of copying. Retry the read from page
+    // one, never the uploads or login, and never combine two inventories.
     internal async Task<DriveBatch> LatestTakeout(CancellationToken token) {
+      for(int attempt=0;;attempt++) {
+        token.ThrowIfCancellationRequested();
+        try {return await ReadInventory(token).ConfigureAwait(false);}
+        catch(Exception error) when(error is HttpRequestException||error is OperationCanceledException) {
+          token.ThrowIfCancellationRequested();
+          if(attempt>=3)throw;
+          await Task.Delay(TimeSpan.FromSeconds(1<<attempt),token).ConfigureAwait(false);
+        }
+      }
+    }
+
+    async Task<DriveBatch> ReadInventory(CancellationToken token) {
       if(!wholeLibrary)throw new InvalidOperationException("Conecta con Google Drive para importar toda la biblioteca.");
       const string query="trashed = false and 'me' in owners and name contains 'takeout-'";
       const string fields="nextPageToken,incompleteSearch,files(id,name,version,size,sha256Checksum,md5Checksum,ownedByMe,trashed,capabilities(canDownload))";
@@ -194,7 +208,7 @@ namespace InhousePhotos {
         token.ThrowIfCancellationRequested();
         DriveBatch next;
         try {
-          next=await LatestTakeout(token).ConfigureAwait(false);
+          next=await ReadInventory(token).ConfigureAwait(false);
           failures=0;
         } catch(Exception ex) when(ex is HttpRequestException||ex is OperationCanceledException) {
           token.ThrowIfCancellationRequested();
