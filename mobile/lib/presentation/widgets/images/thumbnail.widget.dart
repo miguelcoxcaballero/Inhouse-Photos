@@ -266,7 +266,7 @@ class _ThumbnailState extends State<Thumbnail> with SingleTickerProviderStateMix
       builder: (context, child) {
         final sharp = _sharpPreview?.cells[0];
         if (_providerImage == null && sharp != null) {
-          return CustomPaint(painter: _SharpThumbnailPainter(sharp), size: Size.infinite);
+          return CustomPaint(painter: SharpPreviewPainter(sharp), size: Size.infinite);
         }
         return _ThumbnailLeaf(
           image: _providerImage,
@@ -290,16 +290,6 @@ class _ThumbnailState extends State<Thumbnail> with SingleTickerProviderStateMix
     _previousImage?.dispose();
     super.dispose();
   }
-}
-
-class _SharpThumbnailPainter extends CustomPainter {
-  final SharpPreviewCell cell;
-  _SharpThumbnailPainter(this.cell);
-  @override
-  void paint(Canvas canvas, Size size) =>
-      canvas.drawImageRect(cell.image, cell.source, Offset.zero & size, Paint()..filterQuality = FilterQuality.low);
-  @override
-  bool shouldRepaint(covariant _SharpThumbnailPainter oldDelegate) => oldDelegate.cell != cell;
 }
 
 class _ThumbnailLeaf extends LeafRenderObjectWidget {

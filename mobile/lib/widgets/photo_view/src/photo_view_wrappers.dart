@@ -82,7 +82,6 @@ class _ImageWrapperState extends State<ImageWrapper> {
   ImageStreamListener? _imageStreamListener;
   ImageStream? _imageStream;
   ImageChunkEvent? _loadingProgress;
-  ImageInfo? _imageInfo;
   bool _loading = true;
   Size? _imageSize;
   Object? _lastException;
@@ -91,8 +90,8 @@ class _ImageWrapperState extends State<ImageWrapper> {
 
   @override
   void dispose() {
-    super.dispose();
     _stopImageStream();
+    super.dispose();
   }
 
   @override
@@ -127,7 +126,13 @@ class _ImageWrapperState extends State<ImageWrapper> {
   }
 
   ImageStreamListener _getOrCreateListener() {
+    final source = _imageStream;
+    bool active() => mounted && identical(source, _imageStream);
+
     void handleImageChunk(ImageChunkEvent event) {
+      if (!active()) {
+        return;
+      }
       setState(() {
         _loadingProgress = event;
         _lastException = null;
@@ -135,10 +140,17 @@ class _ImageWrapperState extends State<ImageWrapper> {
     }
 
     void handleImageFrame(ImageInfo info, bool synchronousCall) {
+      // This listener only measures the frame. The Image widget in
+      // PhotoViewCore receives its own handle from the same stream.
+      final size = Size(info.image.width.toDouble(), info.image.height.toDouble());
+      info.dispose();
+      if (!active()) {
+        return;
+      }
+
       setupCB() {
-        _imageSize = Size(info.image.width.toDouble(), info.image.height.toDouble());
+        _imageSize = size;
         _loading = false;
-        _imageInfo = _imageInfo;
 
         _loadingProgress = null;
         _lastException = null;
@@ -151,6 +163,9 @@ class _ImageWrapperState extends State<ImageWrapper> {
     }
 
     void handleError(dynamic error, StackTrace? stackTrace) {
+      if (!active()) {
+        return;
+      }
       setState(() {
         _loading = false;
         _lastException = error;
@@ -173,13 +188,20 @@ class _ImageWrapperState extends State<ImageWrapper> {
     if (_imageStream?.key == newStream.key) {
       return;
     }
-    _imageStream?.removeListener(_imageStreamListener!);
+    _stopImageStream();
+    _loadingProgress = null;
+    _lastException = null;
+    _lastStack = null;
+    _loading = _imageSize == null || !widget.gaplessPlayback;
     _imageStream = newStream;
     _imageStream!.addListener(_getOrCreateListener());
   }
 
   void _stopImageStream() {
-    _imageStream?.removeListener(_imageStreamListener!);
+    final previous = _imageStream;
+    _imageStream = null;
+    previous?.removeListener(_imageStreamListener!);
+    _imageStreamListener = null;
   }
 
   @override
