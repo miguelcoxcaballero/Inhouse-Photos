@@ -23,13 +23,9 @@ namespace InhousePhotos {
         if(!String.IsNullOrWhiteSpace(prefs.Endpoint))address=PairingClient.MobileAddress(prefs.Endpoint);
       } catch(ArgumentException) {}
       Heading("Conectar móvil",null);
+      if(address==null&&phoneNetwork.Running(prefs))address="https://"+prefs.PrivatePhone.Host;
       if(address==null) {
-        content.Children.Add(MobileAddress(true));
-        var help=Column();
-        help.Children.Add(Ui.Secondary("Para mostrar el QR, tu biblioteca debe tener una dirección HTTPS que puedas abrir desde el móvil."));
-        PlaceLink(help,"Cómo conseguir una dirección",()=>{Open("https://github.com/miguelcoxcaballero/Inhouse-Photos/blob/main/desktop/CONEXION.md");return Task.CompletedTask;},"external");
-        content.Children.Add(new Expander{Header="¿Dónde encuentro la dirección?",Content=help,Margin=new Thickness(0,28,0,0)});
-        RenderUsbConnection();
+        PhoneSetupPage();
         return Task.CompletedTask;
       }
 
@@ -76,7 +72,8 @@ namespace InhousePhotos {
       }
 
       RenderManualAddress(address);
-      RenderUsbConnection(address);
+      RenderUsbConnection(phoneNetwork.Running(prefs)?null:address);
+      PrivateAccessControls(content);
       if(account!=null)content.Children.Add(new Expander{Header="Cuenta de administrador",Content=account,Margin=new Thickness(0,12,0,0)});
       return Task.CompletedTask;
     }

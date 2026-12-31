@@ -33,6 +33,7 @@ namespace InhousePhotos {
       Activated+=(s,e)=>Dispatcher.BeginInvoke(new Action(OfferUpdate));
       Closing+=(s,e)=>{if((busy||monitorBusy||SystemUpdates.IsBusy)&&!updateClose){e.Cancel=true;notice.Text="Espera a que termine la operación antes de salir.";return;}if(!exitRequested){e.Cancel=true;Hide();}};
       Closed+=(s,e)=>{
+        phoneNetwork.Dispose();
         if(monitor!=null)monitor.Stop();lanMonitor?.Stop();lanDebounce?.Stop();
         if(networkAddressChanged!=null)NetworkChange.NetworkAddressChanged-=networkAddressChanged;
         if(usbDevicesChanged!=null)UsbDeviceMonitor.Current.Changed-=usbDevicesChanged;
@@ -115,6 +116,7 @@ namespace InhousePhotos {
           await Backend.StartManaged(prefs,text=>Dispatcher.Invoke(()=>notice.Text=text));
           online=true;notice.Text="Servidor disponible.";
         }
+        if(prefs.PrivatePhone!=null||phoneNetwork.Active)_=RestorePrivateAccess(online);
         if(online) {
           try {
             EnsureRemoteListener();
@@ -422,7 +424,7 @@ namespace InhousePhotos {
         content.Children.Add(linked.Root);
         int detailsStart=content.Children.Count;
         Action("Abrir informe y copia de migración",()=>{Open(Path.GetDirectoryName(prefs.ReceiptPath));return Task.FromResult(0);});
-        Action("Desvincular el gestor",async()=>{if(!Confirm("Se devolverá el inicio automático al sistema anterior. No se tocarán las fotos, la base de datos ni las cuentas. ¿Continuar?"))return;await Startup.ReleaseOwnership(prefs);notice.Text="Gestor desvinculado. El servidor y sus datos permanecen intactos.";await Render();});
+        Action("Desvincular el gestor",async()=>{if(!Confirm("Se devolverá el inicio automático al sistema anterior. No se tocarán las fotos, la base de datos ni las cuentas. ¿Continuar?"))return;phoneNetwork.Stop();prefs.PrivatePhone=null;await Startup.ReleaseOwnership(prefs);notice.Text="Gestor desvinculado. El servidor y sus datos permanecen intactos.";await Render();});
         var details=new StackPanel();
         details.Children.Add(Ui.Secondary("Al vincularla se verificaron "+counts[0]+" fotos y vídeos, "+counts[1]+" cuentas y "+counts[2]+" álbumes. El informe no incluye una copia de las fotos."));
         var detailActions=new WrapPanel{Margin=new Thickness(0,12,0,0)};details.Children.Add(detailActions);

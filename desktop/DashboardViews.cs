@@ -493,9 +493,11 @@ namespace InhousePhotos {
       var save=PlaceAction(saveHost,connect?"Continuar":"Guardar",async()=>{
         var url=PairingClient.MobileAddress(endpoint.Text);
         if(!await Backend.Ping(url))throw new IOException("No se pudo abrir esa dirección. Comprueba que sea la de tu biblioteca.");
-        var previous=prefs.Endpoint;
-        try{prefs.Endpoint=url;Backend.Save(prefs);}
-        catch{prefs.Endpoint=previous;throw;}
+        if(prefs.PrivatePhone!=null&&!Confirm("¿Usar esta dirección y desconectar Tailscale de Fotos?"))return;
+        var previous=prefs.Endpoint;var privatePhone=prefs.PrivatePhone;
+        try{prefs.Endpoint=url;prefs.PrivatePhone=null;Backend.Save(prefs);}
+        catch{prefs.Endpoint=previous;prefs.PrivatePhone=privatePhone;throw;}
+        phoneNetwork.Stop();phoneSetup=null;connectGeneration++;connectInvite=null;connectState=null;
         lastHealthCheck=DateTime.MinValue;lastEndpoint=true;
         await Render();
         notice.Text=connect?"":"Dirección guardada.";
@@ -518,7 +520,8 @@ namespace InhousePhotos {
       Heading("Ajustes",null);
       AccountSettings();
       await RenderManagement();
-      content.Children.Add(new Expander{Header="Conexión del móvil",Content=MobileAddress(false),Margin=new Thickness(0,16,0,0)});
+      var phone=Column();PrivateAccessControls(phone);phone.Children.Add(MobileAddress(false));
+      content.Children.Add(new Expander{Header="Conexión del móvil",Content=phone,Margin=new Thickness(0,16,0,0)});
 
       var advanced=Column();
       Ui.Row TechnicalRow(string icon,string title,string detail,bool first=false){
@@ -535,6 +538,7 @@ namespace InhousePhotos {
         if(!Confirm("¿Cambiar el servidor gestionado? Se desactivará su arranque automático hasta verificar la nueva biblioteca."+
           (backupScheduled?" También se desactivará la copia semanal.":"")+" No se moverán fotos."))return;
         await Startup.SetEnabled(prefs,false);Backend.SetBackupScheduleEnabled(false);
+        phoneNetwork.Stop();prefs.PrivatePhone=null;phoneSetup=null;
         prefs.Installation=path;prefs.Managed=false;prefs.ReceiptPath=null;prefs.ProjectName=null;
         Backend.Save(prefs);page="Inicio";await Render();
       }).Margin=new Thickness(0);
