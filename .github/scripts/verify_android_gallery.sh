@@ -47,5 +47,6 @@ print("Testing signed upgrade", previous["version"], "->", manifest["version"])
 PY
 expected=$(python3 -c 'import json; print(json.load(open("android-update.json"))["sha256"])')
 echo "$expected  Inhouse-Photos.apk" | sha256sum --check -
+bash .github/scripts/live_import/pinch/install.sh
 adb install "$RUNNER_TEMP/before.apk"
 python3 .github/scripts/live_import/check.py --batch --device

@@ -190,3 +190,11 @@ def exercise(port, password):
         adb('reverse', '--remove', 'tcp:2283')
     record('PC disconnected')
     assert gallery('offline', start('offline')), 'No thumbnails while offline'
+    adb('reverse', 'tcp:2283', 'tcp:' + port)
+    try:
+        assert gallery('reconnected', start('reconnected')), 'No cached gallery after reconnect'
+        from dense import test_pinch
+        test_pinch(shell, capture, record, OUT)
+        assert shell('pidof', APP) and ('Process: ' + APP + ',') not in shell('logcat', '-b', 'crash', '-d')
+    finally:
+        adb('reverse', '--remove', 'tcp:2283')

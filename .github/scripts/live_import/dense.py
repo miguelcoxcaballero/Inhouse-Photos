@@ -1,0 +1,98 @@
+"""Pixel checks for this single test-only FFmpeg album, with a 1080px emulator."""
+from io import BytesIO
+import time
+from PIL import Image
+
+
+def find_grid(png):
+    # On a populated 48-column row the full test card repeats every 22.5px.
+    # Locate a group of 3+ rows. Neither the application bar, a placeholder
+    # grid, nor a zoomed-out grid in a different layout has these properties.
+    im = Image.open(BytesIO(png)).convert('RGB')
+    assert im.size == (1080, 2280)
+    pix = im.load()
+    rows = []
+    for y in range(246, 2000, 3):
+        colors = [pix[x, y] for x in range(46, 976, 6)]
+        if sum(max(p) - min(p) > 95 for p in colors) < len(colors)*.43:
+            continue
+        def distance(period):
+            return sum(abs(a-c) + abs(b-d) + abs(e-f)
+                       for i, (a, b, e) in enumerate(colors)
+                       for c, d, f in (pix[46+i*6+period,y],)) / (3*len(colors))
+        delta = distance(45)
+        if delta < 42 and distance(11) > 2 * delta + 28 and distance(30) > delta + 16:
+            rows.append(y)
+    groups = []
+    for y in rows:
+        if not groups or y > groups[-1][-1] + 18:
+            groups.append([])
+        groups[-1].append(y)
+    best = max(groups, key=len, default=[])
+    if len(best) < 9 or best[-1]-best[0] < 34:
+        return None
+    return best[0], best[-1], len(best)
+
+
+def viewer(png):
+    # Each of the three colour bars on the full-screen card is wider than
+    # 74 pixels. The test grid cannot meet this at any density we use.
+    im = Image.open(BytesIO(png)).convert('RGB')
+    pix = im.load()
+    good = 0
+    for y in range(762, 1518, 12):
+        longest = [0,0,0,0]
+        previous = 0
+        count = 0
+        for x in range(9,1077,4):
+            r, g, b = pix[x, y]
+            colour = (1 if r < 90 and min(g,b) > 168 else
+                      2 if g < 90 and min(r,b) > 168 else
+                      3 if g > 168 and max(r,b) < 90 else 0)
+            count = count+4 if colour == previous else 4
+            previous = colour
+            longest[colour] = max(longest[colour], count)
+        if min(longest[1:]) >= 76:
+            good += 1
+    return good
+
+
+def test_pinch(shell, capture, record, out):
+    result = shell('am', 'instrument', '-w', 'org.example.photosfixture/.Pinch', timeout=40)
+    assert 'gesture=pinch-complete' in result, 'Pinch did not complete'
+    record('Pinch from 830 to 62 physical pixels using Android instrumentation')
+    time.sleep(1.1)
+    for trial in range(2):
+        tag = 'dense-' + str(1 + trial)
+        started = time.monotonic()
+        found = None
+        while time.monotonic() - started < 24:
+            png, _ = capture()
+            found = find_grid(png)
+            if found:
+                break
+            time.sleep(.35)
+        (out/(tag + '.png')).write_bytes(png)
+        assert found, 'No visible 48-column original test cards'
+        start, end, count = found
+        record(f'{tag} 48 columns, {count} sampled rows of FFmpeg cards from y={start} through {end}')
+        x, y = round((9.5 + 24*trial)*1080 / 48), start + 34
+        started = time.monotonic()
+        shell('input','tap',str(x),str(y))
+        score = 0
+        while time.monotonic() - started < 15:
+            png, _ = capture()
+            score = viewer(png)
+            if score >= 5:
+                break
+            time.sleep(.2)
+        elapsed = round(1000*(time.monotonic()-started))
+        (out/(tag + '-open.png')).write_bytes(png)
+        assert score >= 5, f'Zoomed viewer stalled (pattern rows={score})'
+        record(f'{tag} opened at {x},{y} by {elapsed}ms including ADB and PNG; {score} wide colour rows')
+        time.sleep(.85)
+        png, _ = capture()
+        assert viewer(png) >= 5, 'Viewer lost decoded photograph'
+        shell('input','keyevent','4')
+        time.sleep(1.2)
+    record('Returned twice from the full-screen viewer')
