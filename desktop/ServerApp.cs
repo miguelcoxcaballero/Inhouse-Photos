@@ -528,7 +528,7 @@ namespace InhousePhotos {
              reminder.Suppresses("3.1.112",checkedAt.AddDays(14)))return 62;
           if(RuntimeUpdates.SelfTest()!=0)return 59;
           if(SystemUpdates.SelfTest()!=0)return 60;
-          if(!PrivatePhone.SelfTest())return 63;
+          var phoneTest=PrivatePhone.SelfTest();if(phoneTest!=0)return phoneTest;
           if(UsbNetworkSafety.SelfTest()!=0)return 29;
           if(UsbDeviceMonitor.SelfTest()!=0)return 56;
           var browserToken=new string('A',43);

@@ -156,9 +156,18 @@ namespace InhousePhotos {
     bool closed;
 
     internal bool Active {get{return child!=null;}}
+    static async Task VerifyLibrary(Preferences p,PrivatePhoneConsent approved) {
+      Backend.ValidateManagedConfiguration(p);
+      var receipt=Backend.Json.Deserialize<AdoptionReceipt>(File.ReadAllText(p.ReceiptPath));
+      Backend.AssertManagedIdentity(p,receipt.Containers,await Backend.InspectServer(p));
+      var mapped=(await Backend.Compose(p,"port immich-server 2283",10)).Trim();
+      if("http://"+mapped!=approved.Local)throw new IOException("No se ha podido confirmar el puerto local de la biblioteca.");
+    }
     internal async Task<bool> StillApproved(Preferences p) {
       if(!Running(p))return false;
       var approved=active;
+      await VerifyLibrary(p,approved);
+      if(!Running(p)||approved!=active)return false;
       PrivatePhoneConsent current;
       var status=await ReadCli(ClientStatus);
       var configuration=await ReadCli(ServeStatus);
@@ -175,11 +184,7 @@ namespace InhousePhotos {
         if(closed||epoch!=generation||Running(p))return;
         if(child!=null)EndProcess();
         // Never switch networks, computers, installations or ports silently.
-        Backend.ValidateManagedConfiguration(p);
-        var receipt=Backend.Json.Deserialize<AdoptionReceipt>(File.ReadAllText(p.ReceiptPath));
-        Backend.AssertManagedIdentity(p,receipt.Containers,await Backend.InspectServer(p));
-        var mapped=(await Backend.Compose(p,"port immich-server 2283",10)).Trim();
-        if("http://"+mapped!=approved.Local)throw new IOException("No se ha podido confirmar el puerto local de la biblioteca.");
+        await VerifyLibrary(p,approved);
         if(!await Backend.Ping(p.LocalEndpoint))throw new IOException("Abre primero la biblioteca en el PC.");
         if(await Check(p)!=NetworkStep.Ready||!approved.Same(Proposal)||!approved.Matches(p))
           throw new IOException("La red ha cambiado. Compruébala de nuevo.");
@@ -215,41 +220,44 @@ namespace InhousePhotos {
       } finally {gate.Release();}
     }
 
-    internal static bool SelfTest() {
+    internal static int SelfTest() {
       var sample=new Preferences{Managed=true,ProjectName="example",Installation=@"D:\Library",
         LocalEndpoint="http://127.0.0.1:30200",Endpoint="http://127.0.0.1:30200"};
       var status=Backend.Json.Serialize(new {BackendState="Running",Self=new {ID="machine",DNSName="photos.family.ts.net."},CertDomains=new[]{"photos.family.ts.net"}});
       PrivatePhoneConsent proposal,ignored;
-      if(Inspect(status,"null",sample,out proposal)!=NetworkStep.Ready||!proposal.Matches(sample))return false;
-      if(Inspect(status.Replace("Running","Stopped"),"{}",sample,out ignored)!=NetworkStep.Login)return false;
-      if(Inspect(status.Replace("CertDomains","None"),"{}",sample,out ignored)!=NetworkStep.Https)return false;
-      if(Inspect(status.Replace(".ts.net",".example.com"),"{}",sample,out ignored)!=NetworkStep.Https)return false;
-      if(Inspect(status.Replace("machine","other"),"{}",sample,out ignored)!=NetworkStep.Ready||proposal.Same(ignored))return false;
+      if(Inspect(status,"null",sample,out proposal)!=NetworkStep.Ready||!proposal.Matches(sample))return 631;
+      if(Inspect(status.Replace("Running","Stopped"),"{}",sample,out ignored)!=NetworkStep.Login)return 632;
+      if(Inspect(status.Replace("CertDomains","None"),"{}",sample,out ignored)!=NetworkStep.Https)return 633;
+      if(Inspect(status.Replace(".ts.net",".example.com"),"{}",sample,out ignored)!=NetworkStep.Https)return 634;
+      if(Inspect(status.Replace("machine","other"),"{}",sample,out ignored)!=NetworkStep.Ready||proposal.Same(ignored))return 635;
       foreach(var value in new[]{"","[]","{\"TCP\":{}}","{\"AllowFunnel\":{}}","{\"Foreground\":{}}"})
-        if(Inspect(status,value,sample,out ignored)!=NetworkStep.Conflict||ignored!=null)return false;
+        if(Inspect(status,value,sample,out ignored)!=NetworkStep.Conflict||ignored!=null)return 636;
       var web=new Dictionary<string,object>{{proposal.Host+":443",new {Handlers=new Dictionary<string,object>{{"/",new {Proxy=proposal.Local}}}}}};
       var tcp=new Dictionary<string,object>{{"443",new {HTTPS=true}}};
       var route=Backend.Json.Serialize(new {Foreground=new {session=new {TCP=tcp,Web=web}}});
-      if(!Serves(route,proposal)||!Serves(route.Replace("30200","30200/"),proposal))return false;
+      if(!Serves(route,proposal)||!Serves(route.Replace("30200","30200/"),proposal))return 637;
       foreach(var variant in new[]{route.Replace("30200","30201"),route.Replace("true","false"),route.Replace("TCP","AllowFunnel"),
         route.Replace("family","other"),route.Replace("Foreground","Web"),route.Replace("127.0.0.1","192.168.0.2"),route.Replace("\"TCP\":","\"AllowFunnel\":{},\"TCP\":")})
-        if(Serves(variant,proposal))return false;
-      if(Arguments(proposal.Local)!="serve --https=443 http://127.0.0.1:30200")return false;
+        if(Serves(variant,proposal))return 638;
+      if(Arguments(proposal.Local)!="serve --https=443 http://127.0.0.1:30200")return 639;
       foreach(var endpoint in new[]{"https://127.0.0.1:30200","http://localhost:8080","http://192.168.1.2:30200","http://127.0.0.1:80","http://127.0.0.1:65536","http://127.0.0.1:30200/path","http://127.0.0.1:30200 --bg"})
-        if(IsLocalService(endpoint))return false;
+        if(IsLocalService(endpoint))return 640;
       sample.ProjectName="different";
-      if(proposal.Matches(sample))return false;
+      if(proposal.Matches(sample))return 641;
       sample.ProjectName=proposal.Project;sample.Endpoint="https://photos.example.org";
-      if(proposal.Matches(sample))return false;
+      if(proposal.Matches(sample))return 642;
       // Exercise Windows job cleanup with our own short-lived idle child only.
       using(var lifetime=CreateLifetime())
       using(var probe=Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory,@"WindowsPowerShell\v1.0\powershell.exe"),
-        "-NoProfile -NonInteractive -Command Start-Sleep -Seconds 10"){UseShellExecute=false,CreateNoWindow=true})) {
-        if(!AssignProcessToJobObject(lifetime,probe.Handle))return false;
+        "-NoProfile -NonInteractive -Command \"Start-Sleep -Seconds 10; exit 27\""){UseShellExecute=false,CreateNoWindow=true})) {
+        if(!AssignProcessToJobObject(lifetime,probe.Handle))return 643;
+        if(probe.HasExited)return 644;
+        // Closing the last handle can legitimately report exit code zero.
+        // Waiting for a ten-second task to end in under three proves cleanup.
         lifetime.Dispose();
-        if(!probe.WaitForExit(3000)||probe.ExitCode==0)return false;
+        if(!probe.WaitForExit(3000)||probe.ExitCode==27)return 645;
       }
-      return true;
+      return 0;
     }
 
     void EndProcess() {

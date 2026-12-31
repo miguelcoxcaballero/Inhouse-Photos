@@ -191,7 +191,7 @@ if ($fixtures.Count -eq 0 -and -not $SkipInstallationVerification) {
   }
 }
 
-$notes = 'Encuentra los ZIP de Google Takeout en Descargas.'
+$notes = 'Configuración sencilla e importación de Google Fotos.'
 $notes = [Regex]::Unescape($notes)
 $manifest = [ordered]@{
   Version = $Version
