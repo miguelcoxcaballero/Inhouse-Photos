@@ -49,7 +49,7 @@ jobs:
           Check-Window $app '--render-browser-preview previews/browser.png'
           Check-Window $app '--render-setup-preview previews/setup.png 0'
           Check-Window $app '--render-preview previews/start.png'
-          foreach ($page in @('Inicio','Migracion','Conectar','Discos','Configuración','Protección')) {
+          foreach ($page in @('Inicio','Migracion','Conectar','Discos','Configuración','Protección','QR','CopiaEnCurso')) {
             Check-Window $app "--render-preview previews/$page.png $page 1080 760"
           }
           Check-Window $app '--render-preview previews/small.png Inicio 800 600'
