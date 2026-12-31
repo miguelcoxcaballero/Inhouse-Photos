@@ -7,7 +7,7 @@ on:
         type: boolean
         default: false
   push:
-    paths: ['desktop/**', 'portal/**', 'inhouse-oauth.lock.json', 'vendor/inhouse-services-updater/auth/**', '.github/workflows/verify-inhouse-desktop.yml']
+    paths: ['.github/scripts/verify_storage_selection.ps1', '.github/scripts/live_import/**', 'desktop/**', 'portal/**', 'inhouse-oauth.lock.json', 'vendor/inhouse-services-updater/auth/**', '.github/workflows/verify-inhouse-desktop.yml']
     branches: [main, feat/photos-casa]
 permissions:
   contents: read
@@ -20,6 +20,9 @@ jobs:
     timeout-minutes: 18
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Check disk protection, mirroring and parity against synthetic disks
+        shell: powershell
+        run: ./.github/scripts/verify_storage_selection.ps1
       - name: Test Takeout, Drive, OAuth and Picker against local fixtures
         shell: pwsh
         run: |
