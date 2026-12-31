@@ -16,7 +16,7 @@ static void Part(string path, params (string filename, byte[] data)[] files)
   using var file = ZipFile.Open(path, ZipArchiveMode.Create);
   foreach (var entry in files)
   {
-    using var stream = file.CreateEntry("Takeout/Google Fotos/" + entry.filename).Open();
+    using var stream = file.CreateEntry(entry.filename).Open();
     stream.Write(entry.data);
   }
 }

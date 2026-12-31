@@ -14,13 +14,13 @@ The computer must remain on for remote access. Check the address from the phone 
 
 ## Importar desde Google Fotos
 
-En Windows abre **Importar**. Para traer toda la biblioteca, crea una exportación de [Google Takeout](https://takeout.google.com/settings/takeout/custom/photos), marca todos sus ZIP a la vez o elige la carpeta descomprimida. Incluye los JSON para recuperar las fechas, descripciones, ubicaciones y álbumes que contenga la exportación.
+En Windows abre **Importar → Obtener mi copia → Abrir Google Takeout**. Para traer toda la biblioteca, solicita una exportación de [Google Fotos](https://takeout.google.com/settings/takeout/custom/photos). Cuando Google la prepare, descarga todas las partes y pulsa **Buscar en Descargas**. Comprueba que el número de ZIP coincide con el que indica Google antes de importar. También puedes seleccionar los ZIP a mano o elegir la carpeta descomprimida. Incluye los JSON para recuperar las fechas, descripciones, ubicaciones y álbumes que contenga la exportación.
 
 Para copiar una selección, configura una vez un cliente OAuth de escritorio con [Photos Picker API](https://developers.google.com/photos/picker/guides/get-started) y elige hasta 2.000 elementos por sesión. Google exige una selección y excluye los datos geográficos. El gestor solicita acceso de lectura y conserva intacta la biblioteca de Google. Consulta [los requisitos y las pruebas de importación](desktop/README.md).
 
 ## Immich y el complemento de Inhouse
 
-La [versión del motor original y la del complemento](inhouse/versions.json) se eligen por separado. El [ZIP del complemento](https://github.com/miguelcoxcaballero/Inhouse-Photos/releases/tag/inhouse-plugin-v1.0.2) permite reconstruir la aplicación con su diseño y funciones. Para cambiar solo una versión, consulta [la guía de compilación y actualización](inhouse/README.md). Las versiones instaladas en el móvil y el ordenador siguen usando sus actualizadores habituales.
+La [versión del motor original y la del complemento](inhouse/versions.json) se eligen por separado. El [ZIP del complemento](https://github.com/miguelcoxcaballero/Inhouse-Photos/releases/tag/inhouse-plugin-v1.0.3) permite reconstruir la aplicación con su diseño y funciones. Para cambiar solo una versión, consulta [la guía de compilación y actualización](inhouse/README.md). Las versiones instaladas en el móvil y el ordenador siguen usando sus actualizadores habituales.
 
 ## Building
 
