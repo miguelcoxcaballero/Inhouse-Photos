@@ -27,7 +27,7 @@
     "integration": 7,
     "mobile": 520,
     "portal": 53,
-    "server": 89,
+    "server": 91,
     "services": 24,
     "translations": 70,
     "web": 68,
@@ -2569,9 +2569,9 @@
       "sha256": "878e85e1e1c0fb23cd770595949d29212d95506477dd47db4457eb771088bca5"
     },
     {
-      "count": 69,
+      "count": 71,
       "path": "patches/server.patch",
-      "sha256": "d40266629ea6d2efe4a7a049ea9ade500fa2abe80b7924fd6284d7940910637e"
+      "sha256": "0c46bb7b73b98966de019eadbae7bbdb1fcf616dcaa4d6aa2f89e78b5254c9e8"
     },
     {
       "count": 70,
@@ -2606,7 +2606,7 @@
     "web/src/routes/admin/system-settings/NewVersionCheckSettings.svelte",
     "web/static/feature-panel.png"
   ],
-  "source": "df34d6e776d8e66a746814c91c0f2108cc3d0bb6",
-  "tree": "36ccbdb20fa7399d47a6f26545089d26fb41e724",
-  "version": "1.0.8"
+  "source": "070d120206f9f9e28f58c4d0da9b2d0a8991a634",
+  "tree": "ba29204bdc054081f4696e165d8e830531640059",
+  "version": "1.0.9"
 }

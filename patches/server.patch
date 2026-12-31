@@ -1633,6 +1633,28 @@ index 29c62d258f0ce64b61495842722ef46841492268..26bd8a143f3e4dafa5738f377fa4b071
  
      it('should return a valid login URL', async () => {
        mocks.systemMetadata.get.mockResolvedValue({
+diff --git a/server/src/services/database.service.spec.ts b/server/src/services/database.service.spec.ts
+index c735d42c5d49926a74f32478f8e62e6e111b8688..418ad411b96994c294196f2ce39cc96ca8b608dc 100644
+--- a/server/src/services/database.service.spec.ts
++++ b/server/src/services/database.service.spec.ts
+@@ -111,7 +111,7 @@ describe(DatabaseService.name, () => {
+         ]);
+ 
+         await expect(sut.onBootstrap()).rejects.toThrow(
+-          `The ${extensionName} extension version is ${versionBelowRange}, but Immich only supports ${extensionRange}`,
++          `The ${extensionName} extension version is ${versionBelowRange}, but Inhouse Photos only supports ${extensionRange}`,
+         );
+ 
+         expect(mocks.database.runMigrations).not.toHaveBeenCalled();
+@@ -231,7 +231,7 @@ describe(DatabaseService.name, () => {
+         ]);
+ 
+         await expect(sut.onBootstrap()).rejects.toThrow(
+-          `The ${extensionName} extension version is ${versionAboveRange}, but Immich only supports`,
++          `The ${extensionName} extension version is ${versionAboveRange}, but Inhouse Photos only supports ${extensionRange}`,
+         );
+ 
+         expect(mocks.database.updateVectorExtension).not.toHaveBeenCalled();
 diff --git a/server/src/services/database.service.ts b/server/src/services/database.service.ts
 index 3201f76dab4bebb2a13929f813dfd83c6103332a..92c642ab7fab6f8181bd8c6bfaa90aa69a5ee5af 100644
 --- a/server/src/services/database.service.ts
@@ -2296,6 +2318,19 @@ index e4f2dcacf7d33eefb469f53e5cf597d41d9be9aa..c2c3178a64675a64fbb68f2d48a7ba39
      if (!asset) {
        return JobStatus.Failed;
      }
+diff --git a/server/src/services/system-config.service.spec.ts b/server/src/services/system-config.service.spec.ts
+index d5404048c021a3ac159299d6902e10e2f53aa923..4c7456abcc266af84416c1cef3d8e24b1bd9341e 100644
+--- a/server/src/services/system-config.service.spec.ts
++++ b/server/src/services/system-config.service.spec.ts
+@@ -207,7 +207,7 @@ const updatedConfig = Object.freeze<SystemConfig>({
+     extractEmbedded: false,
+   },
+   newVersionCheck: {
+-    enabled: true,
++    enabled: false,
+     channel: ReleaseChannel.Stable,
+   },
+   trash: {
 diff --git a/server/src/services/system-metadata.service.spec.ts b/server/src/services/system-metadata.service.spec.ts
 index f5bdcde7b4f2e9a79d0be71c2225c0281790a54c..10402083f17a4fb32d80ab96ccca7701710cca9e 100644
 --- a/server/src/services/system-metadata.service.spec.ts
