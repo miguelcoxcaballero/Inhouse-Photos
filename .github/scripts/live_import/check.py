@@ -11,6 +11,7 @@ import secrets
 import shutil
 import subprocess
 import tempfile
+import time
 import zipfile
 from pathlib import Path
 
@@ -94,6 +95,22 @@ def services(image):
     }
 
 
+def pull_dependencies(compose, directory, environment):
+    # Public registries can briefly throttle a shared CI runner. Finish all
+    # downloads before any database or library volume is created.
+    for name in ("database", "redis"):
+        for delay in (0, 4, 12, 30, 60):
+            if delay:
+                print(f"Retrying {name} download in {delay}s", flush=True)
+                time.sleep(delay)
+            result = subprocess.run([*compose, "pull", "--quiet", "--policy", "missing", name],
+                                    cwd=directory, env=environment, timeout=180)
+            if result.returncode == 0:
+                break
+        else:
+            result.check_returncode()
+
+
 def main():
     with tempfile.TemporaryDirectory(prefix="inhouse-import-") as folder:
         directory = Path(folder)
@@ -104,8 +121,9 @@ def main():
         compose = ["docker", "compose", "--project-name", project, "--file", str(spec)]
         environment = {k: v for k, v in os.environ.items() if not k.startswith("COMPOSE_") and k != "GH_TOKEN"}
         environment["DB_PASSWORD"] = secrets.token_hex(32)
+        pull_dependencies(compose, directory, environment)
         try:
-            subprocess.run([*compose, "up", "-d", "--wait", "--wait-timeout", "300"],
+            subprocess.run([*compose, "up", "--pull", "never", "-d", "--wait", "--wait-timeout", "300"],
                            cwd=directory, env=environment, check=True)
             host = subprocess.check_output([*compose, "port", "server", "2283"],
                                            cwd=directory, env=environment, text=True).strip()
