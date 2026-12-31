@@ -27,10 +27,25 @@ stores its already-verified admin session for this flow when possible.
 
 Quick setup uses a fresh child directory and an automatically generated local
 administrator account. A pending choice survives a Docker or WSL restart.
-Local-only setups leave the remote bridge closed. The optional HTTPS wizard
-is still available for mobile access. An existing installation follows the
-snapshot and verified adoption path. This version uses the verified 3.1.97
-server runtime without changing database or storage layout.
+Local-only setups leave the remote bridge closed. Existing installations
+follow the snapshot and verified adoption path. The new server runtime
+replaces the compiled gallery and API and preserves the 3.1.97 database schema.
+Runtime recovery recognizes both image identifiers for every supported
+durable-upload build and checks the associated source revision.
+
+**Abrir Fotos** can now sign a local browser into a quick-setup library.
+The manager checks the managed container and its loopback port first.
+The URL fragment contains only a short-lived request ID. The browser
+must explicitly join, the desktop user compares six digits and approves,
+and only that browser can redeem the result. Existing account logins remain
+available. The browser never receives the Windows password.
+
+[Private phone access](CONEXION.md) is optional. Standard HTTPS addresses
+still work. A local setup can opt into Tailscale Serve, limited to the
+approved PC, private hostname, project and loopback service. The manager
+checks the signed Tailscale executable, declines conflicts, runs the
+foreground proxy in a job object and stops its own process on exit. It
+never enables Funnel or replaces a pre-existing Serve configuration.
 
 Takeout import streams original files from folders and ZIP parts. Capture times,
 GPS, descriptions and other attached fields go to an XMP sidecar, with the
@@ -39,7 +54,7 @@ and album memberships. Existing photos keep their metadata. A copy imported
 through the Google selector may lack geographic data. Prefer Takeout first
 for a complete library. The manager never deletes from Google Photos.
 
-Choose **Obtener mi copia** to open Google's Takeout export page. After saving the
+Choose **Importar → Toda la biblioteca → Obtener mi copia** to open Google's Takeout export page. After saving the
 ZIP files, **Buscar en Descargas** identifies the newest dated Takeout series in
 the Windows Downloads folder. It checks for visible partial downloads and gaps in
 part numbers and reads only the Google Photos product. Compare the file count

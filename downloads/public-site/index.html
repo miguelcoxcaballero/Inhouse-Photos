@@ -54,14 +54,14 @@
       <header><h2 id="ayuda-titulo">Ayuda</h2><a href="#main" class="round exit" aria-label="Cerrar ayuda"><svg class="icon" aria-hidden="true"><use href="#close"/></svg></a></header>
       <details open>
         <summary>¿Cómo empiezo?</summary>
-        <ol><li>Instala Inhouse Photos en Windows y elige una carpeta.</li><li>En el PC, pulsa <b>Conectar móvil</b>.</li><li>Escanea el QR con la app y elige qué álbumes copiar.</li></ol>
-        <p>Para conectarte desde fuera de casa necesitas una dirección HTTPS y el PC encendido.</p>
+        <ol><li>En Windows, instala Fotos y elige una carpeta.</li><li>Pulsa <b>Conectar móvil</b>. Si te pide una dirección, elige <b>Usar Tailscale</b>.</li><li>Escanea el QR con la app y confirma el número en ambos dispositivos.</li></ol>
+        <p><a href="https://github.com/miguelcoxcaballero/Inhouse-Photos/blob/main/desktop/CONEXION.md">Cómo conectar el móvil</a></p>
       </details>
-      <details><summary>¿Ya tienes fotos en el PC?</summary><p>En el gestor anterior abre <b>Ajustes → Actualizar Inhouse Photos</b>. Si te pide una carpeta, pulsa <b>Buscar mi biblioteca</b>.</p></details>
-      <details><summary>¿Cómo importo de Google Fotos?</summary><p>En Windows, abre <b>Importar → Obtener mi copia</b>. Descarga todos los ZIP de <a href="https://takeout.google.com/settings/takeout/custom/photos">Google Takeout</a> y pulsa <b>Buscar en Descargas</b>. Incluye los archivos JSON para recuperar fechas y ubicaciones.</p><p>Para elegir hasta 2.000 fotos o vídeos por sesión, usa <b>Conectar con Google</b>. Requiere configurar el selector de Google. Es de solo lectura y omite las ubicaciones.</p></details>
+      <details><summary>¿Ya tienes fotos en el PC?</summary><p>Pulsa <b>Actualizar</b> en el aviso o en <b>Ajustes</b>. Si te pide una carpeta, elige <b>Ya tengo una biblioteca</b>.</p></details>
+      <details><summary>¿Cómo importo de Google Fotos?</summary><p>En el PC, pulsa <b>Importar → Toda la biblioteca</b>. Descarga todos los ZIP de <a href="https://takeout.google.com/settings/takeout/custom/photos">Google Takeout</a> y pulsa <b>Buscar en Descargas</b>. Déjalos sin descomprimir.</p><p>Para copiar solo algunas, usa <b>Elegir fotos y vídeos</b>. El selector de Google requiere configuración previa y omite la ubicación.</p></details>
       <details><summary>¿Dónde se guardan las fotos?</summary><p>En la carpeta que elijas. Si apagas el PC, las copias se reanudarán al encenderlo. En <b>Copias</b> puedes añadir otro disco.</p></details>
       <details><summary>¿Qué permisos necesita?</summary><p>El gestor se instala en tu cuenta. Windows puede pedir permisos o reiniciar para preparar Docker y WSL. El instalador aún no tiene firma de editor. Puedes verificar la descarga en <a href="#versiones">Versiones</a>.</p></details>
-      <details><summary>¿El móvil no se conecta?</summary><p>Comprueba que el ordenador esté encendido y que la dirección del servidor se abra desde el móvil.</p><p><a href="./servidor/">Comprobar conexión USB</a></p></details>
+      <details><summary>¿El móvil no se conecta?</summary><p>Comprueba que el PC esté encendido. Si usas Tailscale, abre Fotos en el PC y conecta Tailscale en ambos dispositivos.</p><p><a href="./servidor/">Comprobar conexión USB</a></p></details>
     </section>
     <section id="versiones" class="info" aria-labelledby="versiones-titulo">
       <header><h2 id="versiones-titulo">Versiones</h2><a href="#main" class="round exit" aria-label="Cerrar versiones"><svg class="icon" aria-hidden="true"><use href="#close"/></svg></a></header>

@@ -39,12 +39,12 @@ namespace InhousePhotos {
     }
     string Page(bool start) {
       // Values are restricted by DesktopClient.Validate, Random and Scope.
-      var options="{clientId:'"+client.client_id+"',scope:'"+GooglePhotos.Scope+"',proof:'"+(start?proof:"")+"'}";
+      var options="{clientId:'"+client.client_id+"',scope:'"+photos.RequiredScope+"',proof:'"+(start?proof:"")+"'}";
       var script=Resource("google-oauth.js")+"\n"+Resource("GoogleLogin.js").Replace("INHOUSE_OPTIONS",options);
       return "<!doctype html><html lang=es><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'>"+
-        "<title>Inhouse Photos · Conectar con Google</title><style nonce='"+nonce+"'>body{background:#fffcf8;color:#292824;font:18px/1.5 system-ui;margin:14vh auto;max-width:31em;padding:2em}b{color:#b2460f}h1{font-size:1.7em;letter-spacing:-.04em}</style>"+
-        "<b>Inhouse Photos</b><h1>Importar de Google Fotos</h1><p id=message>Conectando con Google…</p>"+
-        "<p>La selección se copiará a tu PC. Tus fotos de Google se quedan como están.</p><script nonce='"+nonce+"'>"+script+"</script></html>";
+        "<title>Inhouse Photos · Conectar con Google</title><style nonce='"+nonce+"'>body{background:#fff;color:#1f1f1f;font:16px/1.5 system-ui;margin:27vh auto;max-width:30em;text-align:center;padding:1.5em}h1{font-size:1.65em;font-weight:500;letter-spacing:-.035em}p{color:#444746}</style>"+
+        "<h1>Inhouse Photos</h1><p role=status id=message>Conectando con Google…</p>"+
+        "<script nonce='"+nonce+"'>"+script+"</script></html>";
     }
 
     void Reply(NetworkStream stream,int code,string type,string text) {
@@ -122,7 +122,7 @@ namespace InhousePhotos {
         }
         try {
           var picker=await photos.Connect(form["code"],form["code_verifier"],form["redirect_uri"],token).ConfigureAwait(false);
-          var response=new BrowserGrant{scope=GooglePhotos.Scope,access_token="local-picker",expires_in=120,pickerUri=picker};
+          var response=new BrowserGrant{scope=photos.RequiredScope,access_token="local-picker",expires_in=120,pickerUri=picker};
           Reply(stream,200,"application/json",Encoding.UTF8.GetString(ImportJson.Write(response)));
           return true;
         } catch {

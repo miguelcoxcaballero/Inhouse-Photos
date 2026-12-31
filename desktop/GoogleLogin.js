@@ -29,7 +29,7 @@
       openAuthUrl(url) {
         const target = new URL(url);
         if (target.origin !== 'https://accounts.google.com') throw new Error('invalid origin');
-        // Keep the picker grant separate even when the Google project is shared.
+        // Keep each read-only grant separate even when the Google project is shared.
         target.searchParams.set('include_granted_scopes', 'false');
         location.replace(target.href);
       },
@@ -46,9 +46,14 @@
     const query = location.search;
     history.replaceState(null, '', '/');
     const result = await oauth.handleCallback(query);
-    if (!result || !result.pickerUri) throw new Error('invalid callback');
+    if (!result || result.scope !== options.scope) throw new Error('invalid callback');
     oauth.signOut();
     storage.removeItem(proofKey);
+    if (options.scope === 'https://www.googleapis.com/auth/drive.readonly') {
+      output.textContent = 'Ya puedes volver a la aplicación de Fotos.';
+      return;
+    }
+    if (!result.pickerUri) throw new Error('missing selection');
     output.textContent = 'Abriendo tus fotos…';
     location.replace(result.pickerUri);
   } catch {

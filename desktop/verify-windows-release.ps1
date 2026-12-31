@@ -191,7 +191,7 @@ if ($fixtures.Count -eq 0 -and -not $SkipInstallationVerification) {
   }
 }
 
-$notes = 'Configuración sencilla e importación de Google Fotos.'
+$notes = 'Galería renovada y conexión del móvil más sencilla.'
 $notes = [Regex]::Unescape($notes)
 $manifest = [ordered]@{
   Version = $Version

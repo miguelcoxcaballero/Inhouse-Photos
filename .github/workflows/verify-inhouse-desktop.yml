@@ -20,7 +20,7 @@ jobs:
     timeout-minutes: 18
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-      - name: Test Takeout, OAuth and Picker against local fixtures
+      - name: Test Takeout, Drive, OAuth and Picker against local fixtures
         shell: pwsh
         run: |
           dotnet run --project desktop/tests/PhotoImports
@@ -44,6 +44,9 @@ jobs:
           New-Item -ItemType Directory -Path previews | Out-Null
           Check-Window $app '--render-installer-preview previews/installer.png'
           Check-Window $app '--render-import-preview previews/import.png'
+          Check-Window $app '--render-whole-preview previews/whole.png'
+          Check-Window $app '--render-drive-preview previews/drive.png'
+          Check-Window $app '--render-drivepc-preview previews/drivepc.png'
           Check-Window $app '--render-takeout-preview previews/takeout.png'
           Check-Window $app '--render-update-preview previews/update.png'
           Check-Window $app '--render-browser-preview previews/browser.png'
@@ -99,7 +102,7 @@ jobs:
           set -euo pipefail
           folder=docs/screenshots/windows
           mkdir -p "$folder"
-          for view in Inicio start installer import takeout update browser Conectar QR Configuración Discos Protección Migracion CopiaEnCurso; do
+          for view in Inicio start installer import whole drive drivepc takeout update browser Conectar QR Configuración Discos Protección Migracion CopiaEnCurso; do
             file="$RUNNER_TEMP/photos-ui/$view.png"
             test "$(file --brief --mime-type "$file")" = image/png
             cp "$file" "$folder/$view.png"

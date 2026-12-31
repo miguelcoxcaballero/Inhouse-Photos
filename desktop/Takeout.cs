@@ -12,7 +12,7 @@ namespace InhousePhotos {
   /// Search only on explicit request. Never recurse through the user's Downloads
   /// folder, import loose files from it, or combine unrelated Takeout exports.
   internal static class TakeoutDownloads {
-    static readonly Regex Part=new Regex(
+    internal static readonly Regex Part=new Regex(
       @"\Atakeout-(?<date>[0-9]{8}T[0-9]{6}Z)(?:-(?<set>[0-9]{1,6}))?-(?<part>[0-9]{3,5})\.zip(?<partial>\.crdownload|\.part|\.download|\.tmp)?\z",
       RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
 
@@ -120,6 +120,21 @@ namespace InhousePhotos {
       } catch {index.Dispose();throw;}
     }
 
+    // The caller retains each private, delete-on-close handle until the
+    // upload finishes. Never reopen a path supplied by a cloud response.
+    internal static Takeout FromDrive(IEnumerable<Stream> archives,CancellationToken token,Action<int> count=null) {
+      var index=new Takeout(token,count,true);
+      try {
+        foreach(var input in archives) {
+          token.ThrowIfCancellationRequested();
+          input.Position=0;
+          index.Archive(input,true);
+        }
+        index.Link();
+        return index;
+      } catch {index.Dispose();throw;}
+    }
+
     static bool LinkAt(string path){return (File.GetAttributes(path)&FileAttributes.ReparsePoint)!=0;}
     void DirectorySource(string path) {
       if(LinkAt(path)){Warnings++;return;}
@@ -172,10 +187,14 @@ namespace InhousePhotos {
       if(!visited.Add(path))return;
       if(parts.Count>=MaxArchives)throw new IOException("Selecciona como máximo 512 partes de Takeout cada vez.");
       if(LinkAt(path))throw new IOException("El ZIP debe ser un archivo local, sin enlaces.");
-      var input=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read);
+      Archive(new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read),false);
+    }
+    void Archive(Stream input,bool leaveOpen) {
       ZipArchive zip;
-      try {zip=new ZipArchive(input,ZipArchiveMode.Read,false);}
-      catch {input.Dispose();throw;}
+      try {
+        if(parts.Count>=MaxArchives)throw new IOException("La exportación tiene demasiados ZIP. Usa lotes más pequeños.");
+        zip=new ZipArchive(input,ZipArchiveMode.Read,leaveOpen);
+      } catch {if(!leaveOpen)input.Dispose();throw;}
       parts.Add(zip);
       foreach(var entry in zip.Entries) {
         cancel.ThrowIfCancellationRequested();

@@ -10,6 +10,7 @@
     <Compile Include="../../Takeout.cs" />
     <Compile Include="../../ImmichImports.cs" />
     <Compile Include="../../GooglePhotos.cs" />
+    <Compile Include="../../GoogleTakeout.cs" />
     <Compile Include="../../GoogleLogin.cs" />
     <EmbeddedResource Include="../../GoogleLogin.js" LogicalName="InhousePhotos.GoogleLogin.js" />
     <EmbeddedResource Include="../../../vendor/inhouse-services-updater/auth/google-oauth.js" LogicalName="InhousePhotos.google-oauth.js" />

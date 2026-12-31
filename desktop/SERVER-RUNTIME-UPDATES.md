@@ -1,16 +1,12 @@
 # Actualizar Inhouse Photos
 
-Desde **Inhouse Photos 3.1.96**, Android y Windows comparten la versión pública
-del producto. En **Ajustes > Gestión del servidor**, pulsa **Actualizar** una
-sola vez. El PC instala los componentes necesarios, guarda la continuación
-antes de reiniciar el gestor y completa la actualización aunque cierres la app.
-La pantalla muestra un único progreso y confirma la versión cuando el motor
-real, su estado de salud y el registro de instalación están verificados.
+Pulsa **Actualizar** en el aviso o en **Ajustes**. El gestor guarda el progreso antes de reiniciarse. La biblioteca vuelve a estar disponible cuando terminan las comprobaciones del servidor.
 
-La actualización del gestor conserva el motor en ejecución. La actualización
-del motor reinicia brevemente la API de fotos y conserva la biblioteca y los
-trabajos pendientes. Durante la operación, el gestor bloquea las operaciones
-que podrían cambiar su configuración.
+## Versión 3.1.113
+
+El gestor y el servidor de Windows incluyen la galería renovada. El esquema de la base de datos coincide con el de 3.1.97. Se verifican la biblioteca y la copia de recuperación antes de cambiar de imagen. Una operación pendiente puede continuar con su versión de origen. La actualización interrumpe el acceso unos minutos y conserva los originales y los trabajos pendientes.
+
+El instalador completo lleva el servidor incluido. Cuando actualizas desde el gestor, se comprueba y descarga el componente necesario. No hace falta mover las fotos ni instalar el ZIP del motor por separado.
 
 ## Reparar una actualización bloqueada en 3.1.96
 
