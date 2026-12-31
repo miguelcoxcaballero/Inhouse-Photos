@@ -117,12 +117,12 @@ try
   var ready = delivery.Ready(opened.AddMinutes(8), default);
   using (var mounted = Takeout.Scan(ready, default, requirePhotos: true))
   {
-    Check(mounted.Matched == 1 && mounted.Photos.Count == 2 && delivery.Unchanged(default),
+    Check(mounted.Matched == 1 && mounted.Photos.Count == 2 && !delivery.MoreParts(default),
           "Mounted Drive links metadata and ignores files from other products");
     var report = new ImportReport();
     await client.FromTakeout(mounted, report, null, default);
     Check(report.Imported == 0 && report.Duplicates == 2 && report.Failures == 0 && report.Albums == 1 &&
-          delivery.Unchanged(default), "Mounted Drive preserves originals and the album without duplicates");
+          !delivery.MoreParts(default), "Mounted Drive preserves originals and the album without duplicates");
   }
   for (int pass = 1; pass <= 2; pass++)
   {
