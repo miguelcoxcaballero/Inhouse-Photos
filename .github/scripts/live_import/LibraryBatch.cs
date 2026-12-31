@@ -8,7 +8,10 @@ internal static class LibraryBatch
 {
   const string Title = "Fin de semana 📷";
   const string Root = "Takeout/Google Fotos/" + Title + "/";
-  const long FirstTimestamp = 1577898000;
+  // Keep the synthetic album near the top of the timeline, right after
+  // today's single browser download. No fixed device date or swipe needed.
+  static readonly long FirstTimestamp =
+    new DateTimeOffset(DateTime.UtcNow.Date.AddDays(-1).AddHours(9)).ToUnixTimeSeconds();
 
   static void Check(bool ok, string name)
   {

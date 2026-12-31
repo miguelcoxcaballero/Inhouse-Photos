@@ -128,8 +128,9 @@ def gallery(tag, started, login=False):
     # The vivid green, cyan and magenta FFmpeg bars must all be visible.
     # Check the pixels, rather than assuming the UI is populated at am start.
     best = 0
-    deadline = time.monotonic() + (100 if login else 36)
+    deadline = time.monotonic() + (65 if login else 36)
     checks = 0
+    signed_in = False
     while time.monotonic() < deadline:
         png, score = capture()
         checks += 1
@@ -137,7 +138,7 @@ def gallery(tag, started, login=False):
         best = max(score, best)
         if not login and checks == 1:
             (OUT/(tag + '-first.png')).write_bytes(png)
-        if score > 1.0:
+        if score > 1.0 and (not login or signed_in):
             (OUT/(tag + '.png')).write_bytes(png)
             record(f'{tag} test pattern visible by {elapsed}ms min RGB coverage {score}% samples={checks}')
             time.sleep(2)
@@ -146,6 +147,10 @@ def gallery(tag, started, login=False):
         if (login and checks % 2 == 0) or checks % 10 == 0:
             nodes = dump()
             if not dismiss(nodes):
+                if login and any("logged in as prueba local" in label(n) for n in nodes):
+                    signed_in = True
+                    if any('select all' in label(n) for n in nodes):
+                        (OUT/'authenticated.png').write_bytes(png)
                 describe(nodes)
         time.sleep(.32)
     if not login:
