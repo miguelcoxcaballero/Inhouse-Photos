@@ -19,7 +19,13 @@ env:
   RUNTIME_SHA256: adee8af6a06023ccaca589c39ef68b7b356ab1f70c618e41757479f88f368b15
 
 jobs:
+  import:
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/verify-inhouse-windows-imports.yml
   publish:
+    needs: import
     if: github.ref == 'refs/heads/main'
     runs-on: windows-latest
     timeout-minutes: 60

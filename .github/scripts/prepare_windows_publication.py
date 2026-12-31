@@ -15,6 +15,8 @@ PUBLICATION_INPUTS = (
     "inhouse/versions.json",
     "inhouse/photos.py",
     "desktop",
+    ".github/scripts/live_import",
+    ".github/workflows/verify-inhouse-windows-imports.yml",
     "portal",
     "inhouse-oauth.lock.json",
     "vendor/inhouse-services-updater/auth",

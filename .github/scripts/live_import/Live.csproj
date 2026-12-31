@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <WindowsImportSources>../../../desktop</WindowsImportSources>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(WindowsImportSources)/PhotoMetadata.cs" />
+    <Compile Include="$(WindowsImportSources)/Takeout.cs" />
+    <Compile Include="$(WindowsImportSources)/GooglePhotos.cs" />
+    <Compile Include="$(WindowsImportSources)/ImmichImports.cs" />
+  </ItemGroup>
+</Project>
