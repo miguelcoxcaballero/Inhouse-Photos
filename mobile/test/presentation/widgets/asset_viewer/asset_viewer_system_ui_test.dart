@@ -14,6 +14,7 @@ import 'package:immich_mobile/providers/asset_viewer/asset_viewer.provider.dart'
 import 'package:immich_mobile/providers/infrastructure/timeline.provider.dart';
 
 import '../../../fixtures/asset.stub.dart';
+import '../../../test_utils/gallery_downloads.dart';
 import '../../../unit/presentation/presentation_context.dart';
 
 class _SeededAssetViewerNotifier extends AssetViewerStateNotifier {
@@ -62,6 +63,7 @@ void main() {
           assetLoader: const CodegenLoader(),
           child: ProviderScope(
             overrides: [
+              emptyDownloads(),
               ...context.overrides,
               timelineServiceProvider.overrideWithValue(_stubTimelineService()),
               assetViewerProvider.overrideWith(_SeededAssetViewerNotifier.new),
