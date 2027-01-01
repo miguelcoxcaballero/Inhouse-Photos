@@ -57,11 +57,23 @@ def viewer(png):
     return good
 
 
+def resolved(png, top):
+    # The 210 generated items plus a single browser download in this group.
+    # Measure colour in every cell, including the still-loading third row.
+    image = Image.open(BytesIO(png)).convert("RGB")
+    pixels = image.load()
+    return [any(max(pixels[x+dx,y+dy])-min(pixels[x+dx,y+dy])>74
+                for dx in (-6,-2,2,6) for dy in (-6,0,4))
+            for i in range(211)
+            for x in (round((i%48+.5)*22.5),)
+            for y in (round(top+(i//48+.5)*22.5),)]
+
+
 def test_pinch(shell, capture, record, out):
     result = shell('am', 'instrument', '-w', 'org.example.photosfixture/.Pinch', timeout=40)
     assert 'gesture=pinch-complete' in result, 'Pinch did not complete'
     record('Pinch from 830 to 62 physical pixels using Android instrumentation')
-    time.sleep(1.1)
+    time.sleep(.6)
     for trial in range(2):
         tag = 'dense-' + str(1 + trial)
         started = time.monotonic()
@@ -76,7 +88,10 @@ def test_pinch(shell, capture, record, out):
         assert found, 'No visible 48-column original test cards'
         start, end, count = found
         record(f'{tag} 48 columns, {count} sampled rows of FFmpeg cards from y={start} through {end}')
-        x, y = round((9.5 + 24*trial)*1080 / 48), start + 34
+        ready = resolved(png,start)
+        item = 48*(2+trial)+9+24*trial
+        x, y = round((item%48+.5)*22.5), start+round((item//48+.5)*22.5)
+        record(f'{tag} resolved={sum(ready)}/211, tapped cell {item}, resolved before tap={ready[item]}')
         started = time.monotonic()
         shell('input','tap',str(x),str(y))
         score = 0
@@ -96,3 +111,19 @@ def test_pinch(shell, capture, record, out):
         shell('input','keyevent','4')
         time.sleep(1.2)
     record('Returned twice from the full-screen viewer')
+
+    started=time.monotonic()
+    best=0
+    while time.monotonic()-started<35:
+        png,_=capture()
+        group=find_grid(png)
+        if group:
+            present=sum(resolved(png,group[0]))
+            if present>best:
+                best=present
+                (out/'dense-settled.png').write_bytes(png)
+                record(f'dense-settled {best}/211 visible after returning in {round(1000*(time.monotonic()-started))}ms')
+            if present>=210:
+                break
+        time.sleep(.45)
+    assert best>=210, 'Some thumbnails remained blank after 35 seconds'

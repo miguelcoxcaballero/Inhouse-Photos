@@ -187,6 +187,10 @@ namespace InhousePhotos {
     internal string Name,Folder;
     // Position in the ordered ZIP entries, before the metadata-first sort.
     internal int Entry;
+    internal bool ArchivedEntry;
+    internal PhotoSource WithContent(Func<Stream> content) {
+      var copy=(PhotoSource)MemberwiseClone();copy.Open=content;return copy;
+    }
     internal long Length;
     internal DateTimeOffset FileTime;
     internal Func<Stream> Open;
@@ -363,7 +367,7 @@ namespace InhousePhotos {
       foreach(var entry in zip.Entries) {
         cancel.ThrowIfCancellationRequested();
         if(entry.Name.Length==0)continue;
-        Add(entry.FullName,entry.Length,entry.LastWriteTime,entry.Open);
+        Add(entry.FullName,entry.Length,entry.LastWriteTime,entry.Open,true);
       }
     }
     static void Index(Dictionary<string,PhotoSource> map,string key,PhotoSource file) {
@@ -396,7 +400,7 @@ namespace InhousePhotos {
         stem=stem.Substring(0,suffix);
       return Numbered.Replace(stem+duplicate.Value,"$1$3$2");
     }
-    void Add(string relative,long length,DateTimeOffset time,Func<Stream> open) {
+    void Add(string relative,long length,DateTimeOffset time,Func<Stream> open,bool archivedEntry=false) {
       if(++entries>MaxEntries)throw new IOException("Hay demasiadas entradas. Importa los ZIP en varios lotes.");
       if(entries%250==0)progress?.Invoke(entries);
       var segments=relative.Replace('\\','/').Split('/');
@@ -413,7 +417,7 @@ namespace InhousePhotos {
       if(start>=segments.Length)return;
       var folder=string.Join("/",segments.Skip(start).Take(segments.Length-start-1)).Normalize(NormalizationForm.FormC);
       if(length<=0||(json&&length>MaxJson)){Warnings++;return;}
-      var source=new PhotoSource{Entry=entries,Name=name,Folder=folder,Length=length,FileTime=time,Open=open};
+      var source=new PhotoSource{Entry=entries,ArchivedEntry=archivedEntry,Name=name,Folder=folder,Length=length,FileTime=time,Open=open};
       if(!json) {
         photos.Add(source);
         Bytes=checked(Bytes+length);
