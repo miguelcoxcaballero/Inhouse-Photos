@@ -146,3 +146,56 @@ def test_pinch(shell, capture, record, out):
     present=sum(resolved(png,group[0]))
     record(f'dense-rested {present}/211 visible after eight more seconds')
     assert present==211, 'The gallery lost thumbnails after the last merge'
+
+
+def retry_cell(shell, capture, record, out, disconnect, reconnect):
+    # Reopen the very same photo under three conditions. Do not rely on
+    # a progress indicator: assert the grid and viewer using their pixels.
+    def picture(name):
+        png, _ = capture()
+        (out/(name+'.png')).write_bytes(png)
+        return png
+    def grid(name):
+        start = time.monotonic()
+        while time.monotonic() - start < 18:
+            png = picture(name)
+            group = find_grid(png)
+            if group and sum(resolved(png,group[0])) == 211:
+                return group[0]
+            time.sleep(.2)
+        raise AssertionError('48-column gallery did not recover: ' + name)
+    def tap(top):
+        # This asset was not opened by either of the first two trials.
+        x = str(round(23.5 * 22.5))
+        y = str(top + round(2.5 * 22.5))
+        shell('input','tap',x,y)
+    top = grid('retry-original')
+    disconnect()
+    record('retry-cell 119 TCP forwarding removed')
+    try:
+        tap(top)
+        time.sleep(.75)
+        offline = picture('retry-unplugged')
+        assert not find_grid(offline), 'Tap while disconnected stayed in grid'
+        record('retry-cell 119 disconnected viewer pattern rows=' + str(viewer(offline)))
+        shell('input','keyevent','4')
+        top = grid('retry-back')
+    finally:
+        reconnect()
+    record('retry-cell 119 forwarding restored, 211/211 visible')
+    for trial in range(2):
+        tag='retry-'+str(trial)
+        started = time.monotonic()
+        tap(top)
+        while time.monotonic() - started < 18:
+            png=picture(tag+'-opened')
+            score=viewer(png)
+            if score >= 5:
+                break
+            time.sleep(.2)
+        assert score>=5, 'Previously cancelled photo did not load again'
+        elapsed=round(1000*(time.monotonic()-started))
+        record(f'retry-cell 119 trial {trial+1} visible by {elapsed}ms with {score} wide colour rows')
+        shell('input','keyevent','4')
+        top=grid(tag+'-restored')
+    record('retry-cell 119 returned twice, 211/211 visible')

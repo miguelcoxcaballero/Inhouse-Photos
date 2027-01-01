@@ -102,6 +102,32 @@ def seek(test, name, timeout=40, minimum=1):
     raise RuntimeError('Could not find ' + name)
 
 
+def focus_endpoint():
+    # Wait until Flutter's transition and the emulator keyboard have settled.
+    # A launcher warning can dismiss the keyboard after the first tap.
+    endpoint = 'http://127.0.0.1:2283'
+    for attempt in range(4):
+        field = seek(edit, 'endpoint', timeout=18)[0]
+        if endpoint in label(field):
+            tap(seek(lambda n: label(n) == 'next', 'next', timeout=12)[0])
+            return
+        tap(field)
+        nodes = dump()
+        if dismiss(nodes) or not any(edit(n) and n.get('focused') == 'true' for n in nodes):
+            continue
+        enter(endpoint)
+        time.sleep(1)
+        nodes = dump()
+        if len([n for n in nodes if edit(n)]) >= 2:
+            return
+        if not nodes or dismiss(nodes):
+            continue
+        # The form can be loading or already have advanced by now.
+        if not any(label(n) == 'next' for n in nodes):
+            return
+    raise RuntimeError('Could not focus the endpoint field')
+
+
 def start(tag):
     started = time.monotonic()
     result = shell('am', 'start', '-S', '-W', '-n', APP + '/' + APP + '.MainActivity', timeout=50)
@@ -166,8 +192,7 @@ def exercise(port, password):
     try:
         start('before')
         tap(seek(lambda item: 'password' in label(item) and not edit(item), 'manual sign-in')[0])
-        tap(seek(edit, 'endpoint')[0])
-        enter('http://127.0.0.1:2283')
+        focus_endpoint()
         tap(seek(edit, 'email', minimum=2)[0])
         enter('test-photo@inhouse.invalid')
         fields = seek(edit, 'password', minimum=2)
@@ -200,8 +225,10 @@ def exercise(port, password):
     adb('reverse', 'tcp:2283', 'tcp:' + port)
     try:
         assert gallery('reconnected', start('reconnected')), 'No cached gallery after reconnect'
-        from dense import test_pinch
+        from dense import test_pinch, retry_cell
         test_pinch(shell, capture, record, OUT)
+        retry_cell(shell, capture, record, OUT, lambda: adb('reverse', '--remove', 'tcp:2283'),
+                   lambda: adb('reverse', 'tcp:2283', 'tcp:' + port))
         assert shell('pidof', APP) and ('Process: ' + APP + ',') not in shell('logcat', '-b', 'crash', '-d')
     finally:
         adb('reverse', '--remove', 'tcp:2283')
