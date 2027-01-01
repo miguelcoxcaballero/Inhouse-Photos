@@ -128,6 +128,7 @@ static partial class Tests {
     try {
       await TakeoutChecks(root);
       await LocalCheckTests(root);
+      await BrowserDeliveryTests(root);
       var a=Path.Combine(root,"parte-01.zip");var b=Path.Combine(root,"parte-02.zip");
       const string dir="Takeout/Google Fotos/Vacaciones/";
       Part(a,(dir+"playa(1).jpg","original bytes"),(dir+"metadata.json","{\"title\":\"Vacaciones\",\"description\":\"Marzo\"}"),

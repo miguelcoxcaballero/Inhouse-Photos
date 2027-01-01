@@ -48,15 +48,19 @@ namespace InhousePhotos {
       {"vincular.js","a6c20b7d187d7b0f14860cf07cb40427eb6a9a8771c686380d682dfb30b8b744"}
     };
     // Stock portal text shipped before the new layout (19e6b9f) and through
-    // manager 3.1.115 (388b79b). A restored PC may have lost its local receipt.
+    // manager 3.1.116 (3f0311d). A restored PC may have lost its local receipt.
     // Fingerprint each whole file. Only CRLF and the release numbers populated
     // by the manager vary across otherwise identical installations.
     static readonly Dictionary<string,string[]> PreviousPortal=new Dictionary<string,string[]>(StringComparer.Ordinal) {
-      {"index.html",new[]{"05cae2bd8b2789f931bc896d65698eab34abca38e5540c1ad95a2616c0424331",
+      {"index.html",new[]{"3fff06c975d039bc2ac2e56cedbc9935f92f4a82eca36da4f6cd42c7ec2fbc8e",
+                   "05cae2bd8b2789f931bc896d65698eab34abca38e5540c1ad95a2616c0424331",
                    "37a8d7a0a457d3865d0032e1bc8fde32052018569d80155cbd241bdcbe4b450d"}},
-      {"servidor/index.html",new[]{"ca8ba9ccf79fda2da68c40f505d313bd8f980c8641dd9afb41ae1be35021ecd3"}},
+      {"servidor/index.html",new[]{"747b9bca66d599833418f9031f8e027368cf8bf125a7f4e7c39fac0e12ead4ed",
+                   "ca8ba9ccf79fda2da68c40f505d313bd8f980c8641dd9afb41ae1be35021ecd3"}},
       {"servidor/usb.js",new[]{"4a10587d505b2b454f2a37cfa67fe905b4662d8772021cc951ef98f66b9284dc"}},
-      {"photos.js",new[]{"adf254feb93923a57c8cf42a5d966747906f2e2e911d2efde60ad2846bbc5dfd"}},
+      {"vincular.html",new[]{"473bd209bc62b151eabbf5242310e54f14569a68d701a9d001cfbe0509afbcfc"}},
+      {"photos.js",new[]{"f697f39143202eab20d150cd766ae6d8c1e019b7e0a4fe3e9a615dbefa111cd4",
+                   "adf254feb93923a57c8cf42a5d966747906f2e2e911d2efde60ad2846bbc5dfd"}},
       {"downloads.js",new[]{"9e21e6b5ba8549edc7316219f0b579b03ed75a4de0998a3e8db2b014925330c4",
                    "ff01cc779f77e92d0d3cf5f5c43b7d69bdb6b9ab9fa8e029f0e2c056b0f772cc"}},
       {"style.css",new[]{"4e01f3368c40441fd4220fbe39667a36b6cb8bf2dc54b1005820c03b3b4116f6",
@@ -77,7 +81,7 @@ namespace InhousePhotos {
       catch(DecoderFallbackException){return false;}
       if(original!=null&&Digest(Encoding.UTF8.GetBytes(text))==original)return true;
       if(known==null)return false;
-      if(relative=="index.html"||relative=="servidor/index.html") {
+      if(relative=="index.html"||relative=="servidor/index.html"||relative=="vincular.html") {
         const string version=@"[0-9]+\.[0-9]+\.[0-9]+";
         text=Regex.Replace(text,@"(data-version=""|Versión )"+version,"$1*");
         text=Regex.Replace(text,"("+Regex.Escape(Repository)+"(?:server-)?v)"+version+@"(?:-[a-zA-Z0-9._-]+)?/","$1*/");

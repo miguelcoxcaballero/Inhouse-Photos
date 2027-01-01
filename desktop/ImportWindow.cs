@@ -117,6 +117,8 @@ namespace InhousePhotos {
         else if(sampleStep=="mounted")MountedDriveGuide(null,@"G:\Mi unidad");
         else if(sampleStep=="drivepc")MountedDriveGuide();
         else if(sampleStep=="waiting")WaitingForGoogle();
+        else if(sampleStep=="inbox")BrowserControls(()=>{},()=>{});
+        else if(sampleStep=="inboxready")ShowBrowserOffer(BrowserControls(()=>{},()=>{}),3);
         else if(takeoutGuide)TakeoutGuide();else Sources();
       }
       else {
@@ -239,7 +241,7 @@ namespace InhousePhotos {
     void TakeoutGuide(string problem=null) {
       ReleaseFiles();
       Heading("Google Takeout","Descarga todos los ZIP de Google Fotos sin descomprimirlos.");
-      Choice(body,"Obtener mi copia",()=>SafeOpen(GooglePhotos.TakeoutUrl),"Link","external").Margin=new Thickness(0,0,0,18);
+      Choice(body,"Obtener mi copia",StartBrowserExport,"Link","external").Margin=new Thickness(0,0,0,18);
       body.Children.Add(Ui.Divider(new Thickness(0,6,0,20)));
       body.Children.Add(Ui.Subtitle("¿Ya los tienes?"));
       if(!string.IsNullOrEmpty(problem))body.Children.Add(Ui.Body(problem,Ui.Critical));
@@ -298,7 +300,7 @@ namespace InhousePhotos {
     void Busy(string text) {
       Heading("Importar de Google Fotos",text);
       Taskbar(TaskbarItemProgressState.Indeterminate);
-      meter.Value=0;meter.IsIndeterminate=true;
+      meter.Visibility=Visibility.Visible;meter.Value=0;meter.IsIndeterminate=true;
       body.Children.Add(meter);
       status.Text="";status.TextTrimming=TextTrimming.CharacterEllipsis;status.TextWrapping=TextWrapping.NoWrap;body.Children.Add(status);
       cancel.IsEnabled=true;cancel.Margin=new Thickness(0,20,0,0);body.Children.Add(cancel);

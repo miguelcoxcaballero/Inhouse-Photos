@@ -56,6 +56,8 @@ jobs:
           Check-Window $app '--render-drivepc-preview previews/drivepc.png'
           Check-Window $app '--render-mounted-preview previews/mounted.png'
           Check-Window $app '--render-waiting-preview previews/waiting.png'
+          Check-Window $app '--render-inbox-preview previews/inbox.png'
+          Check-Window $app '--render-inboxready-preview previews/inboxready.png'
           Check-Window $app '--render-takeout-preview previews/takeout.png'
           Check-Window $app '--render-update-preview previews/update.png'
           Check-Window $app '--render-browser-preview previews/browser.png'

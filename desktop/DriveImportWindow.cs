@@ -12,7 +12,7 @@ namespace InhousePhotos {
     void WholeLibrary() {
       ReleaseFiles();
       Heading("Toda la biblioteca","Google Takeout conserva las fechas y ubicaciones disponibles.");
-      Option("cloud","Conectar con Google","Recibir la copia en Drive",()=>{
+      Option("cloud","Conectar con Google","Desde Drive o el navegador",()=>{
         if(config==null)CheckMountedDrive();else DriveGuide();
       });
       body.Children.Add(Ui.Divider(new Thickness(64,0,4,0)));
@@ -36,21 +36,115 @@ namespace InhousePhotos {
       // path or email. A custom sync root can be on the system drive.
       var root=home==null?null:Path.GetPathRoot(home);
       var drive=root!=null&&root.Length>=2&&root[1]==':'?" ("+root.Substring(0,2)+")":"";
-      Heading("Google Drive"+drive,home==null?"Inicia sesión en Drive para ordenadores con la cuenta de Google Fotos.":
-        "En Google Takeout, elige «Añadir a Drive» y pulsa «Crear exportación».");
-      if(home==null)Choice(body,"Instalar Drive",InstallDrive,"Primary","external");
-      else Choice(body,"Crear e importar",()=>StartMounted(home,manual),"Primary","external");
-      body.Children.Add(Ui.Divider(new Thickness(0,22,0,16)));
-      if(error!=null||home==null)body.Children.Add(Ui.Secondary(error??"¿Ya tienes Drive en este PC?"));
-      var actions=new WrapPanel();body.Children.Add(actions);
-      if(home==null)Choice(actions,"Elegir Mi unidad",SelectHome,"Secondary","folder");
-      else {
+      if(home==null) {
+        Heading("Conectar con Google","Con Drive, las fotos se importan automáticamente.");
+        var connect=new WrapPanel();body.Children.Add(connect);
+        Choice(connect,"Instalar Drive",InstallDrive,"Primary","external");
+        Choice(connect,"Elegir Mi unidad",SelectHome,"Secondary","folder");
+        body.Children.Add(Ui.Divider(new Thickness(0,22,0,16)));
+        body.Children.Add(Ui.Secondary(error??"¿Prefieres descargar la copia sin instalar Drive?"));
+        Choice(body,"Usar el navegador",StartBrowserExport,"Secondary","external");
+      } else {
+        Heading("Google Drive"+drive,"En Google Takeout, elige «Añadir a Drive» y pulsa «Crear exportación».");
+        Choice(body,"Crear e importar",()=>StartMounted(home,manual),"Primary","external");
+        body.Children.Add(Ui.Divider(new Thickness(0,22,0,16)));
+        if(error!=null)body.Children.Add(Ui.Secondary(error));
+        var actions=new WrapPanel();body.Children.Add(actions);
         Choice(actions,"Usar una copia anterior",()=>PreviousExport(home,manual),"Secondary","folder");
         Choice(actions,"Cambiar unidad",SelectHome,"Link");
       }
-      var footer=new DockPanel{Margin=new Thickness(0,20,0,0),LastChildFill=false};body.Children.Add(footer);
-      DockPanel.SetDock(Choice(footer,"Volver",WholeLibrary,"Link"),Dock.Left);
-      if(config==null)DockPanel.SetDock(Choice(footer,"Conexión directa",()=>Configure(true),"Link"),Dock.Right);
+      var footer=new WrapPanel{Margin=new Thickness(0,16,0,0)};body.Children.Add(footer);
+      Choice(footer,"Volver",WholeLibrary,"Link");
+      if(home!=null)Choice(footer,"Usar el navegador",StartBrowserExport,"Link","external");
+      if(config==null)Choice(footer,"Conexión directa",()=>Configure(true),"Link");
+    }
+
+    // Only the explicit browser route observes Downloads. Google still
+    // controls sign-in, export and download. A new file cannot start an upload.
+    Button BrowserControls(Action approve,Action pick) {
+      Busy("En Takeout, pide el enlace por correo. Guarda los ZIP en Descargas.");
+      var actions=new WrapPanel();
+      body.Children.Insert(body.Children.Count-1,actions);
+      var import=Choice(actions,"Importar",approve,"Primary");
+      import.Visibility=Visibility.Collapsed;
+      Choice(actions,"Elegir ZIP",pick,"Secondary","folder");
+      Choice(actions,"Ver mis exportaciones",()=>SafeOpen("https://takeout.google.com/manage"),"Link","external");
+      status.Text="Esperando la descarga…";
+      return import;
+    }
+    void ShowBrowserOffer(Button import,int count) {
+      var ready=count>0;
+      import.Visibility=ready?Visibility.Visible:Visibility.Collapsed;
+      if(ready)Ui.SetCaption(import,"Importar "+ZipCount(count));
+      meter.Visibility=ready?Visibility.Collapsed:Visibility.Visible;
+      Taskbar(ready?TaskbarItemProgressState.Paused:TaskbarItemProgressState.Indeterminate,ready?1:0);
+      status.Text=ready?"Comprueba el total de ZIP en el correo de Google.":"Esperando la descarga…";
+    }
+    async Task<string[]> WaitForBrowser(MountedTakeout watch,DateTime until,CancellationToken token) {
+      string offered=null;
+      var quickUntil=DateTime.UtcNow.AddMinutes(1);
+      var answer=new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+      var import=BrowserControls(()=>{if(offered!=null)answer.TrySetResult(offered);},()=>answer.TrySetResult(null));
+      while(DateTime.UtcNow<until) {
+        token.ThrowIfCancellationRequested();
+        var files=await Task.Run(()=>watch.Ready(DateTime.UtcNow,token),token);
+        token.ThrowIfCancellationRequested();
+        if(!answer.Task.IsCompleted) {
+          var current=files==null?null:watch.Offer;
+          if(current!=offered) {
+            var first=offered==null;
+            offered=current;
+            ShowBrowserOffer(import,files==null?0:files.Length);
+            if(first&&offered!=null&&WindowState==WindowState.Minimized&&Owner is ServerWindow)
+              ((ServerWindow)Owner).ImportNotice("La copia de Google está lista para revisar.");
+          }
+          if(files==null)status.Text=watch.Count==0?"Esperando la descarga…":"Comprobando "+ZipCount(watch.Count)+"…";
+          // An export can take days. Poll less frequently while idle. A button
+          // click or cancellation still wakes the dialog immediately.
+          var delay=DateTime.UtcNow<quickUntil||watch.Count>0&&files==null?3000:15000;
+          await Task.WhenAny(answer.Task,Task.Delay(delay,token));
+        }
+        token.ThrowIfCancellationRequested();
+        if(!answer.Task.IsCompleted)continue;
+        var chosen=await answer.Task;
+        if(chosen==null)return null;
+        import.IsEnabled=false;
+        var confirmed=await Task.Run(()=>watch.ConfirmBrowser(chosen,DateTime.UtcNow,token),token);
+        if(confirmed!=null)return confirmed;
+        // An additional ZIP may arrive between the last poll and the click.
+        // Never extend a browser batch without showing the revised count.
+        offered=null;ShowBrowserOffer(import,0);import.IsEnabled=true;
+        answer=new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+      }
+      throw new StopImport("Cuando termine la descarga, pulsa «Buscar en Descargas».");
+    }
+    async void StartBrowserExport() {
+      bool manual=false;
+      string endpoint=prefs.LocalEndpoint;
+      await Run("Preparando la descarga…",async token=>{
+        using(var library=Client()) {
+          await library.VerifyAccount(token);
+          var watch=await Task.Run(()=>MountedTakeout.Browser(DownloadsDirectory(),DateTime.UtcNow,token),token);
+          token.ThrowIfCancellationRequested();
+          Open(GooglePhotos.TakeoutUrl);
+          var until=DateTime.UtcNow.AddDays(7);
+          var transfer=new ImmichImports.DriveTransfer(library);
+          Func<Task<bool>> more=()=>Task.Run(()=>watch.MoreParts(token),token);
+          while(true) {
+            var paths=await WaitForBrowser(watch,until,token);
+            token.ThrowIfCancellationRequested();
+            if(paths==null){manual=true;return;}
+            Busy("Ordenando tus fotos…");
+            using(var photos=await Task.Run(()=>Takeout.Scan(paths,token,n=>Progress(n,0,"Leyendo fechas y álbumes"),true),token)) {
+              if(!await SaveFromDrive(library,photos,endpoint,token,transfer,more))continue;
+            }
+            if(await more())continue;
+            DriveResult(paths.Length);
+            return;
+          }
+        }
+      });
+      if(manual&&operation==null){TakeoutGuide();PickZip();}
     }
     async void SelectHome() {
       string selected=FolderPicker.Choose(this,"Google Drive → Mi unidad",false);
@@ -148,7 +242,9 @@ namespace InhousePhotos {
       var actions=new WrapPanel{Margin=new Thickness(0,16,0,0)};body.Children.Add(actions);
       Choice(actions,"Continuar con Google",StartDrive,"Primary","external");
       Choice(actions,"Volver",WholeLibrary,"Link");
-      Choice(body,"Usar Drive para ordenadores",CheckMountedDrive,"Link").Margin=new Thickness(0,24,0,0);
+      var options=new WrapPanel{Margin=new Thickness(0,18,0,0)};body.Children.Add(options);
+      Choice(options,"Usar Drive para ordenadores",CheckMountedDrive,"Link");
+      Choice(options,"Usar el navegador",StartBrowserExport,"Link","external");
     }
 
     async Task<bool> AskDrive(string heading,string detail,string approve,string alternate,CancellationToken token) {
