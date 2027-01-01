@@ -75,7 +75,7 @@ class ImageWrapper extends StatefulWidget {
   final int index;
 
   @override
-  createState() => _ImageWrapperState();
+  State<ImageWrapper> createState() => _ImageWrapperState();
 }
 
 class _ImageWrapperState extends State<ImageWrapper> {
@@ -121,7 +121,7 @@ class _ImageWrapperState extends State<ImageWrapper> {
 
   // retrieve image from the provider
   void _resolveImage() {
-    final ImageStream newStream = widget.imageProvider.resolve(const ImageConfiguration());
+    final ImageStream newStream = widget.imageProvider.resolve(ImageConfiguration.empty);
     _updateSourceStream(newStream);
   }
 
@@ -148,7 +148,7 @@ class _ImageWrapperState extends State<ImageWrapper> {
         return;
       }
 
-      setupCB() {
+      void setupCB() {
         _imageSize = size;
         _loading = false;
 

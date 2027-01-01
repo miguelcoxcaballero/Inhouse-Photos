@@ -89,7 +89,7 @@ void main() {
             appBar: const SliverToBoxAdapter(child: SizedBox.shrink()),
             topSliverWidget: SliverToBoxAdapter(
               child: Consumer(
-                builder: (_, ref, __) {
+                builder: (_, ref, _) {
                   columns = ref.watch(timelineArgsProvider).columnCount;
                   zooming = ref.watch(timelineStateProvider).isZooming;
                   return const SizedBox(height: 300);

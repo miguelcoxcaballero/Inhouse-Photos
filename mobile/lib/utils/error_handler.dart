@@ -5,7 +5,6 @@ import 'package:immich_mobile/generated/translations.g.dart';
 import 'package:immich_mobile/utils/debug_print.dart';
 import 'package:immich_ui/immich_ui.dart';
 import 'package:openapi/api.dart';
-// ignore: depend_on_referenced_packages
 import 'package:stack_trace/stack_trace.dart';
 
 void handleError(Object error, {StackTrace? stack, String? description}) {
@@ -24,7 +23,7 @@ void handleError(Object error, {StackTrace? stack, String? description}) {
   );
 
   final String message;
-  if (serverErrorMessage(error) case String serverMessage) {
+  if (serverErrorMessage(error) case final String serverMessage) {
     message = serverMessage;
   } else if (isConnectionError(error)) {
     message = StaticTranslations.instance.login_form_server_error;

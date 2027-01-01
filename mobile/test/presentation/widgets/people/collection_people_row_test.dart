@@ -2,8 +2,8 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:immich_mobile/data/store.dart' as app;
 import 'package:immich_mobile/presentation/widgets/people/collection_people_row.widget.dart';
-import 'package:immich_mobile/providers/infrastructure/people.provider.dart';
 
 import '../../../widget_tester_extensions.dart';
 
@@ -29,7 +29,7 @@ void main() {
           child: const Scaffold(body: CollectionPeopleRow(showNames: true)),
         ),
       ),
-      overrides: [driftGetAllPeopleProvider.overrideWith((ref) async => [])],
+      overrides: [app.Store.people.all().overrideWith((ref) => Stream.value([]))],
     );
     expect(tester.getSize(find.byType(CollectionPeopleRow)).height, greaterThan(96));
     expect(tester.takeException(), isNull);

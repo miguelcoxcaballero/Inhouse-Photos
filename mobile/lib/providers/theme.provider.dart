@@ -8,10 +8,7 @@ import 'package:immich_mobile/theme/theme_data.dart';
 final immichThemeProvider = StateProvider<ImmichTheme>((ref) {
   final themeConfig = ref.watch(appConfigProvider.select((config) => config.theme));
 
-  final ImmichTheme? dynamicTheme = DynamicTheme.theme;
-  final currentTheme = (themeConfig.dynamicTheme && dynamicTheme != null)
-      ? dynamicTheme
-      : themeConfig.primaryColor.themeOfPreset;
-
+  final dynamicTheme = themeConfig.dynamicTheme ? DynamicTheme.theme : null;
+  final currentTheme = dynamicTheme ?? themeConfig.primaryColor.themeOfPreset;
   return themeConfig.colorfulInterface ? currentTheme : decolorizeSurfaces(theme: currentTheme);
 });

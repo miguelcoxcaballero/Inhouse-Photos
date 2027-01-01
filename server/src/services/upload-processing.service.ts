@@ -1,11 +1,11 @@
 import { Injectable } from '@nestjs/common';
-import { OnEvent } from 'src/decorators';
-import { ImmichWorker, JobName, JobStatus, QueueName } from 'src/enum';
-import { ArgOf, ArgsOf } from 'src/repositories/event.repository';
-import { UploadProcessingJob } from 'src/schema/tables/asset-upload-processing.table';
-import { BaseService } from 'src/services/base.service';
-import { JobItem } from 'src/types';
-import { handlePromiseError } from 'src/utils/misc';
+import type { ArgOf, ArgsOf } from 'src/repositories/event.repository.js';
+import type { UploadProcessingJob } from 'src/schema/tables/asset-upload-processing.table.js';
+import type { JobItem } from 'src/types.js';
+import { OnEvent } from 'src/decorators.js';
+import { ImmichWorker, JobName, JobStatus, QueueName } from 'src/enum.js';
+import { BaseService } from 'src/services/base.service.js';
+import { handlePromiseError } from 'src/utils/misc.js';
 
 const RECOVERY_CRON = 'durable-upload-processing';
 const REDIS_WINDOW = 100;

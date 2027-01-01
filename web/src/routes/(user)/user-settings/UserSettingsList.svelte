@@ -29,7 +29,7 @@
   import ChangePasswordSettings from './ChangePasswordSettings.svelte';
   import DeviceList from './DeviceList.svelte';
   import OauthSettings from './OauthSettings.svelte';
-  import PartnerSettings from './PartnerSettings.svelte';
+  import SharingSettings from './SharingSettings.svelte';
   import UserApiKeyList from './UserApiKeyList.svelte';
   import UserProfileSettings from './UserProfileSettings.svelte';
 
@@ -125,15 +125,6 @@
   subtitle={$t('change_your_password')}
 >
   <ChangePasswordSettings />
-</SettingAccordion>
-
-<SettingAccordion
-  icon={mdiAccountGroupOutline}
-  key="partner-sharing"
-  title={$t('partner_sharing')}
-  subtitle={$t('manage_sharing_with_partners')}
->
-  <PartnerSettings />
 </SettingAccordion>
 
 <SettingAccordion

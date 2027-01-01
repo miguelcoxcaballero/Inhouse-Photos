@@ -378,7 +378,11 @@ class _ServerUpdatesSettingsState extends State<ServerUpdatesSettings> with Widg
     final token = _token;
     final epoch = _epoch;
     await _refresh();
-    if (endpoint == null || token == null || !_sameSession(endpoint, token, epoch) || _authenticationError) {
+    if (!mounted ||
+        endpoint == null ||
+        token == null ||
+        !_sameSession(endpoint, token, epoch) ||
+        _authenticationError) {
       return;
     }
     if (_localRepair && !_active && _status?.busy != true && !widget.busy) {

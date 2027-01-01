@@ -1,6 +1,8 @@
 import { Body, Container, Font, Head, Hr, Html, Preview, Section, Tailwind, Text } from '@react-email/components';
 import * as React from 'react';
-import { ImmichFooter } from 'src/emails/components/footer.template';
+// @ts-expect-error This preset currently ships without TypeScript declarations.
+import tailwindPresetEmail from 'tailwindcss-preset-email';
+import { ImmichFooter } from 'src/emails/components/footer.template.js';
 
 interface ImmichLayoutProps {
   children: React.ReactNode;
@@ -11,8 +13,7 @@ export const ImmichLayout = ({ children, preview }: ImmichLayoutProps) => (
   <Html>
     <Tailwind
       config={{
-        // eslint-disable-next-line @typescript-eslint/no-require-imports, unicorn/prefer-module
-        presets: [require('tailwindcss-preset-email')],
+        presets: [tailwindPresetEmail],
         theme: {
           extend: {
             colors: {
