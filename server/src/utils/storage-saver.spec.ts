@@ -1,4 +1,4 @@
-import { getStorageSaverResources, getStorageSaverVideoPreset } from 'src/utils/storage-saver';
+import { getStorageSaverResources, getStorageSaverVideoPreset } from 'src/utils/storage-saver.js';
 
 describe('Storage Saver resource budgets', () => {
   const GiB = 1024 ** 3;

@@ -6,7 +6,7 @@ import 'package:immich_mobile/providers/infrastructure/db.provider.dart';
 import 'package:immich_mobile/providers/infrastructure/timeline.provider.dart';
 import 'package:immich_mobile/providers/user.provider.dart';
 
-final mapRepositoryProvider = Provider<DriftMapRepository>((ref) => DriftMapRepository(ref.watch(driftProvider)));
+final mapRepositoryProvider = Provider<MapRepository>((ref) => MapRepository(ref.watch(driftProvider)));
 
 final mapServiceProvider = Provider<MapService>((ref) {
   final user = ref.watch(currentUserProvider);

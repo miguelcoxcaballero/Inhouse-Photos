@@ -1,15 +1,15 @@
 import { Reflector } from '@nestjs/core';
 import { createHash } from 'node:crypto';
 import { PassThrough, Writable } from 'node:stream';
-import { UploadFieldName } from 'src/dtos/asset-media.dto';
-import { AuthRequest } from 'src/middleware/auth.guard';
-import { FileUploadInterceptor } from 'src/middleware/file-upload.interceptor';
-import { LoggingRepository } from 'src/repositories/logging.repository';
-import { StorageRepository } from 'src/repositories/storage.repository';
-import { AssetMediaService } from 'src/services/asset-media.service';
-import { ImmichFile } from 'src/types';
-import { authStub } from 'test/fixtures/auth.stub';
-import { automock, mockBaseService } from 'test/utils';
+import { UploadFieldName } from 'src/dtos/asset-media.dto.js';
+import { AuthRequest } from 'src/middleware/auth.guard.js';
+import { FileUploadInterceptor } from 'src/middleware/file-upload.interceptor.js';
+import { LoggingRepository } from 'src/repositories/logging.repository.js';
+import { StorageRepository } from 'src/repositories/storage.repository.js';
+import { AssetMediaService } from 'src/services/asset-media.service.js';
+import { ImmichFile } from 'src/types.js';
+import { authStub } from 'test/fixtures/auth.stub.js';
+import { automock, mockBaseService } from 'test/utils.js';
 
 describe(FileUploadInterceptor.name, () => {
   const logger = automock(LoggingRepository, { strict: false });

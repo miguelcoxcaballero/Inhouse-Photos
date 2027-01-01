@@ -11,12 +11,29 @@ import 'package:immich_mobile/presentation/widgets/images/remote_image_provider.
 import 'package:immich_mobile/presentation/widgets/timeline/constants.dart';
 import 'package:logging/logging.dart';
 
-abstract class CancellableImageProvider<T extends Object> extends ImageProvider<T> {
-  void cancel();
-}
+/// Providers are reusable cache keys. Each resolution needs its own
+/// cancellable request, including when a cached key is reused after a tap.
+class ImageLoader {
+  static final _log = Logger('ImageLoader');
+  final ImageProvider key;
 
-mixin CancellableImageProviderMixin<T extends Object> on CancellableImageProvider<T> {
-  static final _log = Logger('CancellableImageProviderMixin');
+  // A retry can already be in the cache while the previous widget is
+  // detaching. Only the newest request may evict that cache entry.
+  static final _active = <ImageProvider, ImageLoader>{};
+
+  ImageLoader(this.key) {
+    _active[key] = this;
+  }
+
+  void _release({required bool evict}) {
+    if (!identical(_active[key], this)) {
+      return;
+    }
+    _active.remove(key);
+    if (evict) {
+      PaintingBinding.instance.imageCache.evict(key);
+    }
+  }
 
   bool isCancelled = false;
   bool isFinished = false;
@@ -24,7 +41,7 @@ mixin CancellableImageProviderMixin<T extends Object> on CancellableImageProvide
   // A zoomed-out grid uses an atlas, not individual cached 320px
   // thumbnails. Do not start (or wait for) another thumbnail request before
   // the user-requested image. Reuse only an already decoded frame.
-  ImageInfo? getInitialImage(CancellableImageProvider provider) {
+  ImageInfo? getInitialImage(ImageProvider provider) {
     final status = PaintingBinding.instance.imageCache.statusForKey(provider);
     if (status.pending || (!status.keepAlive && !status.live)) {
       return null;
@@ -86,6 +103,7 @@ mixin CancellableImageProviderMixin<T extends Object> on CancellableImageProvide
       return;
     }
 
+    this.request = request;
     try {
       final image = await _bounded(request, request.load(decode), isFinal, (image) => image.dispose());
       if (!isCancelled && isFinal && image == null) {
@@ -96,6 +114,9 @@ mixin CancellableImageProviderMixin<T extends Object> on CancellableImageProvide
         return;
       }
       isFinished = isFinal;
+      if (isFinal) {
+        _release(evict: false);
+      }
       yield image;
     } catch (e, stack) {
       if (isCancelled) {
@@ -103,7 +124,7 @@ mixin CancellableImageProviderMixin<T extends Object> on CancellableImageProvide
       }
       if (isFinal) {
         isFinished = true;
-        PaintingBinding.instance.imageCache.evict(this);
+        _release(evict: true);
         rethrow;
       }
       _log.warning('Non-fatal image load error', e, stack);
@@ -118,6 +139,7 @@ mixin CancellableImageProviderMixin<T extends Object> on CancellableImageProvide
       return null;
     }
 
+    this.request = request;
     try {
       final codec = await _bounded(request, request.loadCodec(), isFinal, (codec) => codec.dispose());
       if (!isCancelled && isFinal && codec == null) {
@@ -128,11 +150,17 @@ mixin CancellableImageProviderMixin<T extends Object> on CancellableImageProvide
         return null;
       }
       isFinished = isFinal;
+      if (isFinal) {
+        _release(evict: false);
+      }
       return codec;
     } catch (e) {
+      if (isCancelled) {
+        return null;
+      }
       if (isFinal) {
         isFinished = true;
-        PaintingBinding.instance.imageCache.evict(this);
+        _release(evict: true);
         rethrow;
       }
       return null;
@@ -141,20 +169,17 @@ mixin CancellableImageProviderMixin<T extends Object> on CancellableImageProvide
     }
   }
 
-  @override
   void cancel() {
+    if (isCancelled || isFinished) {
+      return;
+    }
     isCancelled = true;
     _stopWaiting?.call();
-    final hasActiveWork = !isFinished;
-
+    _release(evict: true);
     final request = this.request;
     if (request != null) {
       this.request = null;
       request.cancel();
-    }
-
-    if (hasActiveWork) {
-      PaintingBinding.instance.imageCache.evict(this);
     }
   }
 }
@@ -164,6 +189,7 @@ ImageProvider getFullImageProvider(
   Size size = const Size(1080, 1920),
   bool edited = true,
   String? localFilePath,
+  Size? remoteThumbnailSize,
 }) {
   // Create new provider and cache it
   final ImageProvider provider;
@@ -190,6 +216,7 @@ ImageProvider getFullImageProvider(
       assetType: asset.type,
       isAnimated: asset.isAnimatedImage,
       edited: edited,
+      thumbnailSize: remoteThumbnailSize,
     );
   }
 

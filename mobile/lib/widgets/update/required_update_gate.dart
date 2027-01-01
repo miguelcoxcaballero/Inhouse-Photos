@@ -685,7 +685,7 @@ class _RequiredUpdateGateState extends State<RequiredUpdateGate> with WidgetsBin
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              const ImmichLogo(heroTag: 'required-update-logo'),
+                              const ImmichLogo(),
                               const SizedBox(height: 20),
                               Text(
                                 heading,

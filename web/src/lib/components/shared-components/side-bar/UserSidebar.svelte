@@ -17,6 +17,8 @@
     mdiAccountOutline,
     mdiArchiveArrowDown,
     mdiArchiveArrowDownOutline,
+    mdiCards,
+    mdiCardsOutline,
     mdiFolderOutline,
     mdiHeart,
     mdiHeartOutline,

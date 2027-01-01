@@ -1,6 +1,6 @@
-import { JobName, JobStatus, QueueName } from 'src/enum';
-import { UploadProcessingService } from 'src/services/upload-processing.service';
-import { newTestService, ServiceMocks } from 'test/utils';
+import { JobName, JobStatus, QueueName } from 'src/enum.js';
+import { UploadProcessingService } from 'src/services/upload-processing.service.js';
+import { ServiceMocks, newTestService } from 'test/utils.js';
 
 const emptyCounts = { active: 0, waiting: 0, paused: 0, delayed: 0, completed: 0, failed: 0 };
 

@@ -13,7 +13,9 @@ import {
   Text,
 } from '@react-email/components';
 import * as React from 'react';
-import { ImmichFooter } from './footer.template';
+// @ts-expect-error This preset currently ships without TypeScript declarations.
+import tailwindPresetEmail from 'tailwindcss-preset-email';
+import { ImmichFooter } from 'src/emails/components/footer.template.js';
 
 interface FutoLayoutProps {
   children: React.ReactNode;
@@ -24,7 +26,7 @@ export const FutoLayout = ({ children, preview }: FutoLayoutProps) => (
   <Html>
     <Tailwind
       config={{
-        presets: [require('tailwindcss-preset-email')],
+        presets: [tailwindPresetEmail],
         theme: {
           extend: {
             colors: {

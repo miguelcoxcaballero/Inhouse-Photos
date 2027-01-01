@@ -13,10 +13,10 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:immich_mobile/constants/constants.dart';
 import 'package:immich_mobile/domain/models/asset/base_asset.model.dart';
 import 'package:immich_mobile/domain/models/timeline.model.dart';
 import 'package:immich_mobile/domain/services/timeline.service.dart';
-import 'package:immich_mobile/constants/constants.dart';
 import 'package:immich_mobile/extensions/build_context_extensions.dart';
 import 'package:immich_mobile/extensions/translate_extensions.dart';
 import 'package:immich_mobile/presentation/widgets/asset_viewer/asset_viewer.page.dart';
@@ -24,6 +24,9 @@ import 'package:immich_mobile/presentation/widgets/images/image_provider.dart';
 import 'package:immich_mobile/presentation/widgets/images/sharp_preview_cache.dart';
 import 'package:immich_mobile/presentation/widgets/images/thumbnail_tile.widget.dart';
 import 'package:immich_mobile/presentation/widgets/timeline/fixed/row.dart';
+import 'package:immich_mobile/presentation/widgets/timeline/fixed/thumbhash_cell.dart';
+import 'package:immich_mobile/presentation/widgets/timeline/fixed/thumbnail_frames.dart';
+import 'package:immich_mobile/presentation/widgets/timeline/fixed/thumbnail_window.dart';
 import 'package:immich_mobile/presentation/widgets/timeline/header.widget.dart';
 import 'package:immich_mobile/presentation/widgets/timeline/segment.model.dart';
 import 'package:immich_mobile/presentation/widgets/timeline/segment_builder.dart';
@@ -35,9 +38,6 @@ import 'package:immich_mobile/providers/infrastructure/current_album.provider.da
 import 'package:immich_mobile/providers/infrastructure/timeline.provider.dart';
 import 'package:immich_mobile/providers/timeline/multiselect.provider.dart';
 import 'package:immich_mobile/routing/router.dart';
-import 'package:immich_mobile/presentation/widgets/timeline/fixed/thumbhash_cell.dart';
-import 'package:immich_mobile/presentation/widgets/timeline/fixed/thumbnail_frames.dart';
-import 'package:immich_mobile/presentation/widgets/timeline/fixed/thumbnail_window.dart';
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
 
@@ -332,7 +332,7 @@ class _DenseDiskAtlasCache {
           // PNG read here duplicated the complete disk cache in Dart heap and was
           // the main source of OOM crashes in long year-view scrolls.
           if (identical(_reads[slot], read)) {
-            _reads.remove(slot);
+            unawaited(_reads.remove(slot));
           }
         });
     _reads[slot] = read;
@@ -362,9 +362,8 @@ class _DenseDiskAtlasCache {
         bytes.setRange(_headerBytes, bytes.length, encodedBytes);
         final temporary = File('${file.path}.${DateTime.now().microsecondsSinceEpoch}.tmp');
         await temporary.writeAsBytes(bytes, flush: false);
-        if (await file.exists()) {
-          await file.delete();
-        }
+        // Replace the previous atlas in a single rename. A failed write must
+        // leave the last rendered preview in place.
         await temporary.rename(file.path);
         DenseGridStats.diskAtlasWrites++;
       } catch (_) {
@@ -375,7 +374,7 @@ class _DenseDiskAtlasCache {
     late final Future<void> trackedWrite;
     trackedWrite = write.whenComplete(() {
       if (identical(_writes[slot], trackedWrite)) {
-        _writes.remove(slot);
+        unawaited(_writes.remove(slot));
       }
     });
     _writes[slot] = trackedWrite;
@@ -405,7 +404,7 @@ class _DenseDiskAtlasCache {
       final entries = <(File, FileStat)>[];
       var total = 0;
       for (final file in files) {
-        final stat = await file.stat();
+        final stat = await FileStat.stat(file.path);
         total += stat.size;
         entries.add((file, stat));
       }
@@ -805,7 +804,7 @@ class DenseAssetChunkStore {
     future = _loadRow(service, index: index, count: count).then(
       (assets) {
         if (identical(_rows[rowKey], future)) {
-          _rows.remove(rowKey);
+          unawaited(_rows.remove(rowKey));
           if (_revision == expectedRevision) {
             _remember(rowKey, assets);
           }
@@ -814,7 +813,7 @@ class DenseAssetChunkStore {
       },
       onError: (Object error, StackTrace stackTrace) {
         if (identical(_rows[rowKey], future)) {
-          _rows.remove(rowKey);
+          unawaited(_rows.remove(rowKey));
           _resolvedRows.remove(rowKey);
         }
         Error.throwWithStackTrace(error, stackTrace);
@@ -823,7 +822,7 @@ class DenseAssetChunkStore {
     _rows[rowKey] = future;
     while (_rows.length > _maxResidentRows) {
       final oldest = _rows.keys.first;
-      _rows.remove(oldest);
+      unawaited(_rows.remove(oldest));
     }
     return future;
   }
@@ -895,7 +894,7 @@ class DenseAssetChunkStore {
             },
             onError: (Object error, StackTrace stackTrace) {
               if (identical(_chunks[chunkStart], future)) {
-                _chunks.remove(chunkStart);
+                unawaited(_chunks.remove(chunkStart));
                 _resolvedChunks.remove(chunkStart);
               }
               Error.throwWithStackTrace(error, stackTrace);
@@ -905,7 +904,7 @@ class DenseAssetChunkStore {
     _chunks[chunkStart] = future;
     while (_chunks.length > _maxResidentChunks) {
       final oldest = _chunks.keys.first;
-      _chunks.remove(oldest);
+      unawaited(_chunks.remove(oldest));
       _resolvedChunks.remove(oldest);
     }
     return future;
@@ -1602,7 +1601,7 @@ class DenseThumbnailQueue {
       }
       _active++;
       unawaited(
-        Future<void>.sync(task).then<void>((_) {}, onError: (_, __) {}).whenComplete(() {
+        Future<void>.sync(task).then<void>((_) {}, onError: (_, _) {}).whenComplete(() {
           item.release();
           _active--;
           _drain();
@@ -3003,7 +3002,7 @@ class _DenseAssetRowState extends ConsumerState<_DenseAssetRow> {
 
   Future<ImageInfo> _resolveImage(int index, ImageProvider provider) {
     final completer = Completer<ImageInfo>();
-    final stream = provider.resolve(const ImageConfiguration());
+    final stream = provider.resolve(ImageConfiguration.empty);
     late final ImageStreamListener listener;
 
     void detach() {
@@ -3340,7 +3339,7 @@ class _DenseAssetRowPainter extends CustomPainter {
     required this.previousRects,
     required this.globalToLocalTransform,
     required Listenable repaint,
-  }) : super(repaint: Listenable.merge([repaint, if (layoutAnimation != null) layoutAnimation]));
+  }) : super(repaint: Listenable.merge([repaint, ?layoutAnimation]));
 
   int get itemCount => assetKeys.length;
 

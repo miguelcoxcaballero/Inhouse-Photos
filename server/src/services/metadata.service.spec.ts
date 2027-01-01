@@ -2,7 +2,7 @@ import { BinaryField, ExifDateTime } from 'exiftool-vendored';
 import { DateTime } from 'luxon';
 import { randomBytes } from 'node:crypto';
 import { Stats } from 'node:fs';
-import { defaults } from 'src/config';
+import { defaults } from 'src/dtos/config.dto.js';
 import {
   AssetFileType,
   AssetType,
@@ -13,16 +13,17 @@ import {
   JobName,
   JobStatus,
   SourceType,
-} from 'src/enum';
-import { ImmichTags } from 'src/repositories/metadata.repository';
-import { firstDateTime, MetadataService } from 'src/services/metadata.service';
-import { AssetFactory } from 'test/factories/asset.factory';
-import { PersonFactory } from 'test/factories/person.factory';
-import { videoInfoStub } from 'test/fixtures/media.stub';
-import { tagStub } from 'test/fixtures/tag.stub';
-import { getForMetadataExtraction, getForSidecarWrite } from 'test/mappers';
-import { factory } from 'test/small.factory';
-import { makeStream, newTestService, ServiceMocks } from 'test/utils';
+} from 'src/enum.js';
+import { ImmichTags } from 'src/repositories/metadata.repository.js';
+import { MetadataService, firstDateTime } from 'src/services/metadata.service.js';
+import { AssetFactory } from 'test/factories/asset.factory.js';
+import { PersonGroupFactory } from 'test/factories/person-group.factory.js';
+import { PersonFactory } from 'test/factories/person.factory.js';
+import { videoInfoStub } from 'test/fixtures/media.stub.js';
+import { tagStub } from 'test/fixtures/tag.stub.js';
+import { getForMetadataExtraction, getForSidecarWrite } from 'test/mappers.js';
+import { factory } from 'test/small.factory.js';
+import { ServiceMocks, makeStream, newTestService } from 'test/utils.js';
 
 const forSidecarJob = (
   asset: {
@@ -328,6 +329,17 @@ describe(MetadataService.name, () => {
       });
     });
 
+    it('should prefer the 32-bit sensitivity tags over a saturated ISO', async () => {
+      const asset = AssetFactory.create();
+      mocks.assetJob.getForMetadataExtraction.mockResolvedValue(getForMetadataExtraction(asset));
+      mockReadTags({ ISO: 65_535, RecommendedExposureIndex: 128_000 });
+
+      await sut.handleMetadataExtraction({ id: asset.id });
+      expect(mocks.asset.upsertExif).toHaveBeenCalledWith(
+        expect.objectContaining({ exif: expect.objectContaining({ iso: 128_000 }) }),
+      );
+    });
+
     it('should not delete latituide and longitude without reverse geocode', async () => {
       // regression test for issue 17511
       const asset = AssetFactory.from().exif().build();
@@ -427,9 +439,11 @@ describe(MetadataService.name, () => {
       { GPSLatitude: null, GPSLongitude: 10 },
       { GPSLatitude: 12, GPSLongitude: null },
       { GPSLatitude: '', GPSLongitude: 10 },
-      { GPSLatitude: 12, GPSLongitude: '   ' },
-      { GPSLatitude: Number.NaN, GPSLongitude: 10 },
-      { GPSLatitude: Number.POSITIVE_INFINITY, GPSLongitude: 10 },
+      { GPSLatitude: 12, GPSLongitude: ' '.repeat(3) },
+      { GPSLatitude: false, GPSLongitude: 10 },
+      { GPSLatitude: 15, GPSLongitude: [] },
+      { GPSLatitude: NaN, GPSLongitude: 10 },
+      { GPSLatitude: Infinity, GPSLongitude: 10 },
       { GPSLatitude: 91, GPSLongitude: 10 },
       { GPSLatitude: 20, GPSLongitude: -181 },
     ])('should not invent a location for invalid GPS %j', async (tags) => {
@@ -1082,7 +1096,7 @@ describe(MetadataService.name, () => {
         ISO: 100,
         LensModel: 'test lens',
         MediaGroupUUID: 'livePhoto',
-        Make: 'test-factory',
+        Make: 'test-factory.js',
         Model: "'mockel'",
         ModifyDate: ExifDateTime.fromISO(dateForTest.toISOString()),
         Orientation: 0,
@@ -1419,7 +1433,8 @@ describe(MetadataService.name, () => {
 
       mockReadTags(faceTags);
       mocks.person.getDistinctNames.mockResolvedValue([]);
-      mocks.person.createAll.mockResolvedValue([person.id]);
+      mocks.person.createGroups.mockResolvedValue([PersonGroupFactory.create({ id: person.personGroupId })]);
+      mocks.person.createAll.mockResolvedValue([person]);
       mocks.person.update.mockResolvedValue(person);
 
       await sut.handleMetadataExtraction({ id: asset.id });
@@ -1442,7 +1457,8 @@ describe(MetadataService.name, () => {
       mocks.systemMetadata.get.mockResolvedValue({ metadata: { faces: { import: true } } });
       mockReadTags(makeFaceTags({ Name: person.name }));
       mocks.person.getDistinctNames.mockResolvedValue([]);
-      mocks.person.createAll.mockResolvedValue([person.id]);
+      mocks.person.createGroups.mockResolvedValue([PersonGroupFactory.create({ id: person.personGroupId })]);
+      mocks.person.createAll.mockResolvedValue([person]);
       mocks.person.update.mockResolvedValue(person);
       await sut.handleMetadataExtraction({ id: asset.id });
       expect(mocks.assetJob.getForMetadataExtraction).toHaveBeenCalledWith(asset.id);
@@ -1453,7 +1469,7 @@ describe(MetadataService.name, () => {
           {
             id: 'random-uuid',
             assetId: asset.id,
-            personId: 'random-uuid',
+            personGroupId: 'random-uuid',
             imageHeight: 100,
             imageWidth: 1000,
             boundingBoxX1: 0,
@@ -1466,12 +1482,12 @@ describe(MetadataService.name, () => {
         [],
       );
       expect(mocks.person.updateAll).toHaveBeenCalledWith([
-        { id: 'random-uuid', ownerId: asset.ownerId, faceAssetId: 'random-uuid' },
+        { ownerId: asset.ownerId, personGroupId: 'random-uuid', faceAssetId: 'random-uuid' },
       ]);
       expect(mocks.job.queueAll).toHaveBeenCalledWith([
         {
           name: JobName.PersonGenerateThumbnail,
-          data: { id: person.id },
+          data: { ownerId: asset.ownerId, personGroupId: 'random-uuid' },
         },
       ]);
     });
@@ -1483,7 +1499,8 @@ describe(MetadataService.name, () => {
       mocks.assetJob.getForMetadataExtraction.mockResolvedValue(getForMetadataExtraction(asset));
       mocks.systemMetadata.get.mockResolvedValue({ metadata: { faces: { import: true } } });
       mockReadTags(makeFaceTags({ Name: person.name }));
-      mocks.person.getDistinctNames.mockResolvedValue([{ id: person.id, name: person.name }]);
+      mocks.person.getDistinctNames.mockResolvedValue([{ personGroupId: person.personGroupId, name: person.name }]);
+      mocks.person.createGroups.mockResolvedValue([]);
       mocks.person.createAll.mockResolvedValue([]);
       mocks.person.update.mockResolvedValue(person);
       await sut.handleMetadataExtraction({ id: asset.id });
@@ -1495,7 +1512,7 @@ describe(MetadataService.name, () => {
           {
             id: 'random-uuid',
             assetId: asset.id,
-            personId: person.id,
+            personGroupId: person.personGroupId,
             imageHeight: 100,
             imageWidth: 1000,
             boundingBoxX1: 0,
@@ -1571,7 +1588,8 @@ describe(MetadataService.name, () => {
           mocks.systemMetadata.get.mockResolvedValue({ metadata: { faces: { import: true } } });
           mockReadTags(makeFaceTags({ Name: person.name }, orientation));
           mocks.person.getDistinctNames.mockResolvedValue([]);
-          mocks.person.createAll.mockResolvedValue([person.id]);
+          mocks.person.createGroups.mockResolvedValue([PersonGroupFactory.create({ id: person.personGroupId })]);
+          mocks.person.createAll.mockResolvedValue([person]);
           mocks.person.update.mockResolvedValue(person);
           await sut.handleMetadataExtraction({ id: asset.id });
           expect(mocks.assetJob.getForMetadataExtraction).toHaveBeenCalledWith(asset.id);
@@ -1584,7 +1602,7 @@ describe(MetadataService.name, () => {
               {
                 id: 'random-uuid',
                 assetId: asset.id,
-                personId: 'random-uuid',
+                personGroupId: 'random-uuid',
                 imageWidth: imgW,
                 imageHeight: imgH,
                 boundingBoxX1: x1,
@@ -1597,12 +1615,12 @@ describe(MetadataService.name, () => {
             [],
           );
           expect(mocks.person.updateAll).toHaveBeenCalledWith([
-            { id: 'random-uuid', ownerId: asset.ownerId, faceAssetId: 'random-uuid' },
+            { ownerId: asset.ownerId, personGroupId: 'random-uuid', faceAssetId: 'random-uuid' },
           ]);
           expect(mocks.job.queueAll).toHaveBeenCalledWith([
             {
               name: JobName.PersonGenerateThumbnail,
-              data: { id: person.id },
+              data: { ownerId: asset.ownerId, personGroupId: 'random-uuid' },
             },
           ]);
         },
@@ -1931,6 +1949,18 @@ describe(MetadataService.name, () => {
       await expect(sut.handleSidecarCheck({ id: 'non-existent' })).resolves.toBeUndefined();
 
       expect(mocks.asset.update).not.toHaveBeenCalled();
+    });
+
+    it('should skip database writes if no sidecar exists or was previously recorded', async () => {
+      const asset = forSidecarJob();
+
+      mocks.assetJob.getForSidecarCheckJob.mockResolvedValue(asset);
+      mocks.storage.checkFileExists.mockResolvedValue(false);
+
+      await expect(sut.handleSidecarCheck({ id: asset.id })).resolves.toBe(JobStatus.Skipped);
+
+      expect(mocks.asset.upsertFile).not.toHaveBeenCalled();
+      expect(mocks.asset.deleteFile).not.toHaveBeenCalled();
     });
 
     it('should detect a new sidecar at .jpg.xmp', async () => {

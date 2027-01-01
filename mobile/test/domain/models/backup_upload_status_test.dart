@@ -1,13 +1,13 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:immich_mobile/providers/backup/drift_backup.provider.dart';
+import 'package:immich_mobile/providers/backup/backup.provider.dart';
 
-DriftUploadStatus status({
+UploadStatus status({
   double upload = 0,
   double compression = 0,
   bool compressionExpected = true,
   bool uploadStarted = true,
   bool failed = false,
-}) => DriftUploadStatus(
+}) => UploadStatus(
   taskId: 'asset',
   filename: 'photo.jpg',
   preparationProgress: compression,

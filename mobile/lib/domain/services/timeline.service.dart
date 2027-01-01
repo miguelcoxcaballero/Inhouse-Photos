@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:immich_mobile/constants/constants.dart';
 import 'package:immich_mobile/domain/models/asset/base_asset.model.dart';
 import 'package:immich_mobile/domain/models/events.model.dart';
+import 'package:immich_mobile/domain/models/map.model.dart';
 import 'package:immich_mobile/domain/models/timeline.model.dart';
 import 'package:immich_mobile/domain/utils/event_stream.dart';
 import 'package:immich_mobile/infrastructure/repositories/settings.repository.dart';
@@ -67,7 +68,7 @@ enum TimelineOrigin {
 }
 
 class TimelineFactory {
-  final DriftTimelineRepository _timelineRepository;
+  final TimelineRepository _timelineRepository;
   final SettingsRepository _settingsRepository;
 
   const TimelineFactory({required this._timelineRepository, required this._settingsRepository});
@@ -124,8 +125,8 @@ class TimelineFactory {
 
   TimelineService place(String place) => _timeline(_timelineRepository.place(place, groupBy));
 
-  TimelineService person(String userId, String personId) =>
-      _timeline(_timelineRepository.person(userId, personId, groupBy));
+  TimelineService person(List<String> userIds, String personId) =>
+      _timeline(_timelineRepository.person(userIds, personId, groupBy));
 
   TimelineService fromAssets(List<BaseAsset> assets, TimelineOrigin type) =>
       _timeline(_timelineRepository.fromAssets(assets, type));
@@ -138,6 +139,12 @@ class TimelineFactory {
 
   TimelineService map(List<String> userIds, TimelineMapOptions options) =>
       _timeline(_timelineRepository.map(userIds, options, groupBy));
+
+  TimelineService geographicMap(
+    List<String> userIds,
+    TimelineMapOptions Function() currentOptions,
+    Stream<TimelineMapOptions> optionsStream,
+  ) => _timeline(_timelineRepository.geographicMap(userIds, currentOptions, optionsStream, groupBy));
 }
 
 class TimelineService {
@@ -442,7 +449,7 @@ class TimelineService {
     if (!hasRange(index, count)) {
       throw RangeError('TimelineService::getAssets Index out of range');
     }
-    int start = index - _bufferOffset;
+    final int start = index - _bufferOffset;
     return _buffer.slice(start, start + count);
   }
 
@@ -450,15 +457,6 @@ class TimelineService {
   Future<void> preloadAssets(int index) => _mutex.run(() => _loadAssets(index, math.min(5, _totalAssets - index)));
 
   BaseAsset getRandomAsset() => _buffer.elementAt(math.Random().nextInt(_buffer.length));
-
-  BaseAsset getAsset(int index) {
-    if (!hasRange(index, 1)) {
-      throw RangeError(
-        'TimelineService::getAsset Index $index not in buffer range [$_bufferOffset, ${_bufferOffset + _buffer.length})',
-      );
-    }
-    return _buffer.elementAt(index - _bufferOffset);
-  }
 
   /// Gets an asset at the given index, automatically loading the buffer if needed.
   /// This is an async version that can handle out-of-range indices by loading the appropriate buffer.

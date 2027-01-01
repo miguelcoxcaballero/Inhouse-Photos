@@ -1,11 +1,11 @@
 import { BadRequestException, ForbiddenException, HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { timingSafeEqual } from 'node:crypto';
-import { AuthDto, LoginResponseDto, mapLoginResponse } from 'src/dtos/auth.dto';
-import { PairingClaimResponseDto, PairingStartResponseDto, PairingStatusResponseDto } from 'src/dtos/pairing.dto';
-import { CryptoRepository } from 'src/repositories/crypto.repository';
-import { SessionRepository } from 'src/repositories/session.repository';
-import { UserRepository } from 'src/repositories/user.repository';
-import { LoginDetails } from 'src/services/auth.service';
+import { AuthDto, LoginResponseDto, mapLoginResponse } from 'src/dtos/auth.dto.js';
+import { PairingClaimResponseDto, PairingStartResponseDto, PairingStatusResponseDto } from 'src/dtos/pairing.dto.js';
+import { CryptoRepository } from 'src/repositories/crypto.repository.js';
+import { SessionRepository } from 'src/repositories/session.repository.js';
+import { UserRepository } from 'src/repositories/user.repository.js';
+import { LoginDetails } from 'src/services/auth.service.js';
 
 type PairingStatus = PairingStatusResponseDto['status'];
 
