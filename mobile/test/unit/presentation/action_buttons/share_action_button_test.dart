@@ -1,13 +1,10 @@
 import 'dart:async';
 
-import 'package:drift/drift.dart';
-import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:immich_mobile/constants/enums.dart';
 import 'package:immich_mobile/domain/models/asset/base_asset.model.dart';
 import 'package:immich_mobile/domain/models/settings_key.dart';
-import 'package:immich_mobile/infrastructure/repositories/db.repository.dart';
 import 'package:immich_mobile/infrastructure/repositories/settings.repository.dart';
 import 'package:immich_mobile/presentation/widgets/action_buttons/base_action_button.widget.dart';
 import 'package:immich_mobile/presentation/widgets/action_buttons/share_action_button.widget.dart';
@@ -48,11 +45,6 @@ class _FakeAssetViewerNotifier extends AssetViewerStateNotifier {
 void main() {
   late PresentationContext context;
   late _RecordingActionNotifier actionNotifier;
-
-  setUpAll(() async {
-    final db = Drift(DatabaseConnection(NativeDatabase.memory(), closeStreamsSynchronously: true));
-    await SettingsRepository.ensureInitialized(db);
-  });
 
   setUp(() async {
     context = await PresentationContext.create();

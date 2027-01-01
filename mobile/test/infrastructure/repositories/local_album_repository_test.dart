@@ -17,6 +17,8 @@ void main() {
     mediumFactory = MediumFactory(db);
   });
 
+  tearDown(() => db.close());
+
   group('getAll', () {
     test('sorts albums by backupSelection & isIosSharedAlbum', () async {
       final localAlbumRepo = mediumFactory.getRepository<DriftLocalAlbumRepository>();
