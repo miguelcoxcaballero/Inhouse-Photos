@@ -341,32 +341,37 @@ class ImmichAppState extends ConsumerState<ImmichApp> with WidgetsBindingObserve
 
     return ProviderScope(
       overrides: [localeProvider.overrideWithValue(context.locale)],
-      child: MaterialApp.router(
-        title: 'Inhouse Photos',
-        debugShowCheckedModeBanner: true,
-        scaffoldMessengerKey: scaffoldMessengerKey,
-        localizationsDelegates: context.localizationDelegates,
-        supportedLocales: context.supportedLocales,
-        locale: context.locale,
-        themeMode: ref.watch(appConfigProvider.select((config) => config.theme.mode)),
-        darkTheme: getThemeData(colorScheme: immichTheme.dark, locale: context.locale),
-        theme: getThemeData(colorScheme: immichTheme.light, locale: context.locale),
-        builder: (context, child) => ImmichTranslationProvider(
-          translations: ImmichTranslations(
-            submit: "submit".t(context: context),
-            password: "password".t(context: context),
+      child: LaunchHandoff(
+        child: MaterialApp.router(
+          title: 'Inhouse Photos',
+          debugShowCheckedModeBanner: true,
+          scaffoldMessengerKey: scaffoldMessengerKey,
+          localizationsDelegates: context.localizationDelegates,
+          supportedLocales: context.supportedLocales,
+          locale: context.locale,
+          themeMode: ref.watch(appConfigProvider.select((config) => config.theme.mode)),
+          darkTheme: getThemeData(colorScheme: immichTheme.dark, locale: context.locale),
+          theme: getThemeData(colorScheme: immichTheme.light, locale: context.locale),
+          builder: (context, child) => LaunchHandoff.localized(
+            context,
+            ImmichTranslationProvider(
+              translations: ImmichTranslations(
+                submit: "submit".t(context: context),
+                password: "password".t(context: context),
+              ),
+              child: ImmichThemeProvider(
+                colorScheme: context.colorScheme,
+                // Android uses the canonical Inhouse services updater host (optional A/B).
+                // Edit inhouse-services-updater first and sync all apps; B needs explicit user request.
+                child: Platform.isAndroid ? child! : RequiredUpdateGate(child: child!),
+              ),
+            ),
           ),
-          child: ImmichThemeProvider(
-            colorScheme: context.colorScheme,
-            // Android uses the canonical Inhouse services updater host (optional A/B).
-            // Edit inhouse-services-updater first and sync all apps; B needs explicit user request.
-            child: Platform.isAndroid ? child! : RequiredUpdateGate(child: child!),
+          routerConfig: photoRouterConfig(
+            router,
+            deepLinkBuilder: _deepLinkBuilder,
+            navigatorObservers: () => [AppNavigationObserver(ref: ref)],
           ),
-        ),
-        routerConfig: photoRouterConfig(
-          router,
-          deepLinkBuilder: _deepLinkBuilder,
-          navigatorObservers: () => [AppNavigationObserver(ref: ref)],
         ),
       ),
     );
