@@ -1994,7 +1994,6 @@ class _DenseAssetRowState extends ConsumerState<_DenseAssetRow> {
     _deferHighResolution = ref.read(timelineStateProvider).isInteracting;
     ref.listenManual(timelineStateProvider.select((state) => state.isInteracting), (_, moving) {
       _deferHighResolution = moving;
-      _trace('moving');
       if (moving) {
         _thumbnailFrames.cancel(this);
       } else if (mounted && !_persistentExact && _assets != null) {
@@ -2108,7 +2107,6 @@ class _DenseAssetRowState extends ConsumerState<_DenseAssetRow> {
   /// build always follows, so the synchronous cache hits deliberately avoid
   /// `setState` and repaint through the painter's listenable instead.
   void _resetPanel() {
-    _trace('reset');
     final wasComplete = _persistentExact;
     _unsubscribeFromImages(preserveAtlas: true);
     final generation = _generation;
@@ -2390,13 +2388,7 @@ class _DenseAssetRowState extends ConsumerState<_DenseAssetRow> {
     });
   }
 
-  void _trace(String phase) {
-    if(widget.columnCount == 48 && widget.itemCount >= 100) {
-      print('GRIDTRACE $phase $_generation $_actualWorkGeneration ${_mergedIndexes.length} $_readyCount ${_pendingIndexes.length} ${_atlasBuilding?1:0} ${_deferHighResolution?1:0} ${_persistentExact?1:0}');
-    }
-  }
   void _fillWindow(int targetGeneration) {
-    _trace('fill');
     final assets = _assets;
     if (_persistentExact || assets == null || assets.isEmpty) {
       return;
@@ -2512,7 +2504,6 @@ class _DenseAssetRowState extends ConsumerState<_DenseAssetRow> {
     final backoff = _upgradeRetryDelay * (1 << _upgradeAttempts.clamp(0, 4));
     _upgradeRetryTimer = Timer(backoff > _maxUpgradeRetryDelay ? _maxUpgradeRetryDelay : backoff, () {
       _upgradeRetryTimer = null;
-      _trace('retry');
       if (!mounted || _persistentExact) {
         return;
       }
@@ -2718,7 +2709,6 @@ class _DenseAssetRowState extends ConsumerState<_DenseAssetRow> {
     } on _DenseLoadCancelled {
       return;
     } catch (_) {
-      _trace('failed');
       // The ThumbHash already painted in the base atlas remains the fallback;
       // the retry pass picks this cell up again once the panel settles.
       return;
@@ -2927,7 +2917,6 @@ class _DenseAssetRowState extends ConsumerState<_DenseAssetRow> {
       // eight could do the same.
       _upgradeAttempts = 0;
     }
-    _trace('merged');
     final isComplete = _pendingIndexes.isEmpty && _allMerged;
     setState(() {
       _replaceAtlas(atlas, signature: isComplete ? _contentSignature : _provisionalSignature, cellPixels: targetPixels);

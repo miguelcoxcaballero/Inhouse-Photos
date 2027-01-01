@@ -52,7 +52,8 @@ jobs:
       - name: Build a local emulator preview
         working-directory: mobile
         run: |
-          flutter build apk --debug --target-platform android-x64 --no-pub
+          test ! -e android/key.jks
+          flutter build apk --release --target-platform android-x64 --build-number 7171 --build-name 3.1.113 --no-pub
           df -h "$RUNNER_TEMP"
       - name: Generate video and photo fixtures with the system FFmpeg package
         run: |

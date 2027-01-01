@@ -28,12 +28,14 @@ import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 
 class MainActivity : FlutterFragmentActivity() {
+  init { android.util.Log.i("IHActivity", "IH_CLOCK " + System.currentTimeMillis() + " activity") }
   private var updateInstaller: UpdateInstaller? = null
   private val servicesUpdates by lazy { com.inhouse.services.updater.NativeUpdates(applicationContext) }
   override fun onResume() { super.onResume(); servicesUpdates.onResumed(this) }
   override fun onPause() { servicesUpdates.onPaused(this); super.onPause() }
 
   override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+    android.util.Log.i("IHActivity", "IH_CLOCK " + System.currentTimeMillis() + " engine")
     super.configureFlutterEngine(flutterEngine)
     registerPlugins(this, flutterEngine)
     updateInstaller = UpdateInstaller(this, flutterEngine.dartExecutor.binaryMessenger)

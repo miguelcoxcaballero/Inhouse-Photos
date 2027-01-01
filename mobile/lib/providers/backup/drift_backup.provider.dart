@@ -10,6 +10,7 @@ import 'package:immich_mobile/domain/models/album/local_album.model.dart';
 import 'package:immich_mobile/domain/models/asset/base_asset.model.dart';
 import 'package:immich_mobile/domain/models/events.model.dart';
 import 'package:immich_mobile/domain/utils/event_stream.dart';
+import 'package:immich_mobile/extensions/translate_extensions.dart';
 import 'package:immich_mobile/infrastructure/repositories/local_asset.repository.dart';
 import 'package:immich_mobile/infrastructure/repositories/remote_asset.repository.dart';
 import 'package:immich_mobile/infrastructure/repositories/settings.repository.dart';
@@ -271,7 +272,10 @@ class DriftBackupNotifier extends StateNotifier<DriftBackupState> {
   final SettingsRepository _settingsRepository;
   Completer<void>? _cancelToken;
   Future<void>? _activeForegroundBackup;
-  bool _restartForegroundBackup = false;
+  String? _nextBackupUser;
+  int _pass = 0;
+  String? _countUser;
+  Future<void>? _pendingCountRead;
   late final StreamSubscription<ServerCompressionProgressEvent> _compressionSubscription;
   final Map<String, String> _remoteToLocalAssetIds = {};
   final Map<String, ServerCompressionProgressEvent> _pendingCompressionEvents = {};
@@ -299,6 +303,7 @@ class DriftBackupNotifier extends StateNotifier<DriftBackupState> {
 
   @override
   void dispose() {
+    _endPass();
     _progressFlushTimer?.cancel();
     _progressFlushTimer = null;
     _pendingProgress.clear();
@@ -343,23 +348,37 @@ class DriftBackupNotifier extends StateNotifier<DriftBackupState> {
     }
   }
 
-  Future<void> getBackupStatus(String userId) async {
+  Future<void> getBackupStatus(String userId) {
     if (!mounted) {
-      _logger.warning("Skip getBackupStatus (pre-call): notifier disposed");
-      return;
+      return Future.value();
     }
-    final counts = await _foregroundUploadService.getBackupCounts(userId);
-    if (!mounted) {
-      _logger.warning("Skip getBackupStatus (post-call): notifier disposed");
-      return;
+    final pending = _pendingCountRead;
+    if (pending != null && _countUser == userId) {
+      return pending;
     }
 
-    state = state.copyWith(
-      totalCount: counts.total,
-      backupCount: counts.total - counts.remainder,
-      remainderCount: counts.remainder,
-      processingCount: counts.processing,
-    );
+    _countUser = userId;
+    late final Future<void> read;
+    read = _foregroundUploadService
+        .getBackupCounts(userId)
+        .then((counts) {
+          // A newer pass or a server acknowledgement supersedes an older query.
+          if (!mounted || !identical(read, _pendingCountRead)) {
+            return;
+          }
+          state = state.copyWith(
+            totalCount: counts.total,
+            backupCount: counts.total - counts.remainder,
+            remainderCount: counts.remainder,
+            processingCount: counts.processing,
+          );
+        })
+        .whenComplete(() {
+          if (identical(read, _pendingCountRead)) {
+            _pendingCountRead = null;
+          }
+        });
+    return _pendingCountRead = read;
   }
 
   void updateError(BackupError error) {
@@ -378,52 +397,84 @@ class DriftBackupNotifier extends StateNotifier<DriftBackupState> {
   }
 
   Future<void> startForegroundBackup(String userId) {
-    final activeBackup = _activeForegroundBackup;
-    if (activeBackup != null) {
-      // Resume/sync notifications can arrive together on iOS. Cancelling the
-      // first worker pool here used to race its replacement and leave all
-      // three upload slots stuck. Finish the active pass, then scan once more
-      // for assets that became eligible while it was running.
-      _restartForegroundBackup = true;
-      return activeBackup;
+    if (!mounted) {
+      return Future.value();
+    }
+    final active = _activeForegroundBackup;
+    if (active != null) {
+      // Stop clears this request. A later resume while cancellation drains
+      // must still start a fresh pass without running two worker pools.
+      _nextBackupUser = userId;
+      return active;
     }
 
-    state = state.copyWith(error: BackupError.none);
-
-    final cancelToken = Completer<void>();
-    _cancelToken = cancelToken;
-
+    final cancel = Completer<void>();
+    _cancelToken = cancel;
+    final pass = ++_pass;
     late final Future<void> backup;
-    backup = _foregroundUploadService
-        .uploadCandidates(
-          userId,
-          cancelToken,
-          callbacks: UploadCallbacks(
-            onProgress: _handleForegroundBackupProgress,
-            onServerCompressionExpected: _handleServerCompressionExpected,
-            onSuccess: (localId, remoteId) => _handleForegroundBackupSuccess(userId, localId, remoteId),
-            onError: _handleForegroundBackupError,
-            onICloudProgress: _handleICloudProgress,
-          ),
-        )
-        .whenComplete(() {
-          if (!identical(_activeForegroundBackup, backup)) {
-            return;
-          }
-
-          _activeForegroundBackup = null;
-          if (identical(_cancelToken, cancelToken)) {
-            _cancelToken = null;
-          }
-
-          final shouldRestart = _restartForegroundBackup && !cancelToken.isCompleted;
-          _restartForegroundBackup = false;
-          if (shouldRestart && mounted) {
-            unawaited(startForegroundBackup(userId));
-          }
-        });
+    backup = _runForegroundBackup(userId, cancel, pass).whenComplete(() async {
+      if (!identical(_activeForegroundBackup, backup)) {
+        return;
+      }
+      _activeForegroundBackup = null;
+      _cancelToken = null;
+      final next = _nextBackupUser;
+      _nextBackupUser = null;
+      if (next != null && mounted) {
+        await startForegroundBackup(next);
+      }
+    });
     _activeForegroundBackup = backup;
     return backup;
+  }
+
+  Future<void> _runForegroundBackup(String userId, Completer<void> cancel, int pass) async {
+    bool active() => mounted && pass == _pass && !cancel.isCompleted;
+    try {
+      // Automatic startup does not go through the backup status page.
+      await getBackupStatus(userId);
+      if (!active()) {
+        return;
+      }
+      state = state.copyWith(error: BackupError.none);
+      final recorded = <String>{};
+      await _foregroundUploadService.uploadCandidates(
+        userId,
+        cancel,
+        callbacks: UploadCallbacks(
+          onProgress: (id, name, bytes, total) {
+            if (active()) {
+              _handleForegroundBackupProgress(id, name, bytes, total);
+            }
+          },
+          onServerCompressionExpected: (id, name, bytes) {
+            if (active()) {
+              _handleServerCompressionExpected(id, name, bytes);
+            }
+          },
+          onSuccess: (localId, remoteId) async {
+            if (active() && recorded.add(localId)) {
+              await _handleForegroundBackupSuccess(userId, localId, remoteId, pass);
+            }
+          },
+          onError: (id, message) {
+            if (active()) {
+              _handleForegroundBackupError(id, message);
+            }
+          },
+          onICloudProgress: (id, progress) {
+            if (active()) {
+              _handleICloudProgress(id, progress);
+            }
+          },
+        ),
+      );
+    } catch (error, stack) {
+      if (active()) {
+        _logger.warning('Unable to complete automatic backup', error, stack);
+        updateError(BackupError.syncFailed);
+      }
+    }
   }
 
   Future<void> retryFailedUploads(String userId) {
@@ -437,11 +488,10 @@ class DriftBackupNotifier extends StateNotifier<DriftBackupState> {
   }
 
   void stopForegroundBackup() {
-    final cancelToken = _cancelToken;
-    if (cancelToken != null && !cancelToken.isCompleted) {
-      cancelToken.complete();
+    _endPass();
+    if (!mounted) {
+      return;
     }
-    _restartForegroundBackup = false;
     _uploadSpeedManager.clear();
     _remoteToLocalAssetIds.clear();
     _pendingCompressionEvents.clear();
@@ -452,11 +502,25 @@ class DriftBackupNotifier extends StateNotifier<DriftBackupState> {
     state = state.copyWith(uploadItems: {}, iCloudDownloadProgress: {});
   }
 
+  void _endPass() {
+    _pass++;
+    _pendingCountRead = null;
+    _nextBackupUser = null;
+    final cancel = _cancelToken;
+    if (cancel != null && !cancel.isCompleted) {
+      cancel.complete();
+    }
+  }
+
   void _handleICloudProgress(String localAssetId, double progress) {
     state = state.copyWith(iCloudDownloadProgress: {...state.iCloudDownloadProgress, localAssetId: progress});
 
     if (progress >= 1.0) {
-      Future.delayed(const Duration(milliseconds: 250), () {
+      final pass = _pass;
+      Future<void>.delayed(const Duration(milliseconds: 250), () {
+        if (!mounted || pass != _pass) {
+          return;
+        }
         final updatedProgress = Map<String, double>.from(state.iCloudDownloadProgress);
         updatedProgress.remove(localAssetId);
         state = state.copyWith(iCloudDownloadProgress: updatedProgress);
@@ -523,7 +587,18 @@ class DriftBackupNotifier extends StateNotifier<DriftBackupState> {
     state = state.copyWith(uploadItems: {...state.uploadItems, localAssetId: item});
   }
 
-  Future<void> _handleForegroundBackupSuccess(String userId, String localAssetId, String remoteAssetId) async {
+  Future<void> _handleForegroundBackupSuccess(
+    String userId,
+    String localAssetId,
+    String remoteAssetId,
+    int pass,
+  ) async {
+    // Count each confirmed device asset at most once per pass, even if a
+    // retry returns a duplicate or the count query and transfer cross.
+    _pendingCountRead = null;
+    if (state.remainderCount > 0) {
+      state = state.copyWith(backupCount: state.backupCount + 1, remainderCount: state.remainderCount - 1);
+    }
     _flushPendingProgress();
     _remoteToLocalAssetIds[remoteAssetId] = localAssetId;
     while (_remoteToLocalAssetIds.length > _maximumTrackedServerAssets) {
@@ -561,10 +636,9 @@ class DriftBackupNotifier extends StateNotifier<DriftBackupState> {
       _logger.warning('Unable to register completed upload $remoteAssetId locally', error, stackTrace);
     }
 
-    if (!mounted) {
+    if (!mounted || pass != _pass) {
       return;
     }
-    state = state.copyWith(backupCount: state.backupCount + 1, remainderCount: state.remainderCount - 1);
     _uploadSpeedManager.removeTask(localAssetId);
 
     final uploadItem = state.uploadItems[localAssetId];
@@ -577,7 +651,7 @@ class DriftBackupNotifier extends StateNotifier<DriftBackupState> {
     }
     if (state.errorCount == 0 && state.remainderCount <= 0) {
       _failureNotificationSent = false;
-      unawaited(FlutterLocalNotificationsPlugin().cancel(_backupHealthNotificationId));
+      unawaited(_clearBackupHealthNotification());
     }
 
     // Receipt and local registration complete the upload. Websocket events
@@ -692,27 +766,40 @@ class DriftBackupNotifier extends StateNotifier<DriftBackupState> {
     return _storageStatsWrite;
   }
 
+  // The system may deny or disable notifications. Neither an upload receipt
+  // nor a retry depends on being allowed to post or dismiss an alert.
+  Future<void> _clearBackupHealthNotification() async {
+    try {
+      await FlutterLocalNotificationsPlugin().cancel(_backupHealthNotificationId);
+    } catch (error, stack) {
+      _logger.fine('Unable to dismiss the backup notice', error, stack);
+    }
+  }
+
   Future<void> _showBackupHealthNotification() async {
-    if (_failureNotificationSent) {
+    if (_failureNotificationSent || !mounted) {
       return;
     }
     _failureNotificationSent = true;
-    await FlutterLocalNotificationsPlugin().show(
-      _backupHealthNotificationId,
-      'Inhouse Photos backup needs attention',
-      'Some photos could not be backed up. Open App Health to retry safely.',
-      const NotificationDetails(
-        android: AndroidNotificationDetails(
-          'inhouse_backup_health',
-          'Backup health',
-          channelDescription: 'Alerts when photo backup needs attention',
-          importance: Importance.high,
-          priority: Priority.high,
-          icon: '@drawable/notification_icon',
+    try {
+      await FlutterLocalNotificationsPlugin().show(
+        _backupHealthNotificationId,
+        'backup_hero_sync_failed'.t(),
+        'inhouse_backup_retry_notice'.t(),
+        NotificationDetails(
+          android: AndroidNotificationDetails(
+            'inhouse_backup_health',
+            'backup'.t(),
+            importance: Importance.high,
+            priority: Priority.high,
+            icon: '@drawable/notification_icon',
+          ),
+          iOS: const DarwinNotificationDetails(presentAlert: true, presentBadge: true, presentSound: true),
         ),
-        iOS: DarwinNotificationDetails(presentAlert: true, presentBadge: true, presentSound: true),
-      ),
-    );
+      );
+    } catch (error, stack) {
+      _logger.fine('Unable to display the backup notice', error, stack);
+    }
   }
 
   Future<void> startBackupWithURLSession(String userId) async {

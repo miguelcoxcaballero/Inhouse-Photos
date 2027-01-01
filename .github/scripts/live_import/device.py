@@ -10,7 +10,7 @@ import xml.etree.ElementTree as ET
 
 from PIL import Image
 
-APP = 'com.inhousesoftware.photos.debug'
+APP = 'com.inhousesoftware.photos'
 OUT = Path(os.environ['RUNNER_TEMP']) / 'gallery'
 ROOT = Path(__file__).resolve().parents[3]
 ADB = ['adb', '-s', 'emulator-5554']
@@ -103,6 +103,7 @@ def seek(test, name, timeout=40, minimum=1):
 
 
 def start(tag):
+    shell('logcat','-c')
     started = time.monotonic()
     result = shell('am', 'start', '-S', '-W', '-n', APP + '/com.inhousesoftware.photos.MainActivity', timeout=50)
     status = re.search(r'Status: (\w+)', result)
@@ -142,6 +143,10 @@ def gallery(tag, started, login=False):
             (OUT/(tag + '.png')).write_bytes(png)
             record(f'{tag} test pattern visible by {elapsed}ms min RGB coverage {score}% samples={checks}')
             time.sleep(2)
+            events = re.findall(r'IH_CLOCK ([0-9]{13}) ([a-z]+)',shell('logcat','-d','-v','brief','-s','flutter:I','IHActivity:I'))
+            if events:
+                first=min(int(t) for t,_ in events)
+                record('STAGES '+tag+' '+' '.join(key+'='+str(int(t)-first) for t,key in events[:35]))
             assert shell('pidof', APP) and ('Process: ' + APP + ',') not in shell('logcat', '-b', 'crash', '-d')
             return True
         if (login and checks % 2 == 0) or checks % 10 == 0:
@@ -177,7 +182,10 @@ def exercise(port, password):
         assert gallery('before', time.monotonic(), login=True), 'Could not view the initial library'
         time.sleep(8)
         shell('am', 'force-stop', APP)
-        assert gallery('reload', start('reload')), 'No thumbnails after process restart'
+        for i in range(1,4):
+            shell('am','force-stop',APP)
+            tag='reload'+str(i)
+            assert gallery(tag,start(tag)), 'No thumbnails after process restart'
         shell('am', 'force-stop', APP)
     finally:
         adb('reverse', '--remove', 'tcp:2283')

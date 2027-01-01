@@ -1,3 +1,4 @@
+import 'package:immich_mobile/launch_probe.dart';
 import 'dart:async';
 import 'dart:collection';
 import 'dart:math' as math;
@@ -273,6 +274,7 @@ class _SliverTimelineState extends ConsumerState<_SliverTimeline>
   @override
   void initState() {
     super.initState();
+    startupEvent('sliver');
     WidgetsBinding.instance.addObserver(this);
     setDenseTimelineAppVisible(true);
     _scrollController = ScrollController(onAttach: _onScrollAttach, onDetach: _onScrollDetach);

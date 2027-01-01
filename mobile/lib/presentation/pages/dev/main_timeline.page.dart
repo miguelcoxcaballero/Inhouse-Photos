@@ -1,3 +1,4 @@
+import 'package:immich_mobile/launch_probe.dart';
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -21,6 +22,7 @@ class _MainTimelinePageState extends ConsumerState<MainTimelinePage> {
   @override
   void initState() {
     super.initState();
+    startupEvent('gallery');
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) {
         return;

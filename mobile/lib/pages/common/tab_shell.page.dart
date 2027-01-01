@@ -1,3 +1,4 @@
+import 'package:immich_mobile/launch_probe.dart';
 import 'dart:async';
 
 import 'package:auto_route/auto_route.dart';
@@ -34,6 +35,7 @@ class _TabShellPageState extends ConsumerState<TabShellPage> {
   @override
   void initState() {
     super.initState();
+    startupEvent('tabready');
     _selectionSubscription = EventStream.shared.listen<MultiSelectToggleEvent>((event) {
       if (mounted) {
         setState(() => _selectionEnabled = event.isEnabled);
@@ -105,7 +107,8 @@ class _TabShellPageState extends ConsumerState<TabShellPage> {
         DriftLibraryRoute(),
         DriftCreateRoute(),
       ],
-      duration: const Duration(milliseconds: 600),
+      duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 180),
+      curve: Curves.easeOutCubic,
       transitionBuilder: (context, child, animation) => FadeTransition(opacity: animation, child: child),
       builder: (context, child) {
         final tabsRouter = AutoTabsRouter.of(context);

@@ -1,3 +1,4 @@
+import 'package:immich_mobile/launch_probe.dart';
 import 'package:background_downloader/background_downloader.dart';
 import 'package:immich_mobile/constants/constants.dart';
 import 'package:immich_mobile/domain/services/log.service.dart';
@@ -60,13 +61,17 @@ abstract final class Bootstrap {
 
   static Future<(Drift, DriftLogger)> _openDatabases(bool listenStoreUpdates, bool shouldBufferLogs) async {
     await configureSqliteCache();
+    startupEvent('sqlite');
     final (db, updatePool) = await openSqliteConnectionWithUpdatePool(name: 'immich');
+    startupEvent('opened');
     final drift = Drift.sqlite(db, updatePool);
     final store = StoreService.init(storeRepository: DriftStoreRepository(drift), listenUpdates: listenStoreUpdates);
     final logDb = SettingsRepository.ensureInitialized(
       drift,
     ).then((settings) => _initLogger(settingsRepository: settings, shouldBufferLogs: shouldBufferLogs));
+    startupEvent('settings');
     await Future.wait<Object?>([store, logDb]);
+    startupEvent('store');
     return (drift, await logDb);
   }
 }
@@ -74,7 +79,9 @@ abstract final class Bootstrap {
 Future<DriftLogger> _initLogger({required SettingsRepository settingsRepository, bool shouldBufferLogs = true}) async {
   Future<DriftLogger> open() async => DriftLogger.sqlite(await openSqliteConnection(name: 'immich_logs'));
 
-  DriftLogger logDb = await open();
+  startupEvent('log');
+    DriftLogger logDb = await open();
+    startupEvent('logdb');
   bool wasCorrupt = false;
   try {
     await logDb.customSelect('SELECT COUNT(*) FROM logger_messages').get();
@@ -90,7 +97,8 @@ Future<DriftLogger> _initLogger({required SettingsRepository settingsRepository,
     wasCorrupt = true;
   }
 
-  await LogService.init(
+  startupEvent('logger');
+    await LogService.init(
     logRepository: LogRepository(logDb),
     settingsRepository: settingsRepository,
     shouldBuffer: shouldBufferLogs,

@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,6 +10,7 @@ import 'package:immich_mobile/domain/models/config/app_config.dart';
 import 'package:immich_mobile/domain/models/config/timeline_config.dart';
 import 'package:immich_mobile/domain/models/timeline.model.dart';
 import 'package:immich_mobile/domain/services/timeline.service.dart';
+import 'package:immich_mobile/presentation/widgets/images/sharp_preview_cache.dart';
 import 'package:immich_mobile/presentation/widgets/timeline/timeline.widget.dart';
 import 'package:immich_mobile/providers/infrastructure/settings.provider.dart';
 import 'package:immich_mobile/providers/infrastructure/timeline.provider.dart';
@@ -23,7 +25,7 @@ String _testThumbHash() {
   return base64Encode(thumbhash.rgbaToThumbHash(4, 4, rgba));
 }
 
-TimelineService _denseService(int assetCount, {int assetsPerBucket = 1}) {
+TimelineService _denseService(int assetCount, {int assetsPerBucket = 1, ui.Image? firstPreview}) {
   final hash = _testThumbHash();
   final now = DateTime(2026, 8, 25);
   final assets = List<BaseAsset>.generate(
@@ -43,6 +45,9 @@ TimelineService _denseService(int assetCount, {int assetsPerBucket = 1}) {
     ),
     growable: false,
   );
+  if (firstPreview != null) {
+    sharpPreviewCache.put(firstPreview, {sharpPreviewKey(assets.first): const Rect.fromLTWH(0, 0, 32, 32)});
+  }
   final bucketCount = (assetCount / assetsPerBucket).ceil();
   final buckets = List<Bucket>.generate(
     bucketCount,
@@ -61,6 +66,53 @@ TimelineService _denseService(int assetCount, {int assetsPerBucket = 1}) {
 }
 
 void main() {
+  testWidgets('a partial preview cannot erase offline cells during a pinch', (tester) async {
+    tester.view.devicePixelRatio = 3;
+    tester.view.physicalSize = const Size(1080, 2280);
+    addTearDown(tester.view.reset);
+    addTearDown(sharpPreviewCache.clear);
+    await tester.runAsync(() async {
+      final recording = ui.PictureRecorder();
+      Canvas(recording).drawColor(const Color(0xff1954f4), BlendMode.src);
+      final picture = recording.endRecording();
+      final first = await picture.toImage(32, 32);
+      picture.dispose();
+      const count = 4 * 48;
+      final service = _denseService(count, assetsPerBucket: count, firstPreview: first);
+      first.dispose();
+      addTearDown(service.dispose);
+      await tester.pumpConsumerWidget(
+        const Timeline(
+          withScrubber: false,
+          readOnly: true,
+          appBar: SliverToBoxAdapter(child: SizedBox.shrink()),
+          bottomSheet: null,
+        ),
+        overrides: [
+          timelineServiceProvider.overrideWithValue(service),
+          appConfigProvider.overrideWithValue(const AppConfig(timeline: TimelineConfig(tilesPerRow: 48))),
+        ],
+        settle: false,
+      );
+      await _settle(tester, const Duration(milliseconds: 1250));
+      final dynamic panel = tester
+          .widgetList<CustomPaint>(find.byType(CustomPaint))
+          .map((paint) => paint.painter)
+          .firstWhere((painter) => painter.runtimeType.toString() == '_DenseAssetRowPainter');
+      expect(panel.itemCount, count);
+      final image = panel.atlas as ui.Image;
+      final pixels = (await image.toByteData())!;
+      final cell = image.width ~/ 48;
+      int centre(int i) => ((i ~/ 48 * cell + cell ~/ 2) * image.width + (i % 48 * cell + cell ~/ 2)) * 4;
+      expect(pixels.getUint8(centre(0) + 2), greaterThan(200), reason: 'cached blue preview');
+      for (var i = 1; i < count; i++) {
+        expect(pixels.getUint8(centre(i)), greaterThan(170), reason: 'red ThumbHash at index $i');
+      }
+    });
+    await tester.pumpWidget(const SizedBox.shrink());
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('48-column gallery produces visible atlases instead of a grey viewport', (tester) async {
     tester.view.devicePixelRatio = 3;
     tester.view.physicalSize = const Size(1206, 2619);

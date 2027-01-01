@@ -1,3 +1,4 @@
+import 'package:immich_mobile/launch_probe.dart';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -105,9 +106,11 @@ class _ThumbnailState extends State<Thumbnail> with SingleTickerProviderStateMix
       return;
     }
 
-    final thumbhashStream = _thumbhashStream = thumbhashProvider.resolve(ImageConfiguration.empty);
+startupEvent('thumb');
+        final thumbhashStream = _thumbhashStream = thumbhashProvider.resolve(ImageConfiguration.empty);
     final thumbhashStreamListener = _thumbhashStreamListener = ImageStreamListener(
       (ImageInfo imageInfo, bool synchronousCall) {
+    startupEvent('blurry');
         _stopListeningToThumbhashStream();
         if (!mounted || _providerImage != null) {
           imageInfo.dispose();
@@ -133,9 +136,11 @@ class _ThumbnailState extends State<Thumbnail> with SingleTickerProviderStateMix
       return;
     }
 
+    startupEvent('load');
     final imageStream = _imageStream = imageProvider.resolve(ImageConfiguration.empty);
     final imageStreamListener = _imageStreamListener = ImageStreamListener(
       (ImageInfo imageInfo, bool synchronousCall) {
+    startupEvent('sharp');
         _stopListeningToThumbhashStream();
         if (!mounted) {
           imageInfo.dispose();

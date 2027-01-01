@@ -1,3 +1,4 @@
+import 'package:immich_mobile/launch_probe.dart';
 import 'dart:async';
 import 'dart:io';
 import 'dart:math';
@@ -58,7 +59,9 @@ import 'package:logging/logging.dart';
 import 'package:timezone/data/latest.dart';
 
 void main() {
+    startupEvent('dart');
   ImmichWidgetsBinding();
+    startupEvent('binding');
   unawaited(BackgroundWorkerLockService(BackgroundWorkerLockApi()).lock());
   runApp(const AppStartup(initialize: _startApp));
 }
@@ -97,19 +100,24 @@ class _AppStartupState extends State<AppStartup> {
 Future<Widget> _startApp() async {
   // Run independent native requests while the library opens. Wait until
   // the first frame is submitted before building the locale and time tables.
-  final domain = Bootstrap.initDomain();
+  startupEvent('domain');
+    final domain = Bootstrap.initDomain();
   await Future.wait<Object?>([
     domain,
     EasyLocalization.ensureInitialized(),
     WidgetsBinding.instance.endOfFrame.then<void>((_) async {
-      initializeTimeZones();
+      startupEvent('firstpaint');
+    initializeTimeZones();
       await Future.wait([initializeDateFormatting(), DynamicTheme.fetchSystemPalette()]);
+    startupEvent('theme');
     }),
     workerManagerPatch.init(dynamicSpawning: true, isolatesCount: max(Platform.numberOfProcessors - 1, 5)),
   ]);
   final (drift, _) = await domain;
+    startupEvent('services');
   await initApp();
   await migrateDatabaseIfNeeded(drift);
+    startupEvent('migrated');
 
   return ProviderScope(overrides: [driftProvider.overrideWith(driftOverride(drift))], child: const MainWidget());
 }
@@ -142,7 +150,9 @@ Future<void> initApp() async {
     return true;
   };
 
-  await _configureDownloads();
+  startupEvent('download');
+    await _configureDownloads();
+    startupEvent('downloaded');
 
   LicenseRegistry.addLicense(() async* {
     for (final license in nonPubLicenses.entries) {
@@ -163,7 +173,8 @@ Future<void> _configureDownloads() async {
     globalConfig: [(Config.holdingQueue, holdingQueue), (Config.runInForegroundIfFileLargerThan, 256)],
   );
 
-  await FileDownloader().trackTasksInGroup(kDownloadGroupLivePhoto, markDownloadedComplete: false);
+  startupEvent('livegroup');
+    await FileDownloader().trackTasksInGroup(kDownloadGroupLivePhoto, markDownloadedComplete: false);
 
   unawaited(FileDownloader().trackTasks());
 }
@@ -302,6 +313,7 @@ class ImmichAppState extends ConsumerState<ImmichApp> with WidgetsBindingObserve
   @override
   initState() {
     super.initState();
+    startupEvent('mainwidget');
     initApp().then((_) => dPrint(() => "App Init Completed"));
     WidgetsBinding.instance.addPostFrameCallback((_) {
       // needs to be delayed so that EasyLocalization is working
@@ -341,36 +353,54 @@ class ImmichAppState extends ConsumerState<ImmichApp> with WidgetsBindingObserve
 
     return ProviderScope(
       overrides: [localeProvider.overrideWithValue(context.locale)],
-      child: MaterialApp.router(
-        title: 'Inhouse Photos',
-        debugShowCheckedModeBanner: true,
-        scaffoldMessengerKey: scaffoldMessengerKey,
-        localizationsDelegates: context.localizationDelegates,
-        supportedLocales: context.supportedLocales,
-        locale: context.locale,
-        themeMode: ref.watch(appConfigProvider.select((config) => config.theme.mode)),
-        darkTheme: getThemeData(colorScheme: immichTheme.dark, locale: context.locale),
-        theme: getThemeData(colorScheme: immichTheme.light, locale: context.locale),
-        builder: (context, child) => ImmichTranslationProvider(
-          translations: ImmichTranslations(
-            submit: "submit".t(context: context),
-            password: "password".t(context: context),
+      child: LaunchHandoff(
+        child: MaterialApp.router(
+          title: 'Inhouse Photos',
+          debugShowCheckedModeBanner: true,
+          scaffoldMessengerKey: scaffoldMessengerKey,
+          localizationsDelegates: context.localizationDelegates,
+          supportedLocales: context.supportedLocales,
+          locale: context.locale,
+          themeMode: ref.watch(appConfigProvider.select((config) => config.theme.mode)),
+          darkTheme: getThemeData(colorScheme: immichTheme.dark, locale: context.locale),
+          theme: getThemeData(colorScheme: immichTheme.light, locale: context.locale),
+          builder: (context, child) => LaunchHandoff.localized(
+            context,
+            ImmichTranslationProvider(
+              translations: ImmichTranslations(
+                submit: "submit".t(context: context),
+                password: "password".t(context: context),
+              ),
+              child: ImmichThemeProvider(
+                colorScheme: context.colorScheme,
+                // Android uses the canonical Inhouse services updater host (optional A/B).
+                // Edit inhouse-services-updater first and sync all apps; B needs explicit user request.
+                child: Platform.isAndroid ? child! : RequiredUpdateGate(child: child!),
+              ),
+            ),
           ),
-          child: ImmichThemeProvider(
-            colorScheme: context.colorScheme,
-            // Android uses the canonical Inhouse services updater host (optional A/B).
-            // Edit inhouse-services-updater first and sync all apps; B needs explicit user request.
-            child: Platform.isAndroid ? child! : RequiredUpdateGate(child: child!),
+          routerConfig: photoRouterConfig(
+            router,
+            deepLinkBuilder: _deepLinkBuilder,
+            navigatorObservers: () => [AppNavigationObserver(ref: ref)],
           ),
-        ),
-        routerConfig: router.config(
-          deepLinkBuilder: _deepLinkBuilder,
-          navigatorObservers: () => [AppNavigationObserver(ref: ref)],
         ),
       ),
     );
   }
 }
+
+/// Keep the same private first frame while the initial deep link resolves.
+/// AutoRoute otherwise fills the window with the theme's empty surface.
+RouterConfig<UrlState> photoRouterConfig(
+  RootStackRouter router, {
+  required DeepLinkBuilder deepLinkBuilder,
+  required NavigatorObserversBuilder navigatorObservers,
+}) => router.config(
+  placeholder: (_) => const LaunchPlaceholder(),
+  deepLinkBuilder: deepLinkBuilder,
+  navigatorObservers: navigatorObservers,
+);
 
 class MainWidget extends StatelessWidget {
   const MainWidget({super.key});

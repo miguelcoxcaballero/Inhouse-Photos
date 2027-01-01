@@ -47,6 +47,7 @@
   "backup_hero_syncing": "Syncing with the server…",
   "backup_hero_uploading": "{count, plural, one {Uploading # file} other {Uploading # files}}",
   "backup_hero_done": "Everything is backed up",
+  "inhouse_backup_retry_notice": "Open Photos to try again.",
   "backup_hero_sync_failed": "Sync failed",
   "backup_hero_pending": "{count} photos and videos waiting",
   "backup_bar_backed_up": "backed up",

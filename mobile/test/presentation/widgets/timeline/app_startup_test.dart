@@ -1,12 +1,26 @@
 import 'dart:async';
 
+import 'package:auto_route/auto_route.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:immich_mobile/main.dart' show AppStartup;
+import 'package:immich_mobile/main.dart' show AppStartup, photoRouterConfig;
 import 'package:immich_mobile/pages/common/splash_screen.page.dart';
 import 'package:immich_mobile/presentation/widgets/timeline/timeline_placeholder.dart';
+
+class _DelayedLocale extends LocalizationsDelegate<_DelayedLocale> {
+  final ready = Completer<_DelayedLocale>();
+
+  @override
+  bool isSupported(Locale locale) => true;
+
+  @override
+  Future<_DelayedLocale> load(Locale locale) => ready.future;
+
+  @override
+  bool shouldReload(_DelayedLocale old) => false;
+}
 
 void main() {
   test('cached gallery opens without waiting for Wi-Fi or server probes', () async {
@@ -57,6 +71,68 @@ void main() {
     server.complete();
     expect(await loading, isTrue);
     expect(visible, 1);
+  });
+
+  for (final brightness in Brightness.values) {
+    testWidgets('retain a visible $brightness frame while Material waits for translations', (tester) async {
+      tester.platformDispatcher.platformBrightnessTestValue = brightness;
+      addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+      final translations = _DelayedLocale();
+      final ready = Completer<Widget>();
+      await tester.pumpWidget(AppStartup(initialize: () => ready.future));
+      expect(find.byType(LaunchPlaceholder), findsOneWidget);
+      ready.complete(
+        LaunchHandoff(
+          child: MaterialApp(
+            builder: LaunchHandoff.localized,
+            localizationsDelegates: [translations],
+            home: const Scaffold(body: Text('Ready')),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(find.byType(MaterialApp), findsOneWidget);
+      expect(find.byType(LaunchPlaceholder), findsOneWidget);
+      expect(find.bySemanticsLabel('Inhouse Photos'), findsOneWidget);
+      expect(find.byType(Image), findsNothing);
+      expect(find.text('Ready'), findsNothing);
+      await tester.pump(const Duration(seconds: 3));
+      expect(find.byType(LaunchPlaceholder), findsOneWidget);
+      expect(tester.binding.hasScheduledFrame, isFalse);
+      translations.ready.complete(translations);
+      await tester.pumpAndSettle();
+      expect(find.byType(LaunchPlaceholder), findsNothing);
+      expect(find.text('Ready'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('a slow initial route never replaces the startup grid with an empty surface', (tester) async {
+    final resolved = Completer<DeepLink>();
+    final router = RootStackRouter.build(
+      routes: [
+        AutoRoute(
+          initial: true,
+          page: PageInfo('TestRoute', builder: (_) => const Scaffold(body: Text('Ready'))),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    final config = photoRouterConfig(router, deepLinkBuilder: (_) => resolved.future, navigatorObservers: () => []);
+    await tester.pumpWidget(AppStartup(initialize: () async => MaterialApp.router(routerConfig: config)));
+    expect(find.byType(LaunchPlaceholder), findsOneWidget);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 2));
+    expect(find.byType(MaterialApp), findsOneWidget);
+    expect(find.byType(LaunchPlaceholder), findsOneWidget);
+    expect(find.byType(Image), findsNothing);
+    expect(find.text('Ready'), findsNothing);
+    resolved.complete(DeepLink.defaultPath);
+    await tester.pumpAndSettle();
+    expect(find.byType(LaunchPlaceholder), findsNothing);
+    expect(find.text('Ready'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   for (final brightness in Brightness.values) {
