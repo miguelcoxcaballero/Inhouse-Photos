@@ -18,6 +18,14 @@ void main() {
     }
   });
 
+  test('the native window keeps the launch artwork until Flutter paints', () {
+    for (final variant in ['values', 'values-night', 'values-v31', 'values-night-v31']) {
+      final styles = File('android/app/src/main/res/$variant/styles.xml').readAsStringSync();
+      final normal = styles.split('name="NormalTheme"').last.split('</style>').first;
+      expect(normal, contains('name="android:windowBackground">@drawable/launch_background'), reason: variant);
+    }
+  });
+
   test('Android 12 uses the dedicated 1152px safe-area splash asset', () {
     final bytes = File('assets/inhouse-photos-splash-android12.png').readAsBytesSync();
     final header = ByteData.sublistView(bytes);
