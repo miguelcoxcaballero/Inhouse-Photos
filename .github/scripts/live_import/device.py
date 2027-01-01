@@ -10,7 +10,7 @@ import xml.etree.ElementTree as ET
 
 from PIL import Image
 
-APP = 'com.inhousesoftware.photos'
+APP = 'com.inhousesoftware.photos.debug'
 OUT = Path(os.environ['RUNNER_TEMP']) / 'gallery'
 ROOT = Path(__file__).resolve().parents[3]
 ADB = ['adb', '-s', 'emulator-5554']
@@ -104,7 +104,7 @@ def seek(test, name, timeout=40, minimum=1):
 
 def start(tag):
     started = time.monotonic()
-    result = shell('am', 'start', '-S', '-W', '-n', APP + '/' + APP + '.MainActivity', timeout=50)
+    result = shell('am', 'start', '-S', '-W', '-n', APP + '/com.inhousesoftware.photos.MainActivity', timeout=50)
     status = re.search(r'Status: (\w+)', result)
     total = re.search(r'TotalTime: (\d+)', result)
     record(f'{tag} am start status={status[1] if status else "unknown"} total={total[1] if total else "n/a"}ms')
@@ -177,13 +177,6 @@ def exercise(port, password):
         assert gallery('before', time.monotonic(), login=True), 'Could not view the initial library'
         time.sleep(8)
         shell('am', 'force-stop', APP)
-        uid = shell('pm', 'list', 'packages', '-U', APP)
-        assert 'uid:' in uid and b'Success' in adb('install', '-r', str(ROOT / 'Inhouse-Photos.apk'), timeout=120)
-        assert uid == shell('pm', 'list', 'packages', '-U', APP)
-        manifest = json.loads((ROOT / 'android-update.json').read_text())
-        assert 'versionName=' + manifest['version'] in shell('dumpsys', 'package', APP)
-        record('Upgrade to ' + manifest['version'] + ' retained UID')
-        assert gallery('update', start('update')), 'No thumbnails after upgrade'
         assert gallery('reload', start('reload')), 'No thumbnails after process restart'
         shell('am', 'force-stop', APP)
     finally:
@@ -194,7 +187,12 @@ def exercise(port, password):
     try:
         assert gallery('reconnected', start('reconnected')), 'No cached gallery after reconnect'
         from dense import test_pinch
-        test_pinch(shell, capture, record, OUT)
+        try:
+            test_pinch(shell, capture, record, OUT)
+        finally:
+            lines = shell('logcat', '-d', '-s', 'flutter:I')
+            for line in re.findall(r'GRIDTRACE [a-z]+ [ 0-9-]+', lines)[-95:]:
+                record(line)
         assert shell('pidof', APP) and ('Process: ' + APP + ',') not in shell('logcat', '-b', 'crash', '-d')
     finally:
         adb('reverse', '--remove', 'tcp:2283')

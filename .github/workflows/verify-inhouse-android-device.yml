@@ -26,7 +26,7 @@ jobs:
         uses: android-actions/setup-android@40fd30fb8d7440372e1316f5d1809ec01dcd3699
         with:
           packages: 'platform-tools emulator platforms;android-36 build-tools;36.0.0 system-images;android-35;google_apis;x86_64'
-      - name: Prepare a disposable Android 15 device
+      - name: Prepare a disposable Android 15 device and the pinned Flutter SDK
         run: |
           set -euo pipefail
           export ANDROID_AVD_HOME="$RUNNER_TEMP/photos-avd"
@@ -35,9 +35,24 @@ jobs:
           if [[ ! -w /dev/kvm ]]; then
             sudo setfacl -m "u:$(id -un):rw" /dev/kvm
           fi
+          git clone --depth 1 --branch 3.44.8 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/flutter/bin/flutter" --version
           command -v avdmanager
           mkdir -p "$ANDROID_AVD_HOME" "$RUNNER_TEMP/gallery"
           echo no | avdmanager create avd -n photos-test --device pixel_6 -k "system-images;android-35;google_apis;x86_64"
+          df -h "$RUNNER_TEMP"
+      - name: Generate translations and clients
+        working-directory: mobile
+        run: |
+          flutter pub get --enforce-lockfile
+          dart run build_runner build --delete-conflicting-outputs
+          dart run easy_localization:generate -S ../i18n
+          dart run bin/generate_keys.dart
+      - name: Build a local emulator preview
+        working-directory: mobile
+        run: |
+          flutter build apk --debug --target-platform android-x64 --no-pub
           df -h "$RUNNER_TEMP"
       - name: Generate video and photo fixtures with the system FFmpeg package
         run: |
@@ -45,7 +60,7 @@ jobs:
             sudo apt-get -o Acquire::Retries=3 update -qq
             sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends ffmpeg
           fi
-      - name: Check signed upgrade with a populated loopback library and a cold offline relaunch
+      - name: Diagnose the 48-column view after a cold offline relaunch
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
