@@ -206,7 +206,21 @@ def main():
             verify_sidecars(compose, directory, environment, expected, 211 if batch else 1)
             if options.device:
                 from device import exercise
-                exercise(match[1], environment["INHOUSE_DEMO_PASSWORD"])
+                ready = directory / "stats-port.txt"
+                with subprocess.Popen(["node", str(HERE / "metrics.cjs"), match[1], str(ready)],
+                                      cwd=directory, env={"GITHUB_ACTIONS":"true","PATH":os.environ["PATH"]}) as stats:
+                    try:
+                        for _ in range(50):
+                            if ready.is_file() and ready.read_text().isdigit():
+                                break
+                            time.sleep(.1)
+                        exercise(ready.read_text(), environment["INHOUSE_DEMO_PASSWORD"])
+                    finally:
+                        stats.terminate()
+                        query = "select count(*), count(thumbhash) from asset"
+                        counts = subprocess.check_output([*compose, "exec", "-T", "database", "psql", "-U",
+                            "postgres","-d", "immich", "-At", "-c",query], cwd=directory, env=environment, text=True)
+                        print("LIBRARY Assets|ThumbHashes",counts.strip(),flush=True)
         finally:
             # Only the project just created above. No external volumes or mounts.
             subprocess.run([*compose, "down", "--volumes", "--timeout", "15"],

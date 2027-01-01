@@ -126,4 +126,14 @@ def test_pinch(shell, capture, record, out):
             if present>=210:
                 break
         time.sleep(.45)
+    if best<210:
+        shell('input','swipe','820','1680','820','1210','300')
+        time.sleep(3)
+        shell('input','swipe','820','1210','820','1840','300')
+        time.sleep(12)
+        png,_=capture()
+        group=find_grid(png)
+        (out/'dense-scroll.png').write_bytes(png)
+        if group:
+            record(f'Remaining after moving: {211-sum(resolved(png,group[0]))}')
     assert best>=210, 'Some thumbnails remained blank after 35 seconds'
