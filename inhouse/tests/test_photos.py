@@ -106,7 +106,8 @@ class Composer(unittest.TestCase):
         self.assertEqual(port.base["commit"], upstream)
         self.assertEqual(port.base["version"], "3.2.4")
         self.assertEqual(port.fallbacks(self.repo), package.fallbacks(self.repo))
-        self.assertEqual(port.path("files/desktop/Window.cs"), self.plugin / "files/desktop/Window.cs")
+        # Windows may spell the temporary directory using its short or long name.
+        self.assertTrue(port.path("files/desktop/Window.cs").samefile(self.plugin / "files/desktop/Window.cs"))
         self.assertFalse((self.plugin / "adapters/3.2.4/files/desktop/Window.cs").exists())
         self.assertEqual(port.path("files/desktop/Second.cs").read_bytes(), b"adapter-only source\n")
 
