@@ -113,7 +113,7 @@ jobs:
           set -euo pipefail
           folder=docs/screenshots/windows
           mkdir -p "$folder"
-          for view in Inicio Nueva start installer import choice downloaded whole drive drivepc mounted waiting takeout update browser Conectar QR Configuración Discos Protección Migracion CopiaEnCurso; do
+          for view in Inicio Nueva start installer import choice downloaded whole drive drivepc mounted waiting inbox inboxready takeout update browser Conectar QR Configuración Discos Protección Migracion CopiaEnCurso; do
             file="$RUNNER_TEMP/photos-ui/$view.png"
             test "$(file --brief --mime-type "$file")" = image/png
             cp "$file" "$folder/$view.png"

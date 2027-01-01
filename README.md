@@ -18,8 +18,9 @@ Para ver tu biblioteca, pulsa **Abrir Fotos**. Para guardar otra copia en un seg
 
 En Windows, pulsa **Importar → Toda la biblioteca**. [Ver la guía de cuatro pasos con capturas](https://inhouse.miguelcoxcaballero.com/fotos/google/).
 
-- Pulsa **Conectar con Google**, inicia sesión en [Drive para ordenadores](https://www.google.com/drive/download/) y elige **Crear e importar**. En [Takeout](https://takeout.google.com/settings/takeout/custom/photos) incluye todos los álbumes, elige **Añadir a Drive** y confirma la exportación. Deja Fotos abierto hasta que termine.
-- **Usar archivos ZIP** permite importar la copia desde Descargas, otro disco o una carpeta.
+- **Conectar con Google → Usar el navegador**. Pide el enlace por correo en [Takeout](https://takeout.google.com/settings/takeout/custom/photos). Guarda todos los ZIP en Descargas y confirma el total en Fotos.
+- **Conectar con Google → Crear e importar**. Si usas [Drive para ordenadores](https://www.google.com/drive/download/), elige **Añadir a Drive** en Takeout y confirma. Fotos traerá la copia automáticamente.
+- **Usar archivos ZIP**. Elige una copia que ya tengas en el PC o en otro disco.
 
 Para traer solo algunas fotos, pulsa **Elegir fotos y vídeos → Abrir Google Fotos**. Descarga tu selección y vuelve a **Elegir archivos**. Si usas la [conexión directa](desktop/GOOGLE.md), puedes elegir las fotos en el selector de Google. Los originales se quedan en Google.
 

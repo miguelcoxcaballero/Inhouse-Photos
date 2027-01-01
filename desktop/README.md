@@ -23,6 +23,20 @@ phone. The page supports expiry and cancellation. Manual address-and-password
 connection remains available under a secondary disclosure. New-server setup
 stores its already-verified admin session for this flow when possible.
 
+## Manager 3.1.117
+
+The [Google import guide](GOOGLE.md) covers browser, Drive and offline ZIP
+delivery. Browser detection only starts on request. The manager snapshots
+previous Takeout names, waits for new parts to settle in Downloads and requires
+confirmation of the same set before opening it. The optional OAuth client lives
+under the settings icon in Import. The Google account stays in the browser.
+
+On repeat imports, the local library checks original checksums in batches.
+Before skipping a transfer, the importer verifies that an item belongs to the
+signed-in account, is online, and is stored in the managed library. It preserves
+trash and private album boundaries. Old servers can still accept original
+uploads when the batch endpoint is missing. The engine stays at 3.1.113.
+
 ## Manager 3.1.116
 
 The [four-step guide](https://inhouse.miguelcoxcaballero.com/fotos/google/)

@@ -23,12 +23,12 @@ La entrega conserva en el repositorio principal los flujos de CI, la documentaci
 
 ## Actualizar solo un componente
 
-Si tu repositorio contiene Inhouse 1.0.5, 1.0.6 o 1.0.7, actualiza primero la herramienta de composición. Desde una rama de trabajo limpia, copia `photos.py` del ZIP de la versión 1.0.10 en `inhouse/photos.py`. Revisa el cambio y confírmalo en Git. La herramienta actualizada usa los enlaces del catálogo de tu rama incluso cuando se añade una página nueva. La versión de Immich permanece fija.
+Si tu repositorio contiene Inhouse 1.0.5, 1.0.6 o 1.0.7, actualiza primero la herramienta de composición. Desde una rama de trabajo limpia, copia `photos.py` del ZIP de la versión 1.0.11 en `inhouse/photos.py`. Revisa el cambio y confírmalo en Git. La herramienta actualizada usa los enlaces del catálogo de tu rama incluso cuando se añade una página nueva. La versión de Immich permanece fija.
 
 En estos ejemplos reemplaza la versión por una publicación disponible. Cada comando mantiene el otro componente fijado. La opción `--plugin-ref` admite el commit local de una nueva versión todavía en pruebas.
 
 ```sh
-python3 inhouse/photos.py propose ../cambio-inhouse --plugin 1.0.10
+python3 inhouse/photos.py propose ../cambio-inhouse --plugin 1.0.11
 python3 inhouse/photos.py propose ../cambio-immich --core 3.2.0
 ```
 
@@ -44,11 +44,11 @@ git diff --cached --stat
 
 Comprueba el código, las migraciones y los límites de los canales antes de confirmar el cambio. Tras confirmarlo ejecuta `python3 inhouse/photos.py verify` y las pruebas de plataforma. `propose` actualiza el archivo de versiones en el parche, conserva los artefactos y catálogos de publicación y no publica nada por sí mismo.
 
-Para repetir las pruebas de compatibilidad con los repositorios 1.0.5 a 1.0.9, ejecuta `python3 inhouse/tests/check_previous_host.py` tras `verify`. Necesitas Node y el SDK de .NET 8. Cada proyecto conserva su propia revisión de Immich. El comando ensaya los parches en índices temporales, compila los proyectos de importación originales y comprueba las descargas. Si ya tienes las revisiones, añade `--offline`.
+Para repetir las pruebas de compatibilidad con los repositorios 1.0.5 a 1.0.10, ejecuta `python3 inhouse/tests/check_previous_host.py` tras `verify`. Necesitas Node y el SDK de .NET 8. Cada proyecto conserva su propia revisión de Immich. El comando ensaya los parches en índices temporales, compila los proyectos de importación originales y comprueba las descargas. Si ya tienes las revisiones, añade `--offline`.
 
 ## Probar solo el motor en una copia de trabajo
 
-Esta prueba reproduce un avance de 14 cambios oficiales después de Immich 3.1.0. Usa una copia local del proyecto que ya tenga fijado el complemento 1.0.10. El ejemplo genera una propuesta de revisión. La revisión intermedia de Immich carece de etiqueta de distribución.
+Esta prueba reproduce un avance de 14 cambios oficiales después de Immich 3.1.0. Usa una copia local del proyecto que ya tenga fijado el complemento 1.0.11. El ejemplo genera una propuesta de revisión. La revisión intermedia de Immich carece de etiqueta de distribución.
 
 ```sh
 python3 inhouse/photos.py verify
@@ -73,7 +73,7 @@ Immich 3.2.0 es una prueba real de este límite. La primera edición del complem
 Después de probar y confirmar los cambios en el producto, exporta un directorio nuevo. `export` compara las fuentes confirmadas con la versión oficial indicada, comprueba los SHA-256 y exige que la reconstrucción sea idéntica al árbol esperado.
 
 ```sh
-python3 inhouse/photos.py export ../paquete-inhouse --version 1.0.11
+python3 inhouse/photos.py export ../paquete-inhouse --version 1.0.12
 python3 inhouse/photos.py verify --package ../paquete-inhouse
 ```
 
@@ -82,7 +82,7 @@ Para cambiar la base de autoría, añade `--core X.Y.Z` a ambos comandos. Para e
 Prueba el commit recién creado con `--plugin-ref`, crea una nueva etiqueta inmutable, publica primero la rama y la etiqueta, y fija esa revisión en el producto. Para un complemento ya publicado usa lo siguiente.
 
 ```sh
-python3 inhouse/photos.py pin --plugin 1.0.10
+python3 inhouse/photos.py pin --plugin 1.0.11
 python3 inhouse/photos.py verify
 ```
 
