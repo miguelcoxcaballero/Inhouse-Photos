@@ -17,6 +17,7 @@ import 'package:immich_mobile/infrastructure/repositories/backup.repository.dart
 import 'package:immich_mobile/infrastructure/repositories/settings.repository.dart';
 import 'package:immich_mobile/infrastructure/repositories/storage.repository.dart';
 import 'package:immich_mobile/platform/connectivity_api.g.dart';
+import 'package:immich_mobile/providers/infrastructure/db.provider.dart';
 import 'package:immich_mobile/providers/infrastructure/platform.provider.dart';
 import 'package:immich_mobile/providers/infrastructure/storage.provider.dart';
 import 'package:immich_mobile/repositories/asset_media.repository.dart';
@@ -141,7 +142,7 @@ final foregroundUploadServiceProvider = Provider((ref) {
   return ForegroundUploadService(
     ref.watch(uploadRepositoryProvider),
     ref.watch(storageRepositoryProvider),
-    ref.watch(backupRepositoryProvider),
+    ref.watch(driftProvider).backupRepository,
     ref.watch(connectivityApiProvider),
     ref.watch(assetMediaRepositoryProvider),
   );
@@ -163,7 +164,7 @@ class ForegroundUploadService {
 
   final UploadRepository _uploadRepository;
   final StorageRepository _storageRepository;
-  final DriftBackupRepository _backupRepository;
+  final BackupRepository _backupRepository;
   final ConnectivityApi _connectivityApi;
   final AssetMediaRepository _assetMediaRepository;
   final Logger _logger = Logger('ForegroundUploadService');
@@ -643,13 +644,13 @@ class ForegroundUploadService {
       final fileName = originalFilename ?? asset.name;
       // Some apps (e.g. DJI/Fusion) return names without an extension; fall back to the asset name for those.
       final extension = p.extension(file.path).isNotEmpty ? p.extension(file.path) : p.extension(asset.name);
-      var originalFileName = p.setExtension(fileName, extension);
+      final originalFileName = p.setExtension(fileName, extension);
 
       // Storage saver is deliberately performed by the server. The phone only
       // reads and uploads the source file, avoiding a CPU/thermal-heavy encode
       // before every transfer.
       final storageSaver = SettingsRepository.instance.appConfig.backup.quality == BackupQuality.storageSaver;
-      final originalBytes = await file.length().onError((_, __) => 0);
+      final originalBytes = await file.length().onError((_, _) => 0);
       if (storageSaver) {
         callbacks.onServerCompressionExpected?.call(asset.localId!, originalFileName, originalBytes);
       }
@@ -699,7 +700,7 @@ class ForegroundUploadService {
         sourceLivePhotoFile: sourceLivePhotoFile,
       );
     } catch (error, stackTrace) {
-      _logger.severe(() => "Error backup asset: ${error.toString()}", stackTrace);
+      _logger.severe(() => "Error backup asset: $error", stackTrace);
       callbacks.onError?.call(asset.localId!, error.toString());
       await _cleanupFiles(
         temporaryFile: temporaryFile,
@@ -816,7 +817,7 @@ class ForegroundUploadService {
     void Function(int bytes, int totalBytes)? onProgress,
   }) async {
     try {
-      final stats = await file.stat();
+      final stats = await FileStat.stat(file.path);
       final fileCreatedAt = stats.changed;
       final fileModifiedAt = stats.modified;
       final filename = p.basename(file.path);

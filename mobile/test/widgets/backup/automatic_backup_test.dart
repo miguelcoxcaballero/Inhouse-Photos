@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:immich_mobile/providers/backup/drift_backup.provider.dart';
+import 'package:immich_mobile/providers/backup/backup.provider.dart';
 import 'package:immich_mobile/services/background_upload.service.dart';
 import 'package:immich_mobile/services/foreground_upload.service.dart';
 import 'package:immich_mobile/utils/upload_speed_calculator.dart';
@@ -18,7 +18,7 @@ void main() {
     registerFallbackValue(const UploadCallbacks());
   });
 
-  late DriftBackupNotifier backup;
+  late BackupNotifier backup;
   late MockForegroundUploadService service;
   late List<UploadCallbacks> runs;
 
@@ -26,7 +26,7 @@ void main() {
     service = MockForegroundUploadService();
     final local = MockLocalAssetRepository();
     when(() => local.getById(any())).thenAnswer((_) async => null);
-    backup = DriftBackupNotifier(
+    backup = BackupNotifier(
       service,
       _Background(),
       UploadSpeedManager(),

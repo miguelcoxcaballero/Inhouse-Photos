@@ -1,11 +1,11 @@
 import 'package:background_downloader/background_downloader.dart';
 import 'package:immich_mobile/constants/constants.dart';
+import 'package:immich_mobile/data/db/logger/database.dart';
+import 'package:immich_mobile/data/db/main/database.dart';
 import 'package:immich_mobile/domain/services/log.service.dart';
 import 'package:immich_mobile/domain/services/store.service.dart';
 import 'package:immich_mobile/extensions/translate_extensions.dart';
-import 'package:immich_mobile/infrastructure/repositories/db.repository.dart';
 import 'package:immich_mobile/infrastructure/repositories/log.repository.dart';
-import 'package:immich_mobile/infrastructure/repositories/logger_db.repository.dart';
 import 'package:immich_mobile/infrastructure/repositories/network.repository.dart';
 import 'package:immich_mobile/infrastructure/repositories/settings.repository.dart';
 import 'package:immich_mobile/infrastructure/repositories/store.repository.dart';
@@ -62,7 +62,7 @@ abstract final class Bootstrap {
     await configureSqliteCache();
     final (db, updatePool) = await openSqliteConnectionWithUpdatePool(name: 'immich');
     final drift = Drift.sqlite(db, updatePool);
-    final store = StoreService.init(storeRepository: DriftStoreRepository(drift), listenUpdates: listenStoreUpdates);
+    final store = StoreService.init(storeRepository: StoreRepository(drift), listenUpdates: listenStoreUpdates);
     final logDb = SettingsRepository.ensureInitialized(
       drift,
     ).then((settings) => _initLogger(settingsRepository: settings, shouldBufferLogs: shouldBufferLogs));

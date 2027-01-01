@@ -82,7 +82,7 @@ class SyncApiRepository {
     if (batchSize <= 0) {
       throw ArgumentError.value(batchSize, 'batchSize', 'Must be positive');
     }
-    List<String> lines = [];
+    final List<String> lines = [];
     bool receivedTerminalEvent = false;
 
     bool shouldAbort = false;

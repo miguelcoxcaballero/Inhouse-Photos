@@ -58,13 +58,13 @@ void main() {
           page: PageInfo(TabShellRoute.name, builder: (_) => const TabShellPage()),
           children: [
             AutoRoute(page: _page(MainTimelineRoute.name, 'Photos body')),
-            AutoRoute(page: _page(DriftSearchRoute.name, 'Legacy search body')),
-            AutoRoute(page: _page(DriftAlbumsRoute.name, 'Albums body')),
-            AutoRoute(page: _page(DriftLibraryRoute.name, 'Collections body')),
+            AutoRoute(page: _page(SearchRoute.name, 'Legacy search body')),
+            AutoRoute(page: _page(AlbumsRoute.name, 'Albums body')),
+            AutoRoute(page: _page(LibraryRoute.name, 'Collections body')),
             AutoRoute(page: _page(DriftCreateRoute.name, 'Create body')),
           ],
         ),
-        AutoRoute(page: _page(DriftSearchRoute.name, 'Search body')),
+        AutoRoute(page: _page(SearchRoute.name, 'Search body')),
       ],
     );
     final container = ProviderContainer(

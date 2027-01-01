@@ -137,7 +137,10 @@ Uint8List decodeThumbHashCell(Uint8List hash, int size) {
 
     for (var x = 0; x < size; x++, i += 4) {
       final fxBase = x * cxStop;
-      var l = lDc, p = pDc, q = qDc, a = aDc;
+      var l = lDc;
+      var p = pDc;
+      var q = qDc;
+      var a = aDc;
       for (var cx = 0; cx < cxStop; cx++) {
         l += rowL[cx] * fxTable[fxBase + cx];
       }

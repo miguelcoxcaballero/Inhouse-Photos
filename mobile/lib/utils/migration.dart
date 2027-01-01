@@ -7,6 +7,8 @@ import 'package:drift/drift.dart';
 import 'package:flutter/material.dart';
 import 'package:immich_mobile/constants/colors.dart';
 import 'package:immich_mobile/constants/enums.dart';
+import 'package:immich_mobile/data/db/main/database.dart';
+import 'package:immich_mobile/data/db/main/table/app/settings.drift.dart';
 import 'package:immich_mobile/domain/models/config/app_config.dart';
 import 'package:immich_mobile/domain/models/config/timeline_config.dart';
 import 'package:immich_mobile/domain/models/log.model.dart';
@@ -15,8 +17,6 @@ import 'package:immich_mobile/domain/models/store.model.dart';
 import 'package:immich_mobile/domain/models/timeline.model.dart';
 import 'package:immich_mobile/domain/services/feature_message.service.dart';
 import 'package:immich_mobile/entities/store.entity.dart';
-import 'package:immich_mobile/infrastructure/entities/settings.entity.drift.dart';
-import 'package:immich_mobile/infrastructure/repositories/db.repository.dart';
 import 'package:immich_mobile/infrastructure/repositories/network.repository.dart';
 import 'package:immich_mobile/infrastructure/repositories/settings.repository.dart';
 import 'package:immich_mobile/models/auth/auxilary_endpoint.model.dart';
@@ -71,7 +71,7 @@ Future<void> _clearRemovedYearOverviewCache() async {
     final support = await getApplicationSupportDirectory();
     for (final name in const ['inhouse_year_panels_v3', 'inhouse_year_panels_v4']) {
       final directory = Directory('${support.path}${Platform.pathSeparator}$name');
-      if (await directory.exists()) {
+      if ((await FileStat.stat(directory.path)).type == FileSystemEntityType.directory) {
         await directory.delete(recursive: true);
       }
     }

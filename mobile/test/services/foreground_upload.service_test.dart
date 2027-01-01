@@ -1,22 +1,22 @@
 import 'dart:io';
 
-import 'package:drift/drift.dart' hide isNull, isNotNull;
+import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:drift/native.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:immich_mobile/domain/models/store.model.dart';
+import 'package:immich_mobile/data/db/main/database.dart';
 import 'package:immich_mobile/domain/models/events.model.dart';
-import 'package:immich_mobile/domain/utils/event_stream.dart';
+import 'package:immich_mobile/domain/models/store.model.dart';
 import 'package:immich_mobile/domain/services/store.service.dart';
+import 'package:immich_mobile/domain/utils/event_stream.dart';
 import 'package:immich_mobile/entities/store.entity.dart';
-import 'package:immich_mobile/infrastructure/repositories/db.repository.dart';
 import 'package:immich_mobile/infrastructure/repositories/settings.repository.dart';
 import 'package:immich_mobile/infrastructure/repositories/store.repository.dart';
 import 'package:immich_mobile/platform/connectivity_api.g.dart';
+import 'package:immich_mobile/providers/backup/backup.provider.dart';
 import 'package:immich_mobile/repositories/upload.repository.dart';
-import 'package:immich_mobile/services/foreground_upload.service.dart';
 import 'package:immich_mobile/services/background_upload.service.dart';
-import 'package:immich_mobile/providers/backup/drift_backup.provider.dart';
+import 'package:immich_mobile/services/foreground_upload.service.dart';
 import 'package:immich_mobile/utils/upload_speed_calculator.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -32,7 +32,7 @@ void main() {
   late ForegroundUploadService sut;
   late MockUploadRepository mockUploadRepository;
   late MockStorageRepository mockStorageRepository;
-  late MockDriftBackupRepository mockBackupRepository;
+  late MockBackupRepository mockBackupRepository;
   late MockConnectivityApi mockConnectivityApi;
   late MockAssetMediaRepository mockAssetMediaRepository;
   late Drift db;
@@ -48,7 +48,7 @@ void main() {
       (MethodCall methodCall) async => null,
     );
     db = Drift(DatabaseConnection(NativeDatabase.memory(), closeStreamsSynchronously: true));
-    await StoreService.init(storeRepository: DriftStoreRepository(db));
+    await StoreService.init(storeRepository: StoreRepository(db));
     await SettingsRepository.ensureInitialized(db);
 
     await Store.put(StoreKey.serverEndpoint, 'http://demo.immich.app');
@@ -62,7 +62,7 @@ void main() {
   setUp(() {
     mockUploadRepository = MockUploadRepository();
     mockStorageRepository = MockStorageRepository();
-    mockBackupRepository = MockDriftBackupRepository();
+    mockBackupRepository = MockBackupRepository();
     mockConnectivityApi = MockConnectivityApi();
     mockAssetMediaRepository = MockAssetMediaRepository();
 
@@ -118,7 +118,7 @@ void main() {
     final temp = await Directory.systemTemp.createTemp('durable-upload-backlog-');
     final original = await File('${temp.path}/photo.jpg').writeAsBytes(List.filled(1024, 1));
     final assets = List.generate(200, (index) => LocalAssetStub.image1.copyWith(id: 'photo-$index'));
-    final localAssets = MockDriftLocalAssetRepository();
+    final localAssets = MockLocalAssetRepository();
     final remoteAssets = MockRemoteAssetRepository();
     final entity = MockAssetEntity();
     when(() => entity.isLivePhoto).thenReturn(false);
@@ -146,7 +146,7 @@ void main() {
       ),
     ).thenAnswer((_) async {});
     final captured = captureFields();
-    final notifier = DriftBackupNotifier(
+    final notifier = BackupNotifier(
       sut,
       MockBackgroundUploadService(),
       UploadSpeedManager(),
@@ -165,7 +165,7 @@ void main() {
       expect(notifier.state.remainderCount, 0);
       expect(notifier.state.uploadItems, hasLength(128));
       expect(notifier.state.uploadItems.values.every((item) => item.progress == 1 && item.isCloudProcessing), isTrue);
-      expect(await original.exists(), isTrue);
+      expect((await FileStat.stat(original.path)).type, FileSystemEntityType.file);
       verify(
         () => remoteAssets.registerCompletedUpload(
           remoteId: any(named: 'remoteId'),
