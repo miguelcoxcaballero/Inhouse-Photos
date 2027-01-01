@@ -375,7 +375,8 @@ namespace InhousePhotos {
       return await more();
     }
     void DriveSaved(int count) {
-      SavedPhotos(ZipCount(count)+" de Takeout. Deja esta ventana abierta una hora por si llega otro.",true);
+      var until=preview?"19:30":DateTime.Now.AddHours(1).ToShortTimeString();
+      SavedPhotos(ZipCount(count)+". Con la ventana abierta, buscaremos más hasta las "+until+".",true);
     }
 
     // Only automatic Drive exports opt into this. Never watch the browser's

@@ -201,7 +201,7 @@ if ($fixtures.Count -eq 0 -and -not $SkipInstallationVerification) {
   }
 }
 
-$notes = 'Importa Google Fotos desde el navegador.'
+$notes = 'Importa los ZIP de Google aunque lleguen por separado.'
 $notes = [Regex]::Unescape($notes)
 $manifest = [ordered]@{
   Version = $Version
