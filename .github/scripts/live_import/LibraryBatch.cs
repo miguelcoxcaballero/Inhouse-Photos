@@ -22,7 +22,7 @@ internal static class LibraryBatch
     stream.Write(bytes);
   }
 
-  public static async Task Verify(string media, string scratch, DesktopClient config, HttpClient http, ImmichImports library, List<string> expected)
+  public static async Task Verify(string media, string scratch, DesktopClient config, HttpClient http, ImmichImports library, List<string> expected, AlbumInterruption traffic)
   {
     var single = Path.Combine(scratch, "Un día.jpg");
     var zipped = Path.Combine(scratch, "Fotos seleccionadas.zip");
@@ -132,6 +132,13 @@ internal static class LibraryBatch
       Console.WriteLine(report.Describe());
       Check(report.Imported == 198 && report.Duplicates == 13 && report.Failures == 0 && report.Albums == 1,
         "Resume without duplicating files and add album entries beyond the first 200");
+      var sent = traffic.OriginalPosts;
+      var queries = traffic.ContentChecks;
+      var second = new ImportReport();
+      Check(await library.FromTakeout(joined, second, null, default) && second.Duplicates == 211 &&
+        second.Failures == 0 && second.Albums == 1 && second.Imported == 0 && second.InTrash == 0 &&
+        traffic.OriginalPosts == sent && traffic.ContentChecks > queries && traffic.ContentChecks <= queries + 6,
+        "Repeat all 211 entries and private album without sending a single original");
       Check(transport.Reads == 4 && updated.Matches(await drive.LatestTakeout(default)), "Stable Drive archives, one read per part");
     }
     await drive.Finish();

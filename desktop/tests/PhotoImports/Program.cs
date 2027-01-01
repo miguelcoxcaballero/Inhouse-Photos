@@ -43,6 +43,7 @@ static partial class Tests {
       var path=request.RequestUri.AbsolutePath;
       HttpResponseMessage Response(string json)=>new(HttpStatusCode.OK){Content=new StringContent(json,Encoding.UTF8,"application/json")};
       if(SignIn)return new HttpResponseMessage(HttpStatusCode.Unauthorized);
+      if(path=="/api/assets/bulk-upload-check")return new HttpResponseMessage(HttpStatusCode.NotFound);
       if(Redirect)return new HttpResponseMessage(HttpStatusCode.Found);
       string Album()=>System.Text.Json.JsonSerializer.Serialize(new {
         id=AlbumId,albumName=CurrentTitle,assetCount=Added>0?1:0,shared=Shared,hasSharedLink=false
@@ -126,6 +127,7 @@ static partial class Tests {
     var root=Directory.CreateTempSubdirectory("photos-import-").FullName;
     try {
       await TakeoutChecks(root);
+      await LocalCheckTests(root);
       var a=Path.Combine(root,"parte-01.zip");var b=Path.Combine(root,"parte-02.zip");
       const string dir="Takeout/Google Fotos/Vacaciones/";
       Part(a,(dir+"playa(1).jpg","original bytes"),(dir+"metadata.json","{\"title\":\"Vacaciones\",\"description\":\"Marzo\"}"),

@@ -124,6 +124,8 @@ try
     Check(report.Imported == 0 && report.Duplicates == 2 && report.Failures == 0 && report.Albums == 1 &&
           !delivery.MoreParts(default), "Mounted Drive preserves originals and the album without duplicates");
   }
+  var originalsBefore = interruptions.OriginalPosts;
+  var checksBefore = interruptions.ContentChecks;
   for (int pass = 1; pass <= 2; pass++)
   {
     var report = new ImportReport();
@@ -131,6 +133,8 @@ try
     Console.WriteLine(report.Describe());
     Check(report.Imported == 0 && report.Duplicates == 2 && report.Failures == 0 && report.Albums == 1, "Correct import and album counts for run " + (pass + 1));
   }
+  Check(interruptions.ContentChecks > checksBefore && interruptions.OriginalPosts == originalsBefore,
+    "Two repeated Takeout imports did not retransmit originals");
   var albums = await http.GetFromJsonAsync<JsonElement>("api/albums");
   Check(albums.GetArrayLength() == 1 && albums[0].GetProperty("albumName").GetString() == "Vacaciones" &&
         !albums[0].GetProperty("shared").GetBoolean() && !albums[0].GetProperty("hasSharedLink").GetBoolean(), "One private album");
@@ -180,7 +184,7 @@ try
   var remoteCopy = await http.GetByteArrayAsync("api/assets/" + selected.GetProperty("id").GetString() + "/original");
   Check(webp.SequenceEqual(remoteCopy), "Downloaded Picker selection equals fixture bytes");
   if (Environment.GetEnvironmentVariable("INHOUSE_BATCH_FIXTURES") is string fixtures)
-    await LibraryBatch.Verify(fixtures, temp.FullName, config, http, client, expected);
+    await LibraryBatch.Verify(fixtures, temp.FullName, config, http, client, expected, interruptions);
   // The driver compares the source JSON bytes to what the engine retained
   // after duplicate uploads, indexing and metadata extraction.
   var combined = string.Concat(expected.Order(StringComparer.Ordinal));
