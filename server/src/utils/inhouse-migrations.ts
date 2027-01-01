@@ -10,7 +10,7 @@ const last32 = '1787148183730-DeleteMismatchedMemoryAssets';
 
 type History = Pick<MigrationInfo, 'name' | 'executedAt'>;
 
-export function isInhouseUploadHistory(error: unknown, migrations: History[]) {
+export function isInhouseUploadHistory(error: unknown, migrations: readonly History[]) {
   // A database error, a missing migration or a different ordering problem
   // must still fail closed. Kysely always checks for unknown executed names.
   if (

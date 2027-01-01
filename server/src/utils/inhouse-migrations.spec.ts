@@ -18,7 +18,7 @@ describe('Inhouse upload history', () => {
   const history = (applied: string[]) =>
     names.map((name) => {
       const index = applied.indexOf(name);
-      return { name, executedAt: index < 0 ? undefined : new Date(5000 + index) };
+      return { name, executedAt: index === -1 ? undefined : new Date(5000 + index) };
     });
 
   it('recognises the real durable queue on 3.1 and a subsequent restart on 3.2', () => {
