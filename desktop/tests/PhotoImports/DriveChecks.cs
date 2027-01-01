@@ -247,7 +247,7 @@ static partial class Tests {
     var api=new DriveApi(bytes){Interrupted=true};
     var config=new DesktopClient{client_id="123-test.apps.googleusercontent.com",client_secret="synthetic-private-value"};
     var now=DateTime.UtcNow;
-    Check(new ImportReport{Imported=210,Albums=3}.Describe()=="210 nuevos · 3 álbumes","hide zero counters in the result");
+    Check(new ImportReport{Imported=210,Albums=3}.Describe()=="210 elementos nuevos · 3 álbumes","hide zero counters in the result");
     Check(new ImportReport{Duplicates=1}.Describe()=="1 ya estaba en tu biblioteca","clear result when nothing is new");
     await WatchLaterParts();
     await MetadataFirst(root,folder,config);

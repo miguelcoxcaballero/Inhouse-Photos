@@ -126,6 +126,7 @@ namespace InhousePhotos {
         else if(sampleStep=="drivepc")MountedDriveGuide();
         else if(sampleStep=="waiting")WaitingForGoogle();
         else if(sampleStep=="watch"){report=new ImportReport{Imported=210,Albums=3};DriveSaved(3);}
+        else if(sampleStep=="saved"){report=new ImportReport{Imported=168,Albums=2};Completed();}
         else if(sampleStep=="inbox")BrowserControls(()=>{},()=>{});
         else if(sampleStep=="inboxready")ShowBrowserOffer(BrowserControls(()=>{},()=>{}),3);
         else if(takeoutGuide)TakeoutGuide();else Sources();
@@ -333,6 +334,37 @@ namespace InhousePhotos {
         status.Text=(total>0?completed+" de "+total:completed+" elementos")+" · "+detail;
       });
     }
+    bool HasSavedPhotos {
+      get{return report!=null&&report.Failures==0&&report.Imported+report.Duplicates>0;}
+    }
+    void SavedPhotos(string detail,bool watching=false,bool notify=true) {
+      ReleaseFiles();
+      Taskbar(TaskbarItemProgressState.None);
+      body.Children.Clear();scroll.ScrollToTop();
+      bool review=report.Warnings!=0||report.InTrash!=0;
+      var scene=new Grid{Width=134,Height=96,HorizontalAlignment=HorizontalAlignment.Center,Margin=new Thickness(0,5,0,14)};
+      var computer=Welcome.Illustration(false);
+      computer.Width=126;computer.Height=93;scene.Children.Add(computer);
+      var mark=new Ui.StatusMark(34);
+      mark.Set(review?Tone.Attention:Tone.Good);
+      scene.Children.Add(new Border{CornerRadius=new CornerRadius(22),Background=Ui.Surface,Padding=new Thickness(3),Child=mark,
+        HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Bottom});
+      body.Children.Add(scene);
+      var title=Ui.Text(review?"Revisa la importación":"Fotos guardadas en el PC",26);
+      title.TextAlignment=TextAlignment.Center;
+      AutomationProperties.SetLiveSetting(title,AutomationLiveSetting.Polite);
+      body.Children.Add(title);
+      var summary=Ui.Body(report.Describe());
+      summary.TextAlignment=TextAlignment.Center;summary.Margin=new Thickness(0,8,0,3);body.Children.Add(summary);
+      var hint=Ui.Secondary(detail);hint.TextAlignment=TextAlignment.Center;body.Children.Add(hint);
+      var actions=new WrapPanel{HorizontalAlignment=HorizontalAlignment.Center,Margin=new Thickness(0,13,0,0)};
+      body.Children.Add(actions);
+      Choice(actions,"Abrir Fotos",()=>SafeOpen(Backend.CanonicalEndpoint(prefs.LocalEndpoint)),"Primary","external");
+      if(!watching)Choice(actions,"Otra importación",Sources);
+      Choice(actions,"Cerrar",Close,"Link").IsCancel=true;
+      if(notify&&!preview&&WindowState==WindowState.Minimized&&Owner is ServerWindow)
+        ((ServerWindow)Owner).ImportNotice(title.Text);
+    }
     void Result(string headline,string message,bool notify=true) {
       ReleaseFiles();Heading(headline,message);
       if(notify&&!preview&&Owner is ServerWindow&&WindowState==WindowState.Minimized) {
@@ -440,7 +472,8 @@ namespace InhousePhotos {
       });
     }
     void Completed() {
-      Result(report.Failures==0?"Importación terminada":"Importación con incidencias",
+      if(HasSavedPhotos)SavedPhotos("Los originales siguen en Google.");
+      else Result(report.Failures==0?"Importación terminada":"Importación con incidencias",
         "Los originales siguen en Google.");
     }
   }
