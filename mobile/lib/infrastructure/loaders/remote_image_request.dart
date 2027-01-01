@@ -47,8 +47,7 @@ class RemoteImageRequest extends ImageRequest {
       return null;
     }
 
-    final (codec, _) = await _codecFromEncodedPlatformImage(info['pointer']!, info['length']!) ?? (null, null);
-    return codec;
+    return _codecFromPlatformImage(info['pointer']!, info['length']!);
   }
 
   @override
