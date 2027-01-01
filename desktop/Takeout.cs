@@ -261,6 +261,7 @@ namespace InhousePhotos {
     int entries;
     public int Warnings {get;private set;}
     public int Matched {get;private set;}
+    internal bool HasPhotoSidecars {get;private set;}
     public long Bytes {get;private set;}
     public IReadOnlyList<PhotoSource> Photos {get{return photos;}}
     internal static bool Media(string name) {
@@ -473,6 +474,7 @@ namespace InhousePhotos {
       if(!Media(stem)&&CleanName(data.title)==null)return;
       Index(byStem,folder+"/"+stem,source);
       var title=CleanName(data.title);
+      if(Media(stem)||(title!=null&&Media(title)))HasPhotoSidecars=true;
       if(title!=null&&Media(title))Index(byTitle,folder+"/"+title,source);
     }
 

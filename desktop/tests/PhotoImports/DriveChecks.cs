@@ -87,6 +87,40 @@ static partial class Tests {
     }
   }
 
+  static async Task WatchLaterParts() {
+    var now=new DateTime(2026,12,24,17,0,0,DateTimeKind.Utc);
+    int reads=0;
+    Task Next(TimeSpan span,CancellationToken token) {
+      now=now.Add(span);
+      return Task.CompletedTask;
+    }
+    var start=now;
+    Check(await DriveArrival.WaitForExtra(()=>Task.FromResult(++reads==17),default,false,Next,()=>now)&&
+      now-start==TimeSpan.FromSeconds(17*45),"a later Drive part can arrive after the initial upload finished");
+    start=now;reads=0;
+    Check(!await DriveArrival.WaitForExtra(()=>{reads++;return Task.FromResult(false);},default,false,Next,()=>now)&&
+      now-start==TimeSpan.FromHours(1)&&reads==80,"stop on time without any further parts");
+    start=now;reads=0;
+    Check(!await DriveArrival.WaitForExtra(()=>{reads++;return Task.FromResult(false);},default,true,Next,()=>now)&&
+      now-start==TimeSpan.FromMinutes(15)&&reads==20,"a metadata-only ZIP never waits forever for photos");
+    using var cancel=new CancellationTokenSource();
+    reads=0;
+    await Expect<OperationCanceledException>(()=>DriveArrival.WaitForExtra(
+      ()=>{reads++;return Task.FromResult(false);},cancel.Token,false,
+      (span,ct)=>{cancel.Cancel();return Task.CompletedTask;},()=>now),"close during wait");
+    Check(reads==0,"closing the result makes no new inventory calls");
+    using var midRequest=new CancellationTokenSource();
+    await Expect<OperationCanceledException>(()=>DriveArrival.WaitForExtra(
+      ()=>{midRequest.Cancel();return Task.FromResult(true);},midRequest.Token,false,Next,()=>now),
+      "never act on a response delivered after the user closed the window");
+    await Expect<IOException>(()=>DriveArrival.WaitForExtra(
+      ()=>throw new IOException("changed export"),default,false,Next,()=>now),"changed export ends this watch");
+    reads=0;
+    Check(!await DriveArrival.WaitForExtra(()=>Task.FromResult(++reads>0),default,false,
+      (span,ct)=>{now=now.AddDays(1);return Task.CompletedTask;},()=>now)&&reads==0,
+      "do not resume a stale import when the PC wakes the next day");
+  }
+
   static async Task CheckMountedDelivery(string home,string first,string second) {
     var opened=new DateTime(2026,12,24,13,21,0,DateTimeKind.Utc);
     var folder=Path.Combine(home,"Takeout");
@@ -124,14 +158,72 @@ static partial class Tests {
     Check(delivery.MoreParts(default)&&delivery.Ready(opened.AddMinutes(19),default)==null,"late ZIP invalidates index");
     Check(delivery.Ready(opened.AddMinutes(22),default).Length==3&&!delivery.MoreParts(default),"wait for all three ZIPs");
     Check(delivery.Unchanged(default),"legacy diagnostic sees the newly accepted revision");
-    File.Copy(first,Part(4));
-    Check(delivery.MoreParts(default),"append after saving");
+    int intervals=0;
+    var checkTime=opened.AddMinutes(22);
+    bool appended=await DriveArrival.WaitForExtra(()=>Task.FromResult(delivery.MoreParts(default)),default,false,
+      (span,ct)=>{
+        checkTime=checkTime.Add(span);
+        if(++intervals==8)File.Copy(first,Part(4));
+        return Task.CompletedTask;
+      },()=>checkTime);
+    Check(appended&&intervals==8&&delivery.MoreParts(default),"append after saving");
+    Check(delivery.Ready(checkTime,default)==null&&delivery.Ready(checkTime.AddMinutes(3),default).Length==4,
+      "recheck the stable prefix with the new part before uploading");
     File.SetLastWriteTimeUtc(Part(2),opened.AddMinutes(12));
     await Expect<IOException>(()=>Task.FromResult(delivery.MoreParts(default)),"never append on replacement");
     await Expect<IOException>(()=>Task.FromResult(delivery.Ready(opened.AddMinutes(24),default)),"never reuse a modified prefix");
     File.Copy(first,Part(1,"20261224T134501Z"));
     await Expect<IOException>(()=>Task.FromResult(delivery.Ready(opened.AddHours(1),default)),"do not switch series during a delivery");
     await Expect<OperationCanceledException>(()=>Task.FromResult(delivery.Ready(opened,new CancellationToken(true))),"stop folder polling");
+  }
+
+  static async Task MetadataFirst(string root,string folder,DesktopClient config) {
+    var metadata=Path.Combine(root,"dates-only.zip");
+    var images=Path.Combine(root,"photos-later.zip");
+    var other=Path.Combine(root,"such-as-a-drive-document.zip");
+    const string dir="Takeout/Google Photos/2020/";
+    Part(metadata,(dir+"playa.jpg.supplemental-metadata.json",Json));
+    Part(images,(dir+"playa.jpg","original bytes"));
+    Part(other,(dir+"metadata.json","{\"title\":\"Vacaciones\"}"),
+      ("Takeout/Drive/Google Photos/playa.jpg.json",Json));
+    using(var unrelated=Takeout.Scan(new[]{other},default,null,true))
+      Check(!unrelated.HasPhotoSidecars&&unrelated.Photos.Count==0,"never watch an album description or unrelated Drive folder");
+    using(var mounted=Takeout.Scan(new[]{metadata},default,null,true))
+      Check(mounted.Photos.Count==0&&mounted.HasPhotoSidecars,"metadata arrived before photos on Drive for desktop");
+    var api=new DriveApi(File.ReadAllBytes(metadata),File.ReadAllBytes(images)){OnlyFirst=true};
+    using var drive=new GooglePhotos(config,folder,api,wholeLibrary:true);
+    await Browser(config,drive,"drive");
+    var first=await drive.LatestTakeout(default);
+    Check(first.Complete&&first.Files.Length==1,"one apparently complete archive");
+    using(var copies=new DriveCopies()) {
+      await drive.DownloadTakeout(first,()=>long.MaxValue,null,default,reuse:copies);
+      using(var sidecars=Takeout.FromDrive(copies.Parts,default))
+        Check(sidecars.HasPhotoSidecars&&sidecars.Photos.Count==0,"direct connection identifies a metadata-only ZIP");
+      var now=DateTime.UtcNow;
+      int checks=0;
+      DriveBatch next=null;
+      bool received=await DriveArrival.WaitForExtra(async ()=>{
+        next=await drive.LatestTakeout(default);
+        return first.HasMore(next);
+      },default,true,(delay,ct)=>{
+        now=now.Add(delay);
+        if(++checks==11)api.OnlyFirst=false;
+        return Task.CompletedTask;
+      },()=>now);
+      Check(received&&checks==11&&next.Complete&&next.Files.Length==2,"observe the rest of the approved export");
+      await drive.DownloadTakeout(next,()=>long.MaxValue,null,default,reuse:copies);
+      using var joined=Takeout.FromDrive(copies.Parts,default);
+      Check(api.Media==2&&joined.Matched==1&&joined.Photos.Count==1&&
+        joined.Photos[0].Metadata().Taken.Value.ToUnixTimeSeconds()==1582934400&&joined.Photos[0].Metadata().Favorite,
+        "reuse the first ZIP with the new originals and their Google capture date");
+      Check(!next.HasMore(next),"same export is not a new part");
+      var changed=api.Item(1);changed.version="55";
+      foreach(var invalid in new[]{null,first,DriveBatch.Latest(new[]{api.Item(1,"20271201T120000Z")}),
+          DriveBatch.Latest(new[]{changed,api.Item(2)})})
+        await Expect<StopImport>(()=>Task.FromResult(next.HasMore(invalid)),"a missing, replaced or unrelated export must stop the watch");
+    }
+    Check(!Directory.EnumerateFiles(folder).Any(),"release completed copies after metadata-first watch");
+    await drive.Finish();
   }
 
   static async Task DriveChecks(string root,string first,string second) {
@@ -155,6 +247,10 @@ static partial class Tests {
     var api=new DriveApi(bytes){Interrupted=true};
     var config=new DesktopClient{client_id="123-test.apps.googleusercontent.com",client_secret="synthetic-private-value"};
     var now=DateTime.UtcNow;
+    Check(new ImportReport{Imported=210,Albums=3}.Describe()=="210 nuevos · 3 álbumes","hide zero counters in the result");
+    Check(new ImportReport{Duplicates=1}.Describe()=="1 ya estaba en tu biblioteca","clear result when nothing is new");
+    await WatchLaterParts();
+    await MetadataFirst(root,folder,config);
     await CheckMountedDelivery(approved,first,second);
     var partOne=DriveBatch.Latest(new[]{api.Item(1)});
     var partTwo=DriveBatch.Latest(new[]{api.Item(2)});
@@ -239,6 +335,10 @@ static partial class Tests {
         var transfer=new ImmichImports.DriveTransfer(library);
         using(var single=Takeout.FromDrive(copies.Parts,default)) {
           Check(single.Matched==0&&single.Photos.Count==1,"sidecar is missing in the first ZIP");
+          bool paused=false;
+          Check(!await library.FromTakeout(single,new ImportReport(),null,default,transfer,
+            ()=>Task.FromResult(false),()=>paused=true)&&paused&&local.Uploaded==0&&transfer.Saved.Count==0,
+            "offer a short wait before sending an original without its sidecar");
           api.OnlyFirst=false;
           Check(!await library.FromTakeout(single,new ImportReport(),null,default,transfer,
             async ()=>!partOne.Matches(await drive.LatestTakeout(default)))&&local.Uploaded==0,

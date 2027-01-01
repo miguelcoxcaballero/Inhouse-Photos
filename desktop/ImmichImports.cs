@@ -78,13 +78,14 @@ namespace InhousePhotos {
       if(FirstProblem==null)FirstProblem=file+" · "+reason;
     }
     internal string Describe() {
-      var summary=Imported+(Imported==1?" nuevo":" nuevos")+" · "+Duplicates+
-        (Duplicates==1?" ya estaba en tu biblioteca":" ya estaban en tu biblioteca");
-      if(InTrash!=0)summary+=" · "+InTrash+" en la papelera";
-      if(Albums!=0)summary+=" · "+Albums+(Albums==1?" álbum":" álbumes");
-      if(Failures!=0)summary+=" · "+Failures+" sin completar";
-      if(Warnings!=0)summary+=" · "+Warnings+(Warnings==1?" aviso":" avisos");
-      return summary+(FirstProblem==null?"":"\n"+FirstProblem);
+      var parts=new List<string>();
+      if(Imported!=0)parts.Add(Imported+(Imported==1?" nuevo":" nuevos"));
+      if(Duplicates!=0)parts.Add(Duplicates+(Duplicates==1?" ya estaba en tu biblioteca":" ya estaban en tu biblioteca"));
+      if(InTrash!=0)parts.Add(InTrash+" en la papelera");
+      if(Albums!=0)parts.Add(Albums+(Albums==1?" álbum":" álbumes"));
+      if(Failures!=0)parts.Add(Failures+" sin completar");
+      if(Warnings!=0)parts.Add(Warnings+(Warnings==1?" aviso":" avisos"));
+      return string.Join(" · ",parts)+(FirstProblem==null?"":"\n"+FirstProblem);
     }
   }
 
@@ -478,7 +479,7 @@ namespace InhousePhotos {
       internal DriveTransfer(ImmichImports library){Library=library;}
     }
     internal async Task<bool> FromTakeout(Takeout index,ImportReport report,Action<int,string> progress,CancellationToken token,
-        DriveTransfer transfer=null,Func<Task<bool>> moreParts=null) {
+        DriveTransfer transfer=null,Func<Task<bool>> moreParts=null,Action pauseForMetadata=null) {
       if(transfer!=null&&transfer.Library!=this)throw new ImportSignInRequired();
       var grouped=new Dictionary<TakeoutAlbum,List<string>>();
       report.Warnings=index.Warnings;
@@ -506,6 +507,13 @@ namespace InhousePhotos {
               // Never restore deleted content or add it to an album implicitly.
               report.InTrash++;
               continue;
+            }
+            // The archive may be complete before its companion ZIP arrives.
+            // Pause only for a new original. Existing photos already have their
+            // metadata, and the next pass will check the library again.
+            if(pauseForMetadata!=null&&item.ReadMetadata==null&&check?.Existing==null) {
+              pauseForMetadata();
+              return false;
             }
             result=check?.Existing??await Upload(check?.ForUpload()??item,token).ConfigureAwait(false);
             if(transfer!=null&&item.Entry>0) {

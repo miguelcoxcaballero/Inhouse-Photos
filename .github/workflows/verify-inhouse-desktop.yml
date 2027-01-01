@@ -7,7 +7,7 @@ on:
         type: boolean
         default: false
   push:
-    paths: ['.github/scripts/verify_storage_selection.ps1', '.github/scripts/live_import/**', 'desktop/**', 'portal/**', 'inhouse-oauth.lock.json', 'vendor/inhouse-services-updater/auth/**', '.github/workflows/verify-inhouse-desktop.yml']
+    paths: ['.github/scripts/verify_drive_window.ps1', '.github/scripts/verify_storage_selection.ps1', '.github/scripts/live_import/**', 'desktop/**', 'portal/**', 'inhouse-oauth.lock.json', 'vendor/inhouse-services-updater/auth/**', '.github/workflows/verify-inhouse-desktop.yml']
     branches: [main, feat/photos-casa]
 permissions:
   contents: read
@@ -33,7 +33,8 @@ jobs:
       - name: Build and verify the two Windows executables
         shell: powershell
         run: |
-          & .\desktop\build.ps1
+          . .\desktop\build.ps1
+          . .\.github\scripts\verify_drive_window.ps1
       - name: Render Windows UI with Unicode page names
         shell: pwsh
         run: |
@@ -56,6 +57,7 @@ jobs:
           Check-Window $app '--render-drivepc-preview previews/drivepc.png'
           Check-Window $app '--render-mounted-preview previews/mounted.png'
           Check-Window $app '--render-waiting-preview previews/waiting.png'
+          Check-Window $app '--render-watch-preview previews/watch.png'
           Check-Window $app '--render-inbox-preview previews/inbox.png'
           Check-Window $app '--render-inboxready-preview previews/inboxready.png'
           Check-Window $app '--render-takeout-preview previews/takeout.png'
@@ -113,7 +115,7 @@ jobs:
           set -euo pipefail
           folder=docs/screenshots/windows
           mkdir -p "$folder"
-          for view in Inicio Nueva start installer import choice downloaded whole drive drivepc mounted waiting inbox inboxready takeout update browser Conectar QR Configuración Discos Protección Migracion CopiaEnCurso; do
+          for view in Inicio Nueva start installer import choice downloaded whole drive drivepc mounted waiting watch inbox inboxready takeout update browser Conectar QR Configuración Discos Protección Migracion CopiaEnCurso; do
             file="$RUNNER_TEMP/photos-ui/$view.png"
             test "$(file --brief --mime-type "$file")" = image/png
             cp "$file" "$folder/$view.png"
