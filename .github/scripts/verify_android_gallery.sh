@@ -28,7 +28,20 @@ adb shell wm density 420
 # Let the launcher finish the density change and the first-boot broadcasts
 # before measuring the first translated ARM process on the x64 emulator.
 adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.HOME
-timeout 40s adb shell am wait-for-broadcast-idle
+# The first boot of Android 15 can keep dispatching unrelated broadcasts
+# for minutes. Wait on the launcher and package manager we actually need.
+if timeout 25s adb shell am wait-for-broadcast-idle >"$RUNNER_TEMP/boot-broadcasts.log"; then
+  echo "Android is idle"
+else
+  status=$?
+  [[ $status == 124 ]] || exit "$status"
+  echo "Android is still sending broadcasts. Checking launcher readiness directly."
+fi
+timeout 35s adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.HOME |
+  grep 'Status: ok'
+timeout 20s adb shell pm path android | grep '^package:'
+adb shell wm size | grep '1080x2280'
+adb shell wm density | grep '420'
 abis="$(adb shell getprop ro.product.cpu.abilist | tr -d '\r')"
 echo "Device ABIs: $abis"
 [[ "$abis" == *arm64-v8a* ]]
