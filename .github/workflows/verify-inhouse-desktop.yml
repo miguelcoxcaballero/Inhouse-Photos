@@ -58,6 +58,7 @@ jobs:
           Check-Window $app '--render-mounted-preview previews/mounted.png'
           Check-Window $app '--render-waiting-preview previews/waiting.png'
           Check-Window $app '--render-watch-preview previews/watch.png'
+          Check-Window $app '--render-saved-preview previews/saved.png'
           Check-Window $app '--render-inbox-preview previews/inbox.png'
           Check-Window $app '--render-inboxready-preview previews/inboxready.png'
           Check-Window $app '--render-takeout-preview previews/takeout.png'
@@ -115,7 +116,7 @@ jobs:
           set -euo pipefail
           folder=docs/screenshots/windows
           mkdir -p "$folder"
-          for view in Inicio Nueva start installer import choice downloaded whole drive drivepc mounted waiting watch inbox inboxready takeout update browser Conectar QR Configuración Discos Protección Migracion CopiaEnCurso; do
+          for view in Inicio Nueva start installer import choice downloaded whole drive drivepc mounted waiting watch saved inbox inboxready takeout update browser Conectar QR Configuración Discos Protección Migracion CopiaEnCurso; do
             file="$RUNNER_TEMP/photos-ui/$view.png"
             test "$(file --brief --mime-type "$file")" = image/png
             cp "$file" "$folder/$view.png"

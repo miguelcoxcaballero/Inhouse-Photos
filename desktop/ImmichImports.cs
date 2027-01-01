@@ -79,7 +79,7 @@ namespace InhousePhotos {
     }
     internal string Describe() {
       var parts=new List<string>();
-      if(Imported!=0)parts.Add(Imported+(Imported==1?" nuevo":" nuevos"));
+      if(Imported!=0)parts.Add(Imported+(Imported==1?" elemento nuevo":" elementos nuevos"));
       if(Duplicates!=0)parts.Add(Duplicates+(Duplicates==1?" ya estaba en tu biblioteca":" ya estaban en tu biblioteca"));
       if(InTrash!=0)parts.Add(InTrash+" en la papelera");
       if(Albums!=0)parts.Add(Albums+(Albums==1?" álbum":" álbumes"));

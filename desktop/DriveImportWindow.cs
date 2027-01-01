@@ -375,20 +375,14 @@ namespace InhousePhotos {
       return await more();
     }
     void DriveSaved(int count) {
-      Heading("Fotos guardadas en el PC",ZipCount(count)+" de Takeout. Deja esta ventana abierta una hora por si llega otro ZIP.");
-      body.Children.Add(Ui.Body(report.Describe()));
-      var actions=new WrapPanel();body.Children.Add(actions);
-      Choice(actions,"Abrir Fotos",()=>SafeOpen(Backend.CanonicalEndpoint(prefs.LocalEndpoint)),"Primary","external");
-      Choice(actions,"Cerrar",Close,"Link").IsCancel=true;
-      if(!preview&&WindowState==WindowState.Minimized&&Owner is ServerWindow)
-        ((ServerWindow)Owner).ImportNotice("Fotos guardadas en el PC");
+      SavedPhotos(ZipCount(count)+" de Takeout. Deja esta ventana abierta una hora por si llega otro.",true);
     }
 
     // Only automatic Drive exports opt into this. Never watch the browser's
     // Downloads folder after the user has approved an explicit ZIP count.
     async Task<bool> FollowDriveParts(int count,Func<Task<bool>> more,CancellationToken token) {
       token.ThrowIfCancellationRequested();
-      if(report.Failures!=0||report.Imported+report.Duplicates==0) {
+      if(!HasSavedPhotos) {
         DriveResult(count);
         return false;
       }
@@ -401,14 +395,15 @@ namespace InhousePhotos {
       } catch(Exception error) when(error is IOException||error is HttpRequestException||
         error is UnauthorizedAccessException||error is OperationCanceledException||error is TimeoutException) {
         token.ThrowIfCancellationRequested();
-        Result("Fotos guardadas en el PC","No se pudo seguir comprobando Drive. Revisa el total de ZIP en el correo de Google.");
+        SavedPhotos("No se pudo seguir comprobando Drive. Revisa el total de ZIP en el correo de Google.");
         return false;
       } finally {checkingRemainingParts=false;}
     }
 
     void DriveResult(int count,bool notify=true) {
-      Result(report.Failures==0?"Importación terminada":"Importación con incidencias",
-        ZipCount(count)+" de Takeout. Comprueba el total en el correo de Google.",notify);
+      string detail=ZipCount(count)+" de Takeout. Comprueba el total en el correo de Google.";
+      if(HasSavedPhotos)SavedPhotos(detail,false,notify);
+      else Result(report.Failures==0?"Importación terminada":"Importación con incidencias",detail,notify);
     }
 
     async void StartDrive() {
