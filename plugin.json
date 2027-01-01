@@ -1937,7 +1937,7 @@
     {
       "mode": "100644",
       "path": "mobile/test/presentation/widgets/timeline/app_startup_test.dart",
-      "sha256": "2f1aeea2a03336c7cc682acaeeb837e65a81d463b7d5408c69a1243a5e75b1b3"
+      "sha256": "d8c730fa8bfe99635464a0fed0aafda82d364b49a33c9c3024d314160d285a0a"
     },
     {
       "mode": "100644",
@@ -2082,7 +2082,7 @@
     {
       "mode": "100644",
       "path": "mobile/test/unit/inhouse_branding_test.dart",
-      "sha256": "6d42b9e7cc78a1b41405383607b161844d20ba9ff82a61c8308e2d14c0474a0a"
+      "sha256": "ed611ec19f9f38ea096ba6ebfd3e67ed12555ada4b49886675cb722d609263cd"
     },
     {
       "mode": "100644",
@@ -2591,7 +2591,7 @@
     {
       "count": 248,
       "path": "patches/mobile.patch",
-      "sha256": "e0e7cae2ba5614b7e93998b1277ad3f2f5cab57c91edcaa4b6a3235c7b5448ea"
+      "sha256": "c85e21881f2be29cf0ad4e98db66971896db0d3bae2186347dd0af084b551f3d"
     },
     {
       "count": 71,
@@ -2631,7 +2631,7 @@
     "web/src/routes/admin/system-settings/NewVersionCheckSettings.svelte",
     "web/static/feature-panel.png"
   ],
-  "source": "14bf3ec7e2f2bcafdb8938f12e4116d81208edb2",
-  "tree": "378df56d5c10bae072e34a46c7ec7339d008cb06",
-  "version": "1.0.12"
+  "source": "e8c091135c974f36195428e1f0a2d92e28220870",
+  "tree": "f921754ce3ee16d97eef33d887c37e7f1a1cb371",
+  "version": "1.0.13"
 }

@@ -1271,7 +1271,7 @@ index f606c4d833f7c3c20e0451815701d79ea5d2c117..407dab1e310c339a26991a9384faa708
 +  </monochrome>
  </adaptive-icon>
 diff --git a/mobile/android/app/src/main/res/values-night-v31/styles.xml b/mobile/android/app/src/main/res/values-night-v31/styles.xml
-index c4a573dfe2c57c5aba685fc1051e4afaed4f2ad8..a0fc1634a8016226e759caffe7da0ad64a22d94d 100644
+index c4a573dfe2c57c5aba685fc1051e4afaed4f2ad8..0fd2091a7304fbcb65195ccb8439e518456374a3 100644
 --- a/mobile/android/app/src/main/res/values-night-v31/styles.xml
 +++ b/mobile/android/app/src/main/res/values-night-v31/styles.xml
 @@ -6,8 +6,9 @@
@@ -1285,28 +1285,30 @@ index c4a573dfe2c57c5aba685fc1051e4afaed4f2ad8..a0fc1634a8016226e759caffe7da0ad6
      </style>
      <!-- Theme applied to the Android Window as soon as the process has started.
           This theme determines the color of the Android Window while your
-@@ -16,6 +17,6 @@
+@@ -16,6 +17,7 @@
           
           This Theme is only used starting with V2 of Flutter's Android embedding. -->
      <style name="NormalTheme" parent="@android:style/Theme.Black.NoTitleBar">
 -        <item name="android:windowBackground">?android:colorBackground</item>
-+        <item name="android:windowBackground">@color/window_background</item>
++        <!-- Keep the launch artwork between the system splash and Flutter's first opaque frame. -->
++        <item name="android:windowBackground">@drawable/launch_background</item>
      </style>
  </resources>
 diff --git a/mobile/android/app/src/main/res/values-night/styles.xml b/mobile/android/app/src/main/res/values-night/styles.xml
-index 5eb2eda186b9534c3c584ea1bcb0fac0d702ee1a..4f53988b5f4a87f7f1f643adc7aba7e2233f5c68 100644
+index 5eb2eda186b9534c3c584ea1bcb0fac0d702ee1a..a0e0818118b1b4eeb1765220b4cb2eae891ededb 100644
 --- a/mobile/android/app/src/main/res/values-night/styles.xml
 +++ b/mobile/android/app/src/main/res/values-night/styles.xml
-@@ -17,6 +17,6 @@
+@@ -17,6 +17,7 @@
  
           This Theme is only used starting with V2 of Flutter's Android embedding. -->
      <style name="NormalTheme" parent="@android:style/Theme.Black.NoTitleBar">
 -        <item name="android:windowBackground">?android:colorBackground</item>
-+        <item name="android:windowBackground">@color/window_background</item>
++        <!-- Keep the launch artwork between the system splash and Flutter's first opaque frame. -->
++        <item name="android:windowBackground">@drawable/launch_background</item>
      </style>
  </resources>
 diff --git a/mobile/android/app/src/main/res/values-v31/styles.xml b/mobile/android/app/src/main/res/values-v31/styles.xml
-index ddcdcc226a18f48afc898fbf8222122e14c9603f..5a3f09519fc1deffd2ad02ca77f8535ac65163c4 100644
+index ddcdcc226a18f48afc898fbf8222122e14c9603f..26a9ce8e70c16a966e6f1c2de36760cf82de586a 100644
 --- a/mobile/android/app/src/main/res/values-v31/styles.xml
 +++ b/mobile/android/app/src/main/res/values-v31/styles.xml
 @@ -6,8 +6,9 @@
@@ -1320,12 +1322,13 @@ index ddcdcc226a18f48afc898fbf8222122e14c9603f..5a3f09519fc1deffd2ad02ca77f8535a
      </style>
      <!-- Theme applied to the Android Window as soon as the process has started.
           This theme determines the color of the Android Window while your
-@@ -16,6 +17,6 @@
+@@ -16,6 +17,7 @@
           
           This Theme is only used starting with V2 of Flutter's Android embedding. -->
      <style name="NormalTheme" parent="@android:style/Theme.Light.NoTitleBar">
 -        <item name="android:windowBackground">?android:colorBackground</item>
-+        <item name="android:windowBackground">@color/window_background</item>
++        <!-- Keep the launch artwork between the system splash and Flutter's first opaque frame. -->
++        <item name="android:windowBackground">@drawable/launch_background</item>
      </style>
  </resources>
 diff --git a/mobile/android/app/src/main/res/values/colors.xml b/mobile/android/app/src/main/res/values/colors.xml
@@ -1355,10 +1358,10 @@ index d543e3311674b2eeff7f07f69c1cdf31e5bf6ac2..7f7fdaf23ec333a6552fdb4e1e3a2d23
  
    <string name="bg_downloader_notification_channel_name">Uploads and downloads</string>
 diff --git a/mobile/android/app/src/main/res/values/styles.xml b/mobile/android/app/src/main/res/values/styles.xml
-index 0a4dd28549a7ae0a9ec391d3cc0f63c14aed980e..f89cb46f05fd830826bee22e0600ef9c7fb16fbf 100644
+index 0a4dd28549a7ae0a9ec391d3cc0f63c14aed980e..b5f25d96c859d70a3633bb31b345971673f11d02 100644
 --- a/mobile/android/app/src/main/res/values/styles.xml
 +++ b/mobile/android/app/src/main/res/values/styles.xml
-@@ -1,23 +1,23 @@
+@@ -1,23 +1,24 @@
  <?xml version="1.0" encoding="utf-8"?>
  <resources>
 -  <!-- Theme applied to the Android Window while the process is starting when the OS's Dark Mode
@@ -1394,7 +1397,8 @@ index 0a4dd28549a7ae0a9ec391d3cc0f63c14aed980e..f89cb46f05fd830826bee22e0600ef9c
 -</resources>
 \ No newline at end of file
 +    <style name="NormalTheme" parent="@android:style/Theme.Light.NoTitleBar">
-+        <item name="android:windowBackground">@color/window_background</item>
++        <!-- Keep the launch artwork between the system splash and Flutter's first opaque frame. -->
++        <item name="android:windowBackground">@drawable/launch_background</item>
 +    </style>
 +</resources>
 diff --git a/mobile/android/app/src/main/res/xml/random_widget.xml b/mobile/android/app/src/main/res/xml/random_widget.xml
@@ -7834,10 +7838,10 @@ index 6a9fbdb2041247c80341460b92d4b6fabffb8e6b..777e6ddfc39212fcce8ed7c85962702b
      );
    }
 diff --git a/mobile/lib/main.dart b/mobile/lib/main.dart
-index f576a7c63c4544b7a2e2ebab86e827eb31c4464b..f78e5a427268f055d2d4227ea023aef53a6de64a 100644
+index f576a7c63c4544b7a2e2ebab86e827eb31c4464b..8d0baa422354e7bc30235e6d7600e0f8dda0f6ca 100644
 --- a/mobile/lib/main.dart
 +++ b/mobile/lib/main.dart
-@@ -1,303 +1,389 @@
+@@ -1,303 +1,402 @@
 -import 'dart:async';
 -import 'dart:io';
 -import 'dart:math';
@@ -8506,7 +8510,8 @@ index f576a7c63c4544b7a2e2ebab86e827eb31c4464b..f78e5a427268f055d2d4227ea023aef5
 +            child: Platform.isAndroid ? child! : RequiredUpdateGate(child: child!),
 +          ),
 +        ),
-+        routerConfig: router.config(
++        routerConfig: photoRouterConfig(
++          router,
 +          deepLinkBuilder: _deepLinkBuilder,
 +          navigatorObservers: () => [AppNavigationObserver(ref: ref)],
 +        ),
@@ -8514,6 +8519,18 @@ index f576a7c63c4544b7a2e2ebab86e827eb31c4464b..f78e5a427268f055d2d4227ea023aef5
 +    );
 +  }
 +}
++
++/// Keep the same private first frame while the initial deep link resolves.
++/// AutoRoute otherwise fills the window with the theme's empty surface.
++RouterConfig<UrlState> photoRouterConfig(
++  RootStackRouter router, {
++  required DeepLinkBuilder deepLinkBuilder,
++  required NavigatorObserversBuilder navigatorObservers,
++}) => router.config(
++  placeholder: (_) => const LaunchPlaceholder(),
++  deepLinkBuilder: deepLinkBuilder,
++  navigatorObservers: navigatorObservers,
++);
 +
 +class MainWidget extends StatelessWidget {
 +  const MainWidget({super.key});
@@ -10708,7 +10725,7 @@ index 0d423875cb79594f093d445b989dd9143a6c9797..62377aa46b55a4763b81a2e161c4721d
    }
  }
 diff --git a/mobile/lib/pages/common/tab_shell.page.dart b/mobile/lib/pages/common/tab_shell.page.dart
-index 2fdcec40549543fe70e00e5b9b58b2d2157e1e18..471adf78c12d272cb2b859f689de77e1b9de282a 100644
+index 2fdcec40549543fe70e00e5b9b58b2d2157e1e18..5080326512101232b090ea8f60b58b06ab772019 100644
 --- a/mobile/lib/pages/common/tab_shell.page.dart
 +++ b/mobile/lib/pages/common/tab_shell.page.dart
 @@ -17,6 +17,7 @@ import 'package:immich_mobile/providers/infrastructure/readonly_mode.provider.da
@@ -10779,7 +10796,7 @@ index 2fdcec40549543fe70e00e5b9b58b2d2157e1e18..471adf78c12d272cb2b859f689de77e1
          enabled: !isReadonlyModeEnabled,
        ),
      ];
-@@ -70,25 +84,42 @@ class _TabShellPageState extends ConsumerState<TabShellPage> {
+@@ -70,25 +84,43 @@ class _TabShellPageState extends ConsumerState<TabShellPage> {
                ),
              )
              .toList(),
@@ -10799,6 +10816,7 @@ index 2fdcec40549543fe70e00e5b9b58b2d2157e1e18..471adf78c12d272cb2b859f689de77e1
  
      return AutoTabsRouter(
 -      routes: const [MainTimelineRoute(), DriftSearchRoute(), DriftAlbumsRoute(), DriftLibraryRoute()],
+-      duration: const Duration(milliseconds: 600),
 +      // Keep the legacy indexes for existing links and append the new Create tab.
 +      routes: const [
 +        MainTimelineRoute(),
@@ -10807,7 +10825,8 @@ index 2fdcec40549543fe70e00e5b9b58b2d2157e1e18..471adf78c12d272cb2b859f689de77e1
 +        DriftLibraryRoute(),
 +        DriftCreateRoute(),
 +      ],
-       duration: const Duration(milliseconds: 600),
++      duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 180),
++      curve: Curves.easeOutCubic,
        transitionBuilder: (context, child, animation) => FadeTransition(opacity: animation, child: child),
        builder: (context, child) {
          final tabsRouter = AutoTabsRouter.of(context);
@@ -10827,7 +10846,7 @@ index 2fdcec40549543fe70e00e5b9b58b2d2157e1e18..471adf78c12d272cb2b859f689de77e1
                  ? Row(
                      children: [
                        navigationRail(tabsRouter),
-@@ -105,6 +136,20 @@ class _TabShellPageState extends ConsumerState<TabShellPage> {
+@@ -105,6 +137,20 @@ class _TabShellPageState extends ConsumerState<TabShellPage> {
    }
  }
  
@@ -10848,7 +10867,7 @@ index 2fdcec40549543fe70e00e5b9b58b2d2157e1e18..471adf78c12d272cb2b859f689de77e1
  void _onNavigationSelected(TabsRouter router, int index, WidgetRef ref) {
    // On Photos page menu tapped
    if (router.activeIndex == kPhotoTabIndex && index == kPhotoTabIndex) {
-@@ -143,7 +188,7 @@ void _onNavigationSelected(TabsRouter router, int index, WidgetRef ref) {
+@@ -143,7 +189,7 @@ void _onNavigationSelected(TabsRouter router, int index, WidgetRef ref) {
  class _BottomNavigationBar extends ConsumerStatefulWidget {
    const _BottomNavigationBar({required this.tabsRouter, required this.destinations});
  
@@ -10857,7 +10876,7 @@ index 2fdcec40549543fe70e00e5b9b58b2d2157e1e18..471adf78c12d272cb2b859f689de77e1
    final TabsRouter tabsRouter;
  
    @override
-@@ -180,10 +225,18 @@ class _BottomNavigationBarState extends ConsumerState<_BottomNavigationBar> {
+@@ -180,10 +226,18 @@ class _BottomNavigationBarState extends ConsumerState<_BottomNavigationBar> {
        return const SizedBox.shrink();
      }
  
