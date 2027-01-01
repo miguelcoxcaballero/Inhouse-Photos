@@ -45,7 +45,7 @@ Este paso obtiene el generador de OpenAPI, comprueba su huella y crea los client
 python3 photos.py assemble ../prueba --core 3.2.0 --review
 ```
 
-Esta es una prueba de compatibilidad. Si hay ediciones incompatibles, el comando termina con el código 2 y escribe `INHOUSE-CONFLICTS.json`. No uses ese árbol para publicar. La ejecución normal se detiene antes de crear la carpeta si encuentra conflictos.
+Para un commit nuevo se combinan los cambios desde la adaptación más cercana de su serie, o la última anterior si la serie es nueva. Si hay ediciones incompatibles, el comando termina con el código 2 y escribe `INHOUSE-CONFLICTS.json`. No uses ese árbol para publicar. La ejecución normal se detiene antes de crear la carpeta si encuentra conflictos.
 
 La extensión se aplica al compilar. Los cambios en Flutter, Kotlin, Swift o WPF requieren generar los binarios de cada plataforma. Las extensiones de flujos de trabajo del servidor Immich por sí solas no pueden modificar esas interfaces. La elección de versiones y el procedimiento de actualización independiente se documentan en [el repositorio del producto](https://github.com/miguelcoxcaballero/Inhouse-Photos/tree/main/inhouse).
 

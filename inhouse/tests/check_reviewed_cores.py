@@ -17,7 +17,7 @@ from inhouse.photos import (  # noqa: E402
 
 
 def advance(repo, source, core, package, plugin, directory):
-    selected = package.for_core(core["commit"])
+    selected = package.for_release(core)
     tree, _ = selected.assemble(repo, core["commit"])
     count = propose(repo, core, selected, plugin, tree, source, directory)
     patch = (directory / "upgrade.patch").read_bytes()
@@ -53,7 +53,7 @@ def check(repo, current, lock, work):
     pinned = lock["core"]
     if pinned["commit"] in cores and cores[pinned["commit"]] != pinned["version"]:
         raise Problem("The pinned core has a different release number")
-    tree, _ = package.assemble(repo, pinned["commit"])
+    tree, _ = package.for_release(pinned).assemble(repo, pinned["commit"])
     if tree != lock["tree"]:
         raise Problem("Unexpected starting tree")
     compare(repo, tree, current)

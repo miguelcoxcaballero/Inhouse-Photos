@@ -67,7 +67,13 @@ python3 inhouse/photos.py assemble ../fotos-324 --core 3.2.4
 
 El primer comando ensaya por separado los cambios de núcleo en índices temporales de Git. Comprueba que se mantienen los instaladores, catálogos y flujos de publicación y que al volver se reproduce el árbol de partida. Para repetirlo sin red, añade `--offline` cuando las etiquetas ya estén descargadas.
 
-El segundo crea una copia independiente usando los cambios verificados para el commit publicado de 3.2.4. Se compartieron los recursos iguales al empaquetar el complemento. Las diferencias respecto a cada base se verifican por separado. Una versión que carece de una adaptación explícita pasa por la revisión de compatibilidad habitual.
+El segundo crea una copia independiente con la adaptación comprobada para el commit de 3.2.4. Los archivos comunes se comparten y cada adaptación se verifica por separado.
+
+### Otras versiones de Immich
+
+Cuando el commit no coincide con una adaptación, la herramienta combina los cambios desde la versión revisada más cercana de la misma serie. Por ejemplo, para 3.2.3 parte de 3.2.4. Si hay empate, usa la anterior. Para una serie nueva usa la última adaptación anterior disponible. Se puede consultar la base elegida en `mergeBase` dentro de `revision.json`.
+
+Se conserva el número de versión de Flutter en iOS si ese es el único cambio de Immich en `Info.plist`. Cualquier otro cambio concurrente queda pendiente de revisión. Una propuesta válida comprueba el código resultante. Hay que probar la compilación, las migraciones y la aplicación antes de distribuirla.
 
 Para generar los clientes de la copia móvil de 3.2.4 en Linux, usa Flutter 3.47.1, JDK 21, Bash, curl, patch y sha256sum.
 

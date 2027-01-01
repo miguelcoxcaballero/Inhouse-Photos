@@ -11,7 +11,7 @@ from pathlib import Path
 from inhouse.review import review, summary
 from inhouse.photos import (
     Git, MISSING, Package, Problem, check_workspace, checkout_plugin, cli, compare, delivery,
-    destination, digest, export, mobile_version_merge, propose, safe, stamp_only, translation_value, write,
+    destination, digest, export, ios_version_merge, mobile_version_merge, propose, safe, stamp_only, translation_value, write,
 )
 
 
@@ -110,6 +110,77 @@ class Composer(unittest.TestCase):
         self.assertTrue(port.path("files/desktop/Window.cs").samefile(self.plugin / "files/desktop/Window.cs"))
         self.assertFalse((self.plugin / "adapters/3.2.4/files/desktop/Window.cs").exists())
         self.assertEqual(port.path("files/desktop/Second.cs").read_bytes(), b"adapter-only source\n")
+
+    def test_selects_nearest_reviewed_family_and_keeps_unseen_upstream_changes(self):
+        package, upstream, _ = self.dual()
+        self.repo.run("switch", "-q", "--detach", upstream)
+        next_host = self.commit({"server/extra": b"unreviewed change\n"})
+        for version in ("3.2.1", "3.2.10", "3.3.0", "4.0.0"):
+            selected = package.for_release({"version": version, "commit": next_host})
+            self.assertEqual(selected.base["commit"], upstream)
+            tree, conflicts = selected.assemble(self.repo, next_host)
+            self.assertEqual(conflicts, [])
+            self.assertIn("desktop/Second.cs", self.repo.files(tree))
+            self.assertEqual(self.repo.text("show", tree + ":server/extra"), "unreviewed change")
+        for version in ("3.0.9", "3.1.1", "3.1.10"):
+            self.assertIs(package.for_release({"version": version, "commit": next_host}), package)
+
+    def test_nearest_base_still_rejects_conflicts_and_modified_package_files(self):
+        package, upstream, _ = self.dual()
+        self.repo.run("switch", "-q", "--detach", upstream)
+        different = self.commit({"mobile/ui.dart": b"another change\n"})
+        release = {"version": "3.2.4", "commit": different}
+        candidate = package.for_release(release)
+        with self.assertRaisesRegex(Problem, "needs review"):
+            candidate.assemble(self.repo, different)
+        _, conflicts = candidate.assemble(self.repo, different, True)
+        self.assertEqual(conflicts, ["mobile/ui.dart"])
+        write(self.plugin / "adapters/3.2.4/files/desktop/Second.cs", b"unverified")
+        with self.assertRaisesRegex(Problem, "differs from"):
+            package.for_release(release).assemble(self.repo, different, True)
+
+    def test_ios_version_only_change_keeps_the_flutter_stamp(self):
+        def info(version):
+            return b"<plist><dict><key>CFBundleShortVersionString</key>\n  <string>" + version + b"</string></dict></plist>"
+        base = info(b"3.2.4")
+        target = info(b"3.2.3")
+        plugin = info(b"$(FLUTTER_BUILD_NAME)")
+        self.assertEqual(ios_version_merge(base, plugin, target), plugin)
+        for invalid in [target + target, target.replace(b"<dict>", b"<dict><key>Permission</key><true/>"),
+                        target.replace(b"  ", b"   "), info(b"bad"), b""]:
+            self.assertIsNone(ios_version_merge(base, plugin, invalid))
+        self.assertIsNone(ios_version_merge(base, info(b"3.1.112"), target))
+
+    def test_review_uses_the_same_base_as_the_installed_command(self):
+        package, upstream, _ = self.dual()
+        extension = Git(self.plugin, True)
+        extension.run("init", "-q", "-b", "inhouse-plugin")
+        extension.run("add", "-f", "--", ".")
+        extension.run("commit", "--no-gpg-sign", "-qm", "Independent extension")
+        self.repo.run("fetch", "-q", self.plugin.as_posix(), "inhouse-plugin:refs/tags/inhouse-plugin-v1.1.0")
+        self.repo.run("switch", "-q", "--detach", upstream)
+        other = self.commit({"server/review": b"new\n"})
+        self.repo.run("tag", "v3.2.3", other)
+        self.repo.run("switch", "-q", "--detach", self.head)
+        self.commit({"inhouse/versions.json": json.dumps({
+            "format": 1, "tree": package.manifest["tree"],
+            "core": {"version": "3.1.0", "commit": self.base},
+            "plugin": {"version": "1.1.0", "commit": extension.commit("HEAD")},
+        }).encode()})
+        directory = self.home / "nearest"
+        result = review(self.repo, "Immich", "3.2.3", directory)
+        self.assertEqual(result["status"], "proposed")
+        self.assertEqual(result["mergeBase"], {"version": "3.2.4", "commit": upstream})
+        self.assertIn("3.2.4", summary(result))
+        receipt = json.loads((directory / "propuesta/upgrade.json").read_bytes())
+        self.assertIn("server/review", receipt["paths"])
+        self.assertIn("desktop/Second.cs", receipt["paths"])
+        with patch("inhouse.photos.HERE", self.plugin), contextlib.redirect_stdout(io.StringIO()):
+            target = self.home / "assembled"
+            self.assertEqual(cli(["assemble", str(target), "--cache", str(self.root),
+                                  "--offline", "--core", "3.2.3"]), 0)
+            self.assertEqual((target / "server/review").read_bytes(), b"new\n")
+            self.assertEqual((target / "desktop/Second.cs").read_bytes(), b"adapter-only source\n")
 
     def test_adapter_is_exact_and_unreviewed_tag_still_requires_merge_review(self):
         package, _, _ = self.dual()

@@ -39,7 +39,7 @@ def review(repo, component, requested, output):
         host = repo.release(UPSTREAM, "v" + core["version"], core["commit"])
         current = repo.release(INHOUSE, TAG + plugin["version"], plugin["commit"])
         install = checkout_plugin(repo, current, Path(temp) / "current")
-        tree, _ = install.assemble(repo, host)
+        tree, _ = install.for_release(core).assemble(repo, host)
         if tree != lock["tree"] or install.version != plugin["version"]:
             raise Problem("La composición instalada no coincide con las versiones fijadas.")
         compare(repo, tree, source)
@@ -55,10 +55,13 @@ def review(repo, component, requested, output):
                 install = checkout_plugin(repo, release, Path(temp) / "candidate")
                 if install.version != version:
                     raise Problem("La etiqueta y la versión del complemento no coinciden.")
+            install = install.for_release(core)
             tree, conflicts = install.assemble(repo, core["commit"], allow_conflicts=True)
 
         report = {"from": source, "component": name, "before": old, "core": core,
                   "plugin": plugin, "conflicts": sorted(conflicts)}
+        if version != old and install.base["commit"] != core["commit"]:
+            report["mergeBase"] = {key: install.base[key] for key in ("version", "commit")}
         with destination(output) as folder:
             if version == old:
                 report["status"] = "current"
@@ -74,6 +77,8 @@ def review(repo, component, requested, output):
 
 def summary(report):
     message = (f"### Immich {report['core']['version']} · Inhouse {report['plugin']['version']}\n\n")
+    if "mergeBase" in report:
+        message += f"Combinación de cambios desde Immich {report['mergeBase']['version']}.\n\n"
     if report["status"] == "current":
         return message + "Esta versión ya está instalada. La reconstrucción coincide."
     def count(n):
