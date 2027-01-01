@@ -111,6 +111,39 @@ class Composer(unittest.TestCase):
         self.assertFalse((self.plugin / "adapters/3.2.4/files/desktop/Window.cs").exists())
         self.assertEqual(port.path("files/desktop/Second.cs").read_bytes(), b"adapter-only source\n")
 
+    def test_three_reviewed_cores_keep_distinct_edits_and_share_the_preparation_script(self):
+        second, reviewed2 = self.port()
+        third = self.incoming({"mobile/ui.dart": b"Immich 3.3\n", "server/third": b"3.3\n"})
+        self.repo.run("tag", "v3.3.6", third)
+        self.repo.run("switch", "-q", "--detach", self.head)
+        reviewed3 = self.commit({
+            "mobile/ui.dart": b"Inhouse 3.3\n", "server/third": b"3.3\n",
+            "desktop/Second.cs": b"migrated\n",
+        })
+        export(self.repo, self.base, "3.1.0", self.head, "1.2.0", self.plugin,
+               adapters=[("3.3.6", reviewed3), ("3.2.4", reviewed2)])
+        package = Package(self.plugin)
+        for version, revision, reference in (
+            ("3.1.0", self.base, self.head), ("3.2.4", second, reviewed2), ("3.3.6", third, reviewed3)
+        ):
+            with self.subTest(version=version):
+                selected = package.for_release({"version": version, "commit": revision})
+                self.assertEqual(selected.base["commit"], revision)
+                tree, conflicts = selected.assemble(self.repo, revision)
+                self.assertFalse(conflicts)
+                self.assertGreater(compare(self.repo, tree, reference), 0)
+                shared = self.plugin / "files/desktop/Window.cs"
+                self.assertTrue(shared.samefile(selected.path("files/desktop/Window.cs")))
+        self.assertEqual(package.for_core(third).path("files/desktop/Second.cs").read_bytes(), b"migrated\n")
+        self.assertEqual(package.for_core(second).path("files/desktop/Second.cs").read_bytes(),
+                         b"adapter-only source\n")
+        self.assertEqual((self.plugin / "prepare-mobile.sh").read_bytes(),
+                         (self.plugin / "prepare-mobile-3.2.4.sh").read_bytes())
+        self.repo.run("switch", "-q", "--detach", third)
+        other = self.commit({"server/extra": b"3.x\n"})
+        for version, expected in (("3.2.3", second), ("3.3.1", third), ("3.4.0", third)):
+            self.assertEqual(package.for_release({"version": version, "commit": other}).base["commit"], expected)
+
     def test_selects_nearest_reviewed_family_and_keeps_unseen_upstream_changes(self):
         package, upstream, _ = self.dual()
         self.repo.run("switch", "-q", "--detach", upstream)

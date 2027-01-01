@@ -318,9 +318,12 @@ def export(repo, base, base_version, source, version, destination_path, *, adapt
             write(out / "README.md", readme.read_bytes())
         # Ship the reproducible platform code generation entry point with
         # reviewed releases. It is run separately, never during composition.
-        preparation = HERE / "prepare-mobile-3.2.4.sh"
-        if "3.2.4" in document.get("adapters", {}) and preparation.is_file():
-            write(out / "prepare-mobile-3.2.4.sh", preparation.read_bytes())
+        preparation = HERE / "prepare-mobile.sh"
+        if document.get("adapters") and preparation.is_file():
+            write(out / preparation.name, preparation.read_bytes())
+            if "3.2.4" in document["adapters"]:
+                # Retain the standalone entry point used by 1.1.0 hosts.
+                write(out / "prepare-mobile-3.2.4.sh", preparation.read_bytes())
         package = Package(out)
         if package.rebuild(repo, base) != expected:
             raise Problem("Round-trip verification failed")

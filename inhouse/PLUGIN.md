@@ -21,20 +21,21 @@ python3 photos.py assemble ../immich --core-only
 python3 photos.py assemble ../fotos-local --cache ../clon-immich --offline
 ```
 
-## Usar Immich 3.2.4
+## Montar Inhouse con otra versión de Immich
 
-Esta versión incorpora dos bases revisadas. El montaje predeterminado usa Immich 3.1.0, la base de las aplicaciones distribuidas. Para montar Inhouse sobre la versión 3.2.4, ejecuta desde la carpeta del ZIP lo siguiente.
+La versión predeterminada es Immich 3.1.0, la base de las aplicaciones distribuidas. Para probar Immich 3.2.4 o 3.3.6, elige uno de estos comandos en la carpeta del ZIP.
 
 ```sh
 python3 photos.py assemble ../fotos-324 --core 3.2.4
+python3 photos.py assemble ../fotos-336 --core 3.3.6
 ```
 
-El comando verifica los cambios de `adapters/3.2.4` y los archivos comunes antes de crear la carpeta. Para compilar la aplicación móvil de esa copia, usa Flutter 3.47.1, JDK 21, Bash, curl, patch y sha256sum. En Linux, desde la misma terminal, ejecuta lo siguiente.
+El comando verifica la adaptación elegida y los archivos comunes. Para compilar el móvil en Linux usa JDK 21, Bash, curl, patch y sha256sum. Instala Flutter 3.47.2 para 3.3.6 o Flutter 3.47.1 para 3.2.4. En este ejemplo cambia `fotos-336` por `fotos-324` si elegiste 3.2.4.
 
 ```sh
-preparar="$PWD/prepare-mobile-3.2.4.sh"
-(cd ../fotos-324 && bash "$preparar")
-(cd ../fotos-324/mobile && dart analyze --fatal-infos && flutter test --no-pub)
+preparar="$PWD/prepare-mobile.sh"
+(cd ../fotos-336 && bash "$preparar")
+(cd ../fotos-336/mobile && dart analyze --fatal-infos && flutter test --no-pub)
 ```
 
 Este paso obtiene el generador de OpenAPI, comprueba su huella y crea los clientes y esquemas necesarios. El montaje por sí solo no abre bases de datos, sustituye programas instalados ni cambia los canales.
