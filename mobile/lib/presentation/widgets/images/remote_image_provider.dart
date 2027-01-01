@@ -44,8 +44,7 @@ class RemoteImageProvider extends CancellableImageProvider<RemoteImageProvider>
   Stream<ImageInfo> _codec(RemoteImageProvider key, ImageDecoderCallback decode) {
     final request = this.request = RemoteImageRequest(
       uri: key.url,
-      targetWidth: key.size.width.round(),
-      targetHeight: key.size.height.round(),
+      decodeSize: key.size.isEmpty ? null : key.size,
     );
     return loadRequest(request, decode, isFinal: true);
   }
@@ -73,7 +72,9 @@ class RemoteFullImageProvider extends CancellableImageProvider<RemoteFullImagePr
   final bool isAnimated;
   final bool edited;
 
+  final Size? thumbnailSize;
   RemoteFullImageProvider({
+    this.thumbnailSize,
     required this.assetId,
     required this.thumbhash,
     required this.assetType,
@@ -92,7 +93,7 @@ class RemoteFullImageProvider extends CancellableImageProvider<RemoteFullImagePr
       return AnimatedImageStreamCompleter(
         stream: _animatedCodec(key, decode),
         scale: 1.0,
-        initialImage: getInitialImage(RemoteImageProvider.thumbnail(assetId: key.assetId, thumbhash: key.thumbhash)),
+        initialImage: getInitialImage(RemoteImageProvider.thumbnail(assetId: key.assetId, size: key.thumbnailSize ?? Size.zero, thumbhash: key.thumbhash)),
         informationCollector: () => <DiagnosticsNode>[
           DiagnosticsProperty<ImageProvider>('Image provider', this),
           DiagnosticsProperty<String>('Asset Id', key.assetId),
@@ -105,7 +106,7 @@ class RemoteFullImageProvider extends CancellableImageProvider<RemoteFullImagePr
     return OneFramePlaceholderImageStreamCompleter(
       _codec(key, decode),
       initialImage: getInitialImage(
-        RemoteImageProvider.thumbnail(assetId: key.assetId, thumbhash: key.thumbhash, edited: key.edited),
+        RemoteImageProvider.thumbnail(assetId: key.assetId, size: key.thumbnailSize ?? Size.zero, thumbhash: key.thumbhash, edited: key.edited),
       ),
       informationCollector: () => <DiagnosticsNode>[
         DiagnosticsProperty<ImageProvider>('Image provider', this),

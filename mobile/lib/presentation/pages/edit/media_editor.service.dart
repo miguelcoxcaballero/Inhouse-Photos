@@ -22,7 +22,7 @@ class MediaEditorService {
   Future<void>? _activeWork;
 
   Future<T> _track<T>(Future<T> operation) {
-    _activeWork = operation.then<void>((_) {}, onError: (Object _, StackTrace __) {});
+    _activeWork = operation.then<void>((_) {}, onError: (Object _, StackTrace _) {});
     return operation;
   }
 
@@ -41,7 +41,7 @@ class MediaEditorService {
       try {
         final entity = await AssetEntity.fromId(asset.localId!);
         final file = await entity?.originFile;
-        if (file != null && await file.exists()) {
+        if (file != null && (await FileStat.stat(file.path)).type == FileSystemEntityType.file) {
           return file;
         }
       } catch (_) {
@@ -117,8 +117,9 @@ class MediaEditorService {
     channel.setMethodCallHandler((call) async {
       if (call.method == 'progress') {
         final args = Map<Object?, Object?>.from(call.arguments as Map);
-        if (args['operationId'] == id) {
-          onProgress((args['progress'] as num).toDouble().clamp(0, 0.99));
+        final progress = args['progress'];
+        if (args['operationId'] == id && progress is num && progress.isFinite) {
+          onProgress(progress.toDouble().clamp(0, 0.99));
         }
       }
     });
@@ -173,7 +174,7 @@ class MediaEditorService {
     // Never delete the source/preview while acquisition or a native codec still uses it.
     await _activeWork;
     final directory = _directory;
-    if (directory != null && await directory.exists()) {
+    if (directory != null && (await FileStat.stat(directory.path)).type == FileSystemEntityType.directory) {
       await directory.delete(recursive: true);
     }
   }

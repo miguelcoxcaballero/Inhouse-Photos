@@ -43,7 +43,7 @@ class _TabShellPageState extends ConsumerState<TabShellPage> {
 
   @override
   void dispose() {
-    _selectionSubscription?.cancel();
+    unawaited(_selectionSubscription?.cancel());
     super.dispose();
   }
 
@@ -98,13 +98,7 @@ class _TabShellPageState extends ConsumerState<TabShellPage> {
 
     return AutoTabsRouter(
       // Keep the legacy indexes for existing links and append the new Create tab.
-      routes: const [
-        MainTimelineRoute(),
-        DriftSearchRoute(),
-        DriftAlbumsRoute(),
-        DriftLibraryRoute(),
-        DriftCreateRoute(),
-      ],
+      routes: const [MainTimelineRoute(), SearchRoute(), AlbumsRoute(), LibraryRoute(), DriftCreateRoute()],
       duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 180),
       curve: Curves.easeOutCubic,
       transitionBuilder: (context, child, animation) => FadeTransition(opacity: animation, child: child),
@@ -148,7 +142,7 @@ int _visibleIndex(int tabIndex) => switch (tabIndex) {
 void _openSearch(BuildContext context, WidgetRef ref) {
   ref.read(searchPreFilterProvider.notifier).clear();
   ref.read(hapticFeedbackProvider.notifier).selectionClick();
-  unawaited(context.router.root.push(const DriftSearchRoute()));
+  unawaited(context.router.root.push(const SearchRoute()));
 }
 
 void _onNavigationSelected(TabsRouter router, int index, WidgetRef ref) {
@@ -158,7 +152,7 @@ void _onNavigationSelected(TabsRouter router, int index, WidgetRef ref) {
   }
 
   if (index == kPhotoTabIndex) {
-    ref.invalidate(driftMemoryFutureProvider);
+    ref.invalidate(memoryLaneProvider);
   }
 
   if (router.activeIndex != kSearchTabIndex && index == kSearchTabIndex) {
@@ -172,13 +166,13 @@ void _onNavigationSelected(TabsRouter router, int index, WidgetRef ref) {
 
   // Album page
   if (index == kAlbumTabIndex) {
-    ref.read(remoteAlbumProvider.notifier).refresh();
+    unawaited(ref.read(remoteAlbumProvider.notifier).refresh());
   }
 
   // Library page
   if (index == kLibraryTabIndex) {
     ref.invalidate(localAlbumProvider);
-    ref.invalidate(driftGetAllPeopleProvider);
+    ref.invalidate(getAllPeopleProvider);
   }
 
   ref.read(hapticFeedbackProvider.notifier).selectionClick();
@@ -214,7 +208,7 @@ class _BottomNavigationBarState extends ConsumerState<_BottomNavigationBar> {
 
   @override
   void dispose() {
-    _eventSubscription?.cancel();
+    unawaited(_eventSubscription?.cancel());
     super.dispose();
   }
 

@@ -1,6 +1,8 @@
+import 'dart:async';
+
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:immich_mobile/domain/utils/background_sync.dart';
-import 'package:immich_mobile/providers/backup/drift_backup.provider.dart';
+import 'package:immich_mobile/providers/backup/backup.provider.dart';
 import 'package:immich_mobile/providers/sync_status.provider.dart';
 
 final backgroundSyncProvider = Provider<BackgroundSyncManager>((ref) {
@@ -13,9 +15,9 @@ final backgroundSyncProvider = Provider<BackgroundSyncManager>((ref) {
         return;
       }
       syncStatusNotifier.startRemoteSync();
-      final backupProvider = ref.read(driftBackupProvider.notifier);
-      if (backupProvider.mounted) {
-        backupProvider.updateError(BackupError.none);
+      final backup = ref.read(backupProvider.notifier);
+      if (backup.mounted) {
+        backup.updateError(BackupError.none);
       }
     },
     onRemoteSyncComplete: (isSuccess) {
@@ -27,9 +29,9 @@ final backgroundSyncProvider = Provider<BackgroundSyncManager>((ref) {
       } else {
         syncStatusNotifier.errorRemoteSync("Remote synchronization did not complete. Retry to resume backup.");
       }
-      final backupProvider = ref.read(driftBackupProvider.notifier);
-      if (backupProvider.mounted) {
-        backupProvider.updateError(isSuccess == true ? BackupError.none : BackupError.syncFailed);
+      final backup = ref.read(backupProvider.notifier);
+      if (backup.mounted) {
+        backup.updateError(isSuccess == true ? BackupError.none : BackupError.syncFailed);
       }
     },
     onRemoteSyncError: (error) {
@@ -37,9 +39,9 @@ final backgroundSyncProvider = Provider<BackgroundSyncManager>((ref) {
         return;
       }
       syncStatusNotifier.errorRemoteSync(error);
-      final backupProvider = ref.read(driftBackupProvider.notifier);
-      if (backupProvider.mounted) {
-        backupProvider.updateError(BackupError.syncFailed);
+      final backup = ref.read(backupProvider.notifier);
+      if (backup.mounted) {
+        backup.updateError(BackupError.syncFailed);
       }
     },
     onLocalSyncStart: syncStatusNotifier.startLocalSync,
@@ -54,7 +56,7 @@ final backgroundSyncProvider = Provider<BackgroundSyncManager>((ref) {
   );
   ref.onDispose(() {
     disposed = true;
-    manager.cancel();
+    unawaited(manager.cancel());
   });
   return manager;
 });

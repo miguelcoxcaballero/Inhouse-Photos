@@ -8,7 +8,6 @@ import 'package:immich_mobile/main.dart' as app;
 import 'package:immich_mobile/providers/infrastructure/db.provider.dart';
 import 'package:immich_mobile/utils/bootstrap.dart';
 import 'package:integration_test/integration_test.dart';
-// ignore: depend_on_referenced_packages
 import 'package:meta/meta.dart';
 
 import 'login_helper.dart';

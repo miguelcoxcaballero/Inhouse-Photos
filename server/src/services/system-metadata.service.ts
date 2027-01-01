@@ -26,8 +26,8 @@ export class SystemMetadataService extends BaseService {
     return { lastUpdate: null, lastImportFileName: null, ...value };
   }
 
-  async getVersionCheckState(): Promise<VersionCheckStateResponseDto> {
+  getVersionCheckState(): Promise<VersionCheckStateResponseDto> {
     // Keep the API response shape, but do not expose stale upstream release data.
-    return { checkedAt: null, releaseVersion: null };
+    return Promise.resolve({ checkedAt: null, releaseVersion: null });
   }
 }

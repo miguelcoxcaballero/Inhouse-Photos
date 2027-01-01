@@ -25,11 +25,12 @@ import 'package:immich_mobile/presentation/widgets/timeline/segment.model.dart';
 import 'package:immich_mobile/presentation/widgets/timeline/timeline.state.dart';
 import 'package:immich_mobile/presentation/widgets/timeline/timeline_drag_region.dart';
 import 'package:immich_mobile/presentation/widgets/timeline/timeline_layout_transition.dart';
+import 'package:immich_mobile/providers/haptic_feedback.provider.dart';
 import 'package:immich_mobile/providers/infrastructure/readonly_mode.provider.dart';
 import 'package:immich_mobile/providers/infrastructure/settings.provider.dart';
 import 'package:immich_mobile/providers/infrastructure/timeline.provider.dart';
-import 'package:immich_mobile/providers/haptic_feedback.provider.dart';
 import 'package:immich_mobile/providers/timeline/multiselect.provider.dart';
+import 'package:immich_mobile/routing/app_navigation_observer.dart';
 import 'package:immich_mobile/widgets/common/immich_sliver_app_bar.dart';
 import 'package:immich_mobile/widgets/common/mesmerizing_sliver_app_bar.dart';
 import 'package:immich_mobile/widgets/common/selection_sliver_app_bar.dart';
@@ -340,12 +341,12 @@ class _SliverTimelineState extends ConsumerState<_SliverTimeline>
     final rects = <Object, Rect>{};
 
     void visit(RenderObject renderObject) {
-      if (renderObject case RenderTimelineAssetLayoutTransition tile when tile.attached && tile.hasSize) {
+      if (renderObject case final RenderTimelineAssetLayoutTransition tile when tile.attached && tile.hasSize) {
         final rect = tile.currentVisualGlobalRect;
         if (rect.overlaps(visibleBounds)) {
           rects[tile.assetKey] = rect;
         }
-      } else if (renderObject case RenderTimelineDenseAssetLayoutMarker marker) {
+      } else if (renderObject case final RenderTimelineDenseAssetLayoutMarker marker) {
         marker.collectVisibleAssetRects(visibleBounds, rects);
       }
       renderObject.visitChildren(visit);
@@ -388,13 +389,15 @@ class _SliverTimelineState extends ConsumerState<_SliverTimeline>
       return;
     }
 
-    _layoutTransitionController.forward(from: 0).whenComplete(() {
-      if (!mounted || generation != _layoutTransitionGeneration) {
-        return;
-      }
-      setState(() => _previousTileRects = const {});
-      ref.read(timelineStateProvider.notifier).setZooming(_pinching);
-    });
+    unawaited(
+      _layoutTransitionController.forward(from: 0).whenComplete(() {
+        if (!mounted || generation != _layoutTransitionGeneration) {
+          return;
+        }
+        setState(() => _previousTileRects = const {});
+        ref.read(timelineStateProvider.notifier).setZooming(_pinching);
+      }),
+    );
   }
 
   void _commitColumnCount(int targetColumns, int? targetAssetIndex) {
@@ -432,7 +435,14 @@ class _SliverTimelineState extends ConsumerState<_SliverTimeline>
     // may be in a background tab. In either case, `handleStatusBarTap()` still fires
     // Make sure the timeline is the primary route before scrolling to the top
     final routeData = context.findAncestorWidgetOfExactType<RouteDataScope>()?.routeData;
-    if (ModalRoute.of(context)?.isCurrent == true && routeData?.isActive == true) {
+    // The tap is generated async, so it can arrive after a route pop has started (due to a back button or similar)
+    // Check if route is alive and not exiting before taking action
+    final observers = Navigator.maybeOf(context)?.widget.observers ?? const <NavigatorObserver>[];
+    final isRouteTransitioning = observers.whereType<TransitioningRouteObserver>().any(
+      (observer) => observer.hasTransitioningRoute,
+    );
+
+    if (ModalRoute.of(context)?.isCurrent == true && routeData?.isActive == true && !isRouteTransitioning) {
       _scrollToTop();
     }
   }
@@ -458,7 +468,7 @@ class _SliverTimelineState extends ConsumerState<_SliverTimeline>
     switch (event) {
       case ScrollToTopEvent():
         _scrollToTop();
-      case ScrollToDateEvent scrollToDateEvent:
+      case final ScrollToDateEvent scrollToDateEvent:
         _scrollToDate(scrollToDateEvent.date);
       case TimelineReloadEvent():
         // The service publishes the matching bucket snapshot after its asset
@@ -502,7 +512,7 @@ class _SliverTimelineState extends ConsumerState<_SliverTimeline>
     final segment = segments.findByOffset(currentOffset) ?? segments.lastOrNull;
     int? targetAssetIndex;
     if (segment != null) {
-      if (segment case FixedSegment fixed when currentOffset >= fixed.gridOffset) {
+      if (segment case final FixedSegment fixed when currentOffset >= fixed.gridOffset) {
         final rowExtent = fixed.tileHeight + fixed.spacing;
         final rowInSegment = rowExtent <= 0 ? 0 : ((currentOffset - fixed.gridOffset) / rowExtent).floor();
         final assetIndexInSegment = rowInSegment * fixed.columnCount;
@@ -526,7 +536,7 @@ class _SliverTimelineState extends ConsumerState<_SliverTimeline>
     _attachedScrollPositions.clear();
     _layoutTransitionController.dispose();
     _scrollController.dispose();
-    _eventSubscription?.cancel();
+    unawaited(_eventSubscription?.cancel());
     super.dispose();
   }
 
@@ -537,9 +547,11 @@ class _SliverTimelineState extends ConsumerState<_SliverTimeline>
 
     final timelineState = ref.read(timelineStateProvider.notifier);
     timelineState.setScrubbing(true);
-    _scrollController
-        .animateTo(0, duration: const Duration(milliseconds: 250), curve: Curves.easeInOut)
-        .whenComplete(() => timelineState.setScrubbing(false));
+    unawaited(
+      _scrollController
+          .animateTo(0, duration: const Duration(milliseconds: 250), curve: Curves.easeInOut)
+          .whenComplete(() => timelineState.setScrubbing(false)),
+    );
   }
 
   void _scrollToDate(DateTime date) {
@@ -580,13 +592,15 @@ class _SliverTimelineState extends ConsumerState<_SliverTimeline>
         // Scroll to the segment with a small offset to show the header
         final targetOffset = yearFallbackSegment.startOffset - 50;
         timelineState.setScrubbing(true);
-        _scrollController
-            .animateTo(
-              targetOffset.clamp(0.0, _scrollController.position.maxScrollExtent),
-              duration: const Duration(milliseconds: 500),
-              curve: Curves.easeInOut,
-            )
-            .whenComplete(() => timelineState.setScrubbing(false));
+        unawaited(
+          _scrollController
+              .animateTo(
+                targetOffset.clamp(0.0, _scrollController.position.maxScrollExtent),
+                duration: const Duration(milliseconds: 500),
+                curve: Curves.easeInOut,
+              )
+              .whenComplete(() => timelineState.setScrubbing(false)),
+        );
       } else {
         timelineState.setScrubbing(false);
       }
@@ -691,7 +705,7 @@ class _SliverTimelineState extends ConsumerState<_SliverTimeline>
 
     return PopScope(
       canPop: !isMultiSelectEnabled,
-      onPopInvokedWithResult: (_, __) {
+      onPopInvokedWithResult: (_, _) {
         if (isMultiSelectEnabled) {
           ref.read(multiSelectProvider.notifier).reset();
         }

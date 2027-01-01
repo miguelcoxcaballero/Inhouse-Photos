@@ -4,14 +4,14 @@ import 'package:immich_mobile/domain/services/local_thumbhash.service.dart';
 import 'package:immich_mobile/infrastructure/repositories/local_asset.repository.dart';
 import 'package:immich_mobile/infrastructure/repositories/local_location.repository.dart';
 import 'package:immich_mobile/infrastructure/repositories/remote_asset.repository.dart';
-import 'package:immich_mobile/infrastructure/repositories/remote_exif.repository.dart';
 import 'package:immich_mobile/infrastructure/repositories/trashed_local_asset.repository.dart';
 import 'package:immich_mobile/providers/infrastructure/db.provider.dart';
 import 'package:immich_mobile/providers/user.provider.dart';
 import 'package:immich_mobile/repositories/asset_api.repository.dart';
+import 'package:immich_mobile/repositories/asset_media.repository.dart';
 
-final localAssetRepository = Provider<DriftLocalAssetRepository>(
-  (ref) => DriftLocalAssetRepository(ref.watch(driftProvider)),
+final localAssetRepository = Provider<LocalAssetRepository>(
+  (ref) => ref.watch(driftProvider).localAssetRepository,
 );
 
 /// Generates the blurry previews local photos need to appear instantly.
@@ -26,13 +26,13 @@ final localThumbHashServiceProvider = Provider<LocalThumbHashService>((ref) {
 });
 
 final remoteAssetRepositoryProvider = Provider<RemoteAssetRepository>(
-  (ref) => RemoteAssetRepository(ref.watch(driftProvider)),
+  (ref) => ref.watch(driftProvider).remoteAssetRepository,
 );
 
-final remoteExifRepositoryProvider = Provider((ref) => RemoteExifRepository(ref.watch(driftProvider)));
+final remoteExifRepositoryProvider = Provider((ref) => ref.watch(driftProvider).remoteExifRepository);
 
-final trashedLocalAssetRepository = Provider<DriftTrashedLocalAssetRepository>(
-  (ref) => DriftTrashedLocalAssetRepository(ref.watch(driftProvider)),
+final trashedLocalAssetRepository = Provider<TrashedLocalAssetRepository>(
+  (ref) => ref.watch(driftProvider).trashedLocalAssetRepository,
 );
 
 final assetServiceProvider = Provider(
@@ -41,6 +41,8 @@ final assetServiceProvider = Provider(
     exifRepository: ref.watch(remoteExifRepositoryProvider),
     localRepository: ref.watch(localAssetRepository),
     apiRepository: ref.watch(assetApiRepositoryProvider),
+    mediaRepository: ref.watch(assetMediaRepositoryProvider),
+    trashedLocalRepository: ref.watch(trashedLocalAssetRepository),
     localLocationReader: const LocalLocationRepository().read,
   ),
 );

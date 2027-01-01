@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
@@ -19,8 +21,8 @@ class LayoutSettings extends HookConsumerWidget {
     );
     final selectedStep = useState(timelineTilesPerRowStepIndex(initialColumns));
     final tilesPerRow = timelineTilesPerRowSteps[selectedStep.value];
-    useValueChanged<int, void>(selectedStep.value, (_, __) {
-      ref.read(settingsProvider).write(.timelineTilesPerRow, timelineTilesPerRowSteps[selectedStep.value]);
+    useValueChanged<int, void>(selectedStep.value, (_, _) {
+      unawaited(ref.read(settingsProvider).write(.timelineTilesPerRow, timelineTilesPerRowSteps[selectedStep.value]));
     });
 
     return Column(

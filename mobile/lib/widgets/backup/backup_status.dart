@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:immich_mobile/extensions/translate_extensions.dart';
-import 'package:immich_mobile/providers/backup/drift_backup.provider.dart';
+import 'package:immich_mobile/providers/backup/backup.provider.dart';
 
 enum BackupCloudState { off, idle, syncing, uploading, done, error }
 
@@ -8,7 +8,7 @@ enum BackupCloudState { off, idle, syncing, uploading, done, error }
 /// An empty upload queue can also mean waiting for Wi-Fi, startup, or an error.
 typedef BackupStatus = ({BackupCloudState state, int active});
 
-BackupStatus backupStatus(DriftBackupState backup, {required bool enabled}) {
+BackupStatus backupStatus(BackupState backup, {required bool enabled}) {
   final failed = backup.errorCount;
   final active = backup.uploadItems.length - failed;
   final state = switch (null) {

@@ -1,7 +1,7 @@
 // ignore_for_file: avoid_print
 import 'package:flutter_test/flutter_test.dart';
-import 'package:integration_test/integration_test.dart';
 import 'package:immich_mobile/presentation/widgets/images/contact_sheet_prototype.dart';
+import 'package:integration_test/integration_test.dart';
 
 /// Explicitly supplied MediaStore IDs avoid scanning a user's library during
 /// a benchmark. Run on an already permission-granted installation in profile.
