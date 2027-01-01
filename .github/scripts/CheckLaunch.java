@@ -4,7 +4,7 @@ import javax.imageio.ImageIO;
 
 // Android status icons and the navigation pill do not count as app content.
 class CheckLaunch {
-    enum Frame { BLANK, LOADING, CONTENT }
+    enum Frame { BLANK, OBSCURED, LOADING, CONTENT }
 
     static Frame classify(BufferedImage screen) {
         int samples = 0, bright = 0, dark = 0, low = 255, high = 0;
@@ -21,7 +21,19 @@ class CheckLaunch {
             }
         }
         if (high - low < 12) return Frame.BLANK;
-        if (bright >= samples / 1000 && dark >= samples / 1000) return Frame.CONTENT;
+        // This scenario starts without credentials. A dialog from an
+        // unresponsive launcher also has high contrast, even on a blank
+        // activity. Require both the undimmed mark and the pairing action.
+        int mark = 0, action = 0;
+        for (int y = height / 5; y < height * 4 / 5; y += 3) {
+            for (int x = width / 5; x < width * 4 / 5; x += 3) {
+                int rgb = screen.getRGB(x, y);
+                int red = (rgb >> 16) & 255, green = (rgb >> 8) & 255, blue = rgb & 255;
+                if (y < height / 2 && red > 230 && green > 95 && green < 165 && blue < 70) mark++;
+                if (y > height / 2 && red < 110 && green < 165 && blue > 177) action++;
+            }
+        }
+        if (mark > samples / 1000 && action > samples / 100) return Frame.CONTENT;
 
         // The first frame has deliberately low contrast tiles. Look for the
         // tilted orange print above the sampled grid, outside the status bar.
@@ -42,7 +54,7 @@ class CheckLaunch {
                 if (difference >= 8 && difference <= 40) tiles++;
             }
         }
-        return logo > Math.max(8, width * height / 20000) && tiles > samples / 4 ? Frame.LOADING : Frame.BLANK;
+        return logo > Math.max(8, width * height / 20000) && tiles > samples / 4 ? Frame.LOADING : Frame.OBSCURED;
     }
 
     public static void main(String[] screenshots) throws Exception {
@@ -54,6 +66,9 @@ class CheckLaunch {
             }
             Frame frame = classify(screen);
             System.out.printf("%s app frame: %s%n", file.getName(), frame);
+            if (frame == Frame.OBSCURED) {
+                throw new IllegalStateException("Photos is obscured or the pairing screen is missing");
+            }
             if (file.getName().startsWith("previous-")) continue;
             if (frame == Frame.BLANK) throw new IllegalStateException("No content in the app on launch");
             if (file.getName().endsWith("-visible.png") && frame != Frame.CONTENT) {

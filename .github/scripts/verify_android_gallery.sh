@@ -5,6 +5,8 @@ set -euo pipefail
 export ANDROID_SERIAL=emulator-5554
 output="$RUNNER_TEMP/gallery"
 mkdir -p "$output"
+javac -d "$RUNNER_TEMP" .github/scripts/{CheckLaunch,CheckLaunchTest}.java
+java -cp "$RUNNER_TEMP" CheckLaunchTest
 "$ANDROID_HOME/emulator/emulator" -avd photos-test -no-snapshot -no-audio -no-window -no-boot-anim \
   -port 5554 -cores 2 -memory 3072 -gpu swiftshader_indirect -camera-back none -camera-front none \
   >"$RUNNER_TEMP/device-boot.log" 2>&1 &
@@ -23,6 +25,29 @@ adb shell input keyevent 82
 adb shell settings put global window_animation_scale 0
 adb shell settings put global transition_animation_scale 0
 adb shell settings put global animator_duration_scale 0
+# Do not recreate the launcher for density changes while its first
+# activity is still starting. Never disable Android error dialogs.
+function window_focus() {
+  timeout 20s adb shell dumpsys window | sed -n '/mCurrentFocus=/p' | tr -d '\r'
+}
+function wait_for_home() {
+  local focus restarted=false
+  for attempt in $(seq 1 40); do
+    focus=$(window_focus)
+    if [[ $restarted == false && $focus == *"Application Not Responding: com.google.android.apps.nexuslauncher}"* ]]; then
+      restarted=true
+      echo "::warning::Pixel Launcher failed during emulator setup. Restarting only the launcher."
+      adb shell am force-stop com.google.android.apps.nexuslauncher
+      adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.HOME
+    elif [[ $focus == *"com.google.android.apps.nexuslauncher/"* || $focus == *"com.android.launcher3/"* ]]; then
+      return 0
+    fi
+    sleep 1
+  done
+  echo "Launcher never took focus: $focus"
+  return 1
+}
+wait_for_home
 adb shell wm size 1080x2280
 adb shell wm density 420
 # Let the launcher finish the density change and the first-boot broadcasts
@@ -39,6 +64,7 @@ else
 fi
 timeout 35s adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.HOME |
   grep 'Status: ok'
+wait_for_home
 timeout 20s adb shell pm path android | grep '^package:'
 adb shell wm size | grep '1080x2280'
 adb shell wm density | grep '420'
@@ -67,6 +93,8 @@ function check_launch() {
   adb exec-out screencap -p > "$output/$name-launch.png"
   sleep 4
   adb exec-out screencap -p > "$output/$name-visible.png"
+  window_focus | tee "$output/$name-focus.txt"
+  grep -F "$app/" "$output/$name-focus.txt"
   adb logcat -b crash -d > "$output/$name-crashes.txt"
   if grep -Fq "Process: $app," "$output/$name-crashes.txt"; then
     cat "$output/$name-crashes.txt"
@@ -74,7 +102,7 @@ function check_launch() {
   fi
   adb shell pidof "$app"
   adb shell am force-stop "$app"
-  java .github/scripts/CheckLaunch.java "$output/$name-launch.png" "$output/$name-visible.png"
+  java -cp "$RUNNER_TEMP" CheckLaunch "$output/$name-launch.png" "$output/$name-visible.png"
 }
 
 # When the virtual device supports ARM translation, launch the exact signed

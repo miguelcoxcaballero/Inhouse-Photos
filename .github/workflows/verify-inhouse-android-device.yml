@@ -6,6 +6,7 @@ on:
     paths:
       - .github/workflows/verify-inhouse-android-device.yml
       - .github/scripts/verify_android_gallery.sh
+      - .github/scripts/CheckLaunch*.java
 
 permissions:
   contents: read
