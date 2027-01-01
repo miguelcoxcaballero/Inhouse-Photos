@@ -166,6 +166,9 @@ jobs:
         working-directory: mobile
         run: flutter test test/unit/required_update_gate_test.dart
 
+      - name: Verify the Android download checksums
+        run: sha256sum --check SHA256SUMS.txt
+
       - name: Save verified artifacts before publication
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
@@ -173,6 +176,7 @@ jobs:
           path: |
             Inhouse-Photos.apk
             Inhouse-Photos-Android.zip
+            SHA256SUMS.txt
             android-update.json
             mobile/pubspec.yaml
             ${{ runner.temp }}/android-release-verification.json
@@ -201,7 +205,7 @@ jobs:
               --title "Inhouse Photos $ANDROID_RELEASE_VERSION — A · Inhouse services updater" \
               --notes-file "$RUNNER_TEMP/android-release-notes.md"
           fi
-          gh release upload "$RELEASE_TAG" Inhouse-Photos.apk Inhouse-Photos-Android.zip \
+          gh release upload "$RELEASE_TAG" Inhouse-Photos.apk Inhouse-Photos-Android.zip SHA256SUMS.txt \
             android-update.json "$RUNNER_TEMP/android-release-verification.json" --clobber
           gh release edit "$RELEASE_TAG" --target "$RELEASE_COMMIT" --draft=false --prerelease --latest=false \
             --notes-file "$RUNNER_TEMP/android-release-notes.md"
@@ -235,7 +239,8 @@ jobs:
           cd "$RUNNER_TEMP/android-publication"
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add -- mobile/pubspec.yaml Inhouse-Photos.apk Inhouse-Photos-Android.zip android-update.json updates/A.json updates/B.json
+          sha256sum --check SHA256SUMS.txt
+          git add -- mobile/pubspec.yaml Inhouse-Photos.apk Inhouse-Photos-Android.zip SHA256SUMS.txt android-update.json updates/A.json updates/B.json
           git commit -m "chore(android): publish verified $ANDROID_RELEASE_VERSION channel A APK"
           git push origin "HEAD:refs/heads/$GITHUB_REF_NAME"
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"

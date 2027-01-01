@@ -98,6 +98,12 @@ class ConcurrentPublicationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "android-update.json"):
             publication.require_same_android_inputs(self.root, self.source, latest)
 
+    def test_concurrent_checksum_publication_is_never_overwritten(self):
+        (self.root / "SHA256SUMS.txt").write_bytes(b"changed")
+        latest = self.commit("Another receipt")
+        with self.assertRaisesRegex(ValueError, "SHA256SUMS.txt"):
+            publication.require_same_android_inputs(self.root, self.source, latest)
+
     def test_updated_release_policy_cannot_be_skipped(self):
         (self.root / "AGENTS.md").write_text("Also verify a new release requirement.\n")
         latest = self.commit("Update publication policy")

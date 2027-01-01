@@ -1,4 +1,6 @@
+import hashlib
 import importlib.util
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -6,6 +8,33 @@ from pathlib import Path
 spec = importlib.util.spec_from_file_location("package_inhouse_android", Path(__file__).with_name("package_inhouse_android.py"))
 release = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(release)
+
+
+class DownloadReceiptTests(unittest.TestCase):
+    def test_receipt_replaces_both_old_hashes_and_tracks_new_zip(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            receipt = root / "SHA256SUMS.txt"
+            receipt.write_bytes(b"previous")
+            apk = root / "Inhouse-Photos.apk"
+            bundle = root / "Inhouse-Photos-Android.zip"
+            apk.write_bytes(b"new apk")
+            digest = hashlib.sha256(apk.read_bytes()).hexdigest()
+            for data in (b"archive", b"archive with new instructions"):
+                bundle.write_bytes(data)
+                release.write_checksums(root, digest)
+                expected = f"{digest}  {apk.name}\n{hashlib.sha256(data).hexdigest()}  {bundle.name}\n"
+                self.assertEqual(receipt.read_bytes(), expected.encode("ascii"))
+
+    def test_rejects_replaced_apk_before_overwriting_receipt(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            receipt = root / "SHA256SUMS.txt"
+            receipt.write_bytes(b"previous")
+            (root / "Inhouse-Photos.apk").write_bytes(b"something else")
+            with self.assertRaisesRegex(ValueError, "staged APK"):
+                release.write_checksums(root, hashlib.sha256(b"approved").hexdigest())
+            self.assertEqual(receipt.read_bytes(), b"previous")
 
 
 class AndroidIdentityTests(unittest.TestCase):

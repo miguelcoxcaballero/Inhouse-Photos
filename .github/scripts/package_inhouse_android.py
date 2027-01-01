@@ -116,6 +116,21 @@ def verify_identity(badging: str, certificates: str, symbols: str, version: str,
         raise ValueError(f"APK is missing required JNI symbols: {', '.join(sorted(missing))}")
 
 
+def write_checksums(root: Path, verified_apk: str) -> None:
+    """Keep the repository receipt in sync with both downloadable files."""
+    rows = []
+    for name in ("Inhouse-Photos.apk", "Inhouse-Photos-Android.zip"):
+        checksum = hashlib.sha256()
+        with (root / name).open("rb") as stream:
+            for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                checksum.update(chunk)
+        actual = checksum.hexdigest()
+        if name.endswith(".apk") and actual != verified_apk:
+            raise ValueError("The staged APK differs from the verified APK")
+        rows.append(f"{actual}  {name}\n")
+    (root / "SHA256SUMS.txt").write_bytes("".join(rows).encode("ascii"))
+
+
 def stage(args: argparse.Namespace) -> dict:
     root = args.root.resolve()
     apk = args.apk.resolve()
@@ -166,6 +181,7 @@ def stage(args: argparse.Namespace) -> dict:
     with zipfile.ZipFile(bundle) as archive:
         if archive.testzip() is not None or hashlib.sha256(archive.read("Inhouse-Photos.apk")).hexdigest() != digest:
             raise ValueError("The ZIP does not contain the verified APK")
+    write_checksums(root, digest)
     pubspec.write_text(updated_pubspec(pubspec.read_text(), version, base_build))
     (root / "android-update.json").write_text(json.dumps(manifest, indent=2) + "\n")
     report = {
