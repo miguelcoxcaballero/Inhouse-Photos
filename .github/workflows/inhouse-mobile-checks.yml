@@ -46,6 +46,7 @@ jobs:
           test/repositories/upload_repository_test.dart
           test/services/foreground_upload.service_test.dart
           test/services/background_upload.service_test.dart
+          test/services/download_startup_test.dart
           test/domain/models/config/backup_config_test.dart
           test/unit/adaptive_upload_limiter_test.dart
           test/unit/aggregate_upload_speed_test.dart
@@ -64,4 +65,5 @@ jobs:
           test/presentation/widgets/images/
           test/domain/services/background*_test.dart
           test/domain/services/worker_reuse_test.dart
+          test/drift/main/concurrent_migration_test.dart
           test/drift/main/migration_test.dart
