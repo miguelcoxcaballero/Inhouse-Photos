@@ -159,11 +159,21 @@ namespace InhousePhotos {
       info.ProgressValue=Math.Min(1,Math.Max(0,progress));
       info.ProgressState=state;
     }
-    void Heading(string title,string description) {
+    void Heading(string title,string description,Action settings=null) {
       Taskbar(TaskbarItemProgressState.None);
       body.Children.Clear();scroll.ScrollToTop();
       var heading=Ui.Text(title,26);heading.Margin=new Thickness(0,6,0,8);
-      body.Children.Add(heading);
+      if(settings==null)body.Children.Add(heading);
+      else {
+        var top=new DockPanel();
+        var button=Ui.Button("Configurar la conexión directa","Link");
+        button.Content=Ui.Icon("tune",22);button.ToolTip="Configurar la conexión directa";
+        button.Width=40;button.Height=40;button.Padding=new Thickness(0);
+        button.VerticalAlignment=VerticalAlignment.Top;
+        button.Click+=(s,e)=>settings();
+        DockPanel.SetDock(button,Dock.Right);top.Children.Add(button);
+        top.Children.Add(heading);body.Children.Add(top);
+      }
       if(!String.IsNullOrEmpty(description)) {
         var detail=Ui.Secondary(description);detail.Margin=new Thickness(0,0,0,18);body.Children.Add(detail);
       }
@@ -181,7 +191,7 @@ namespace InhousePhotos {
     }
     void Sources() {
       ReleaseFiles();report=null;
-      Heading("Importar de Google Fotos","Los originales se quedan en Google.");
+      Heading("Importar de Google Fotos","Los originales se quedan en Google.",Configure);
       Option("folder","Toda la biblioteca","Con Google o archivos ZIP",WholeLibrary);
       body.Children.Add(Ui.Divider(new Thickness(64,0,4,0)));
       Option("photo","Elegir fotos y vídeos",config==null?"Desde Google Fotos o este PC":"Con el selector de Google Fotos",()=>{
@@ -189,7 +199,6 @@ namespace InhousePhotos {
       });
       var footer=new WrapPanel{HorizontalAlignment=HorizontalAlignment.Right,Margin=new Thickness(0,20,0,0)};
       body.Children.Add(footer);
-      if(config!=null)Choice(footer,"Configurar Google",()=>Configure(false,false),"Link").Margin=new Thickness(0,12,20,0);
       Choice(footer,"Cerrar",Close,"Link").IsCancel=true;
     }
     void WebSelection(bool opened=false) {
@@ -203,9 +212,7 @@ namespace InhousePhotos {
       }
       Choice(body,"Elegir archivos",PickSelection,opened?"Primary":"Secondary","folder");
       if(opened)Choice(body,"Volver a Google Fotos",()=>SafeOpen("https://photos.google.com/"),"Link","external");
-      var footer=new DockPanel{Margin=new Thickness(0,20,0,0),LastChildFill=false};body.Children.Add(footer);
-      DockPanel.SetDock(Choice(footer,"Volver",Sources,"Link"),Dock.Left);
-      if(config==null)DockPanel.SetDock(Choice(footer,"Conexión directa",()=>Configure(),"Link"),Dock.Right);
+      Choice(body,"Volver",Sources,"Link").Margin=new Thickness(0,24,0,0);
     }
     void PickSelection() {
       var dialog=new OpenFileDialog{
@@ -250,12 +257,12 @@ namespace InhousePhotos {
       Choice(actions,"Elegir ZIP",PickZip);Choice(actions,"Elegir carpeta",PickFolder);
       Choice(body,"Volver",WholeLibrary,"Link").Margin=new Thickness(0,22,0,0);
     }
-    void Configure(bool drive=false,bool proceed=true) {
-      Heading("Conectar con Google","Elige el archivo de configuración de Google. Solo hace falta una vez en este PC.");
+    void Configure() {
+      Heading("Conexión directa","Solo si tienes un cliente de Google Cloud para Windows.");
       var steps=new StackPanel{Margin=new Thickness(2,0,0,12)};
       steps.Children.Add(Ui.Secondary("Descarga el JSON de un cliente de escritorio con la API que quieras usar."));
-      if(drive||!proceed)Choice(steps,"Activar Drive API",()=>SafeOpen("https://console.cloud.google.com/apis/library/drive.googleapis.com"),"Link","external");
-      if(!drive)Choice(steps,"Activar Photos Picker API",()=>SafeOpen("https://console.cloud.google.com/apis/library/photospicker.googleapis.com"),"Link","external");
+      Choice(steps,"Activar Drive API",()=>SafeOpen("https://console.cloud.google.com/apis/library/drive.googleapis.com"),"Link","external");
+      Choice(steps,"Activar Photos Picker API",()=>SafeOpen("https://console.cloud.google.com/apis/library/photospicker.googleapis.com"),"Link","external");
       Choice(steps,"Crear cliente de escritorio",()=>SafeOpen("https://console.cloud.google.com/auth/clients"),"Link","external");
       steps.Children.Add(Ui.Caption("El archivo se cifra en Windows. La contraseña se introduce solo en Google."));
       body.Children.Add(new Expander{Header="Cómo obtener el archivo",Content=steps});
@@ -264,10 +271,10 @@ namespace InhousePhotos {
       Choice(actions,"Elegir archivo",()=>{
         try {
           var selected=PickerConfiguration.Choose(this);if(selected==null)return;
-          config=selected;if(!proceed)Sources();else if(drive)DriveGuide();else ConfirmSelection();
+          config=selected;Sources();
         } catch {errors.Text="No se pudo usar ese archivo. Comprueba que sea el JSON de un cliente de escritorio.";}
       },"Primary","folder");
-      Choice(actions,"Volver",()=>{if(!proceed)Sources();else if(drive)MountedDriveGuide();else WebSelection();},"Link");
+      Choice(actions,"Volver",Sources,"Link");
     }
     void Login(string problem=null) {
       ReleaseFiles();

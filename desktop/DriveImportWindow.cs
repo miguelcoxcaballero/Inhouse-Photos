@@ -37,13 +37,13 @@ namespace InhousePhotos {
       var root=home==null?null:Path.GetPathRoot(home);
       var drive=root!=null&&root.Length>=2&&root[1]==':'?" ("+root.Substring(0,2)+")":"";
       if(home==null) {
-        Heading("Conectar con Google","Con Drive, las fotos se importan automáticamente.");
-        var connect=new WrapPanel();body.Children.Add(connect);
-        Choice(connect,"Instalar Drive",InstallDrive,"Primary","external");
-        Choice(connect,"Elegir Mi unidad",SelectHome,"Secondary","folder");
+        Heading("Conectar con Google","Pide una copia de Google Fotos y descarga los ZIP en este PC.");
+        Choice(body,"Usar el navegador",StartBrowserExport,"Primary","external");
         body.Children.Add(Ui.Divider(new Thickness(0,22,0,16)));
-        body.Children.Add(Ui.Secondary(error??"¿Prefieres descargar la copia sin instalar Drive?"));
-        Choice(body,"Usar el navegador",StartBrowserExport,"Secondary","external");
+        body.Children.Add(Ui.Secondary(error??"Para importar automáticamente, usa Google Drive."));
+        var connect=new WrapPanel();body.Children.Add(connect);
+        Choice(connect,"Instalar Drive",InstallDrive,"Secondary","external");
+        Choice(connect,"Elegir Mi unidad",SelectHome,"Link","folder");
       } else {
         Heading("Google Drive"+drive,"En Google Takeout, elige «Añadir a Drive» y pulsa «Crear exportación».");
         Choice(body,"Crear e importar",()=>StartMounted(home,manual),"Primary","external");
@@ -54,9 +54,8 @@ namespace InhousePhotos {
         Choice(actions,"Cambiar unidad",SelectHome,"Link");
       }
       var footer=new WrapPanel{Margin=new Thickness(0,16,0,0)};body.Children.Add(footer);
-      Choice(footer,"Volver",WholeLibrary,"Link");
+      Choice(footer,"Volver",WholeLibrary,"Link").Margin=new Thickness(0,12,24,0);
       if(home!=null)Choice(footer,"Usar el navegador",StartBrowserExport,"Link","external");
-      if(config==null)Choice(footer,"Conexión directa",()=>Configure(true),"Link");
     }
 
     // Only the explicit browser route observes Downloads. Google still
