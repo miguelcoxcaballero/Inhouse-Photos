@@ -283,7 +283,7 @@ export class MediaRepository {
         .output(output)
         .on('start', (command: string) => this.logger.debug(command))
         .on('progress', (progress: ProgressEvent) => {
-          if (progress.percent != null && Number.isFinite(progress.percent)) {
+          if (typeof progress.percent === 'number' && Number.isFinite(progress.percent)) {
             onProgress?.(Math.min(0.97, Math.max(0.01, progress.percent / 100)));
           }
         })

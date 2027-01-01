@@ -44,16 +44,17 @@ export class VersionService extends BaseService {
 
   // Keep the job handler so version-check jobs left in the queue by earlier builds are safely consumed.
   @OnJob({ name: JobName.VersionCheck, queue: QueueName.BackgroundTask })
-  async handleVersionCheck(): Promise<JobStatus> {
-    return JobStatus.Skipped;
+  handleVersionCheck(): Promise<JobStatus> {
+    return Promise.resolve(JobStatus.Skipped);
   }
 
   @OnEvent({ name: 'WebsocketConnect' })
-  async onWebsocketConnection({ userId }: ArgOf<'WebsocketConnect'>) {
+  onWebsocketConnection({ userId }: ArgOf<'WebsocketConnect'>): Promise<void> {
     this.websocketRepository.clientSend(
       'on_server_version',
       userId,
       ServerVersionResponseDto.fromSemVer(serverVersion),
     );
+    return Promise.resolve();
   }
 }

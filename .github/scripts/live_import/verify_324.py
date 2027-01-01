@@ -1,0 +1,144 @@
+"""Migrate a stopped, disposable 3.1.113 library into a reviewed 3.2.4 build.
+
+Use a separate empty Compose project for the snapshot. Never run the earlier
+image on a migrated database. All accounts, databases and volumes are synthetic.
+"""
+import http.client
+import json
+from pathlib import Path
+import secrets
+import subprocess
+import tempfile
+
+import check
+from verify_upgrade import Library, require
+
+
+BEFORE = "3.1.113"
+AFTER = "3.2.4"
+CURRENT = "inhouse-photos-server:v" + BEFORE
+REVIEW = "inhouse-photos-server:v" + AFTER
+
+
+def clone_stopped(library, snapshot, original):
+    library.compose("down", "--timeout", "25")
+    require(original == library.volumes(), "Missing original volumes")
+    require(not snapshot.volumes(), "Expected an unused snapshot project")
+    snapshot.env["DB_PASSWORD"] = library.env["DB_PASSWORD"]
+    snapshot.config.write_text(json.dumps(check.services(CURRENT)))
+    snapshot.compose("create", "--pull", "never")
+    for instance in (library, snapshot):
+        require(instance.volumes() == [instance.project + s for s in ("_database", "_library")],
+                "Unexpected storage in this test project")
+    for name in ("database", "library"):
+        source, target = [instance.project + "_" + name for instance in (library, snapshot)]
+        subprocess.run(["docker", "run", "--rm", "--network", "none", "--entrypoint", "/bin/sh",
+                        "--mount", "type=volume,source=" + source + ",target=/original,readonly",
+                        "--mount", "type=volume,source=" + target + ",target=/snapshot",
+                        CURRENT, "-ec", "test -z \"$(ls -A /snapshot)\"; cp -a /original/. /snapshot/"],
+                       check=True, timeout=180)
+    print("OK cold snapshot of both isolated test volumes", flush=True)
+
+
+def pair(library, user):
+    target = "auth/pairing/"
+    invite = {"invite": library.api(target + "start", {})["invite"]}
+    admin = library.authorization
+    library.authorization = None
+    claim = library.api(target + "claim", {**invite, "deviceName": "Prueba de actualización"})
+    phone = {**invite, "claimToken": claim["claimToken"]}
+    code = claim["code"]
+    require(len(code) == 6 and code.isdigit(), "Expected a six-digit comparison")
+    require(library.api(target + "phone-confirm", {**phone, "code": code})["status"] == "phone-confirmed",
+            "Phone confirmation missing")
+    library.authorization = admin
+    pc = library.api(target + "status", invite)
+    require(pc["code"] == code, "Both devices must display the same code")
+    require(library.api(target + "pc-confirm", {**invite, "code": code})["status"] == "ready",
+            "Expected both devices to confirm")
+    library.authorization = None
+    session = library.api(target + "redeem", phone)["accessToken"]
+    require(session and session != admin, "The phone needs its own session")
+    library.authorization = session
+    require(library.api("users/me")["id"] == user, "Phone paired with wrong library")
+    library.authorization = admin
+    print("OK matching codes and a separate paired phone session", flush=True)
+    return session
+
+
+def gallery(library):
+    client = http.client.HTTPConnection("127.0.0.1", library.port, timeout=15)
+    try:
+        for path, marker in [("/photos", b"inhouse-photos-mark.svg"), ("/inhouse-photos-mark.svg", b"<svg")]:
+            client.request("GET", path)
+            reply = client.getresponse()
+            require(reply.status == 200 and marker in reply.read(), "Gallery failed at " + path)
+    finally:
+        client.close()
+    print("OK Inhouse gallery and logo served by the reviewed engine", flush=True)
+
+
+def prepare(folder):
+    folder.mkdir()
+    instance = Library(folder)
+    require(not instance.volumes(), "Expected an isolated installation")
+    return instance
+
+
+def main():
+    with tempfile.TemporaryDirectory(prefix="inhouse-immich-") as path:
+        root = Path(path)
+        require(check.runtime(root) == CURRENT, "Use the pinned Windows engine")
+        for image in (CURRENT, REVIEW):
+            subprocess.run(["docker", "image", "inspect", image], stdout=subprocess.DEVNULL, check=True)
+        library = prepare(root / "test")
+        snapshot = prepare(root / "snapshot")
+        library.config.write_text(json.dumps(check.services(CURRENT)))
+        command = ["docker", "compose", "--project-name", library.project, "--file", str(library.config)]
+        check.pull_dependencies(command, library.config.parent, library.env)
+        try:
+            library.start(BEFORE)
+            original = library.volumes()
+            require(len(original) == 2, "Two test volumes required")
+            credentials = {"email": "test@inhouse.invalid", "password": secrets.token_hex(28)}
+            library.api("auth/admin-sign-up", {**credentials, "name": "Pruebas"})
+            library.authorization = library.api("auth/login", credentials)["accessToken"]
+            first_session = library.authorization
+            user = library.api("users/me")["id"]
+            items = [library.add(i)["id"] for i in range(2)]
+            album = library.api("albums", {"albumName": "Días felices", "assetIds": items,
+                                           "description": "Fotos del sábado"})["id"]
+            library.verify(user, album, items)
+            session = pair(library, user)
+            clone_stopped(library, snapshot, original)
+            library.start(AFTER)
+            require(library.volumes() == original, "Do not replace either library volume")
+            library.verify(user, album, items)
+            require(library.api("albums/" + album)["description"] == "Fotos del sábado", "Description lost")
+            library.authorization = session
+            require(library.api("users/me")["id"] == user, "Paired phone lost its session")
+            library.authorization = None
+            library.authorization = library.api("auth/login", credentials)["accessToken"]
+            gallery(library)
+            pair(library, user)
+            extra = library.add(2)
+            require(extra["status"] == "created", "Cannot add a new photo")
+            current = [*items, extra["id"]]
+            library.verify(user, album, current)
+            library.switch(AFTER, original)
+            library.verify(user, album, current)
+            snapshot.start(BEFORE)
+            snapshot.authorization = first_session
+            snapshot.verify(user, album, items)
+            library.verify(user, album, current)
+            print("OK recovered the previous server separately. The migrated copy retains the new item.", flush=True)
+        finally:
+            for instance in (snapshot, library):
+                if instance.config.exists():
+                    instance.compose("down", "--volumes", "--timeout", "25")
+                    require(not instance.volumes(), "Unreleased test storage")
+        print("OK both test projects removed")
+
+
+if __name__ == "__main__":
+    main()

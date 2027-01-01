@@ -103,6 +103,9 @@ const validate = <T>(value: T): NonNullable<T> | null => {
   return value ?? null;
 };
 
+const isCoordinateValue = (value: unknown) =>
+  typeof value === 'number' || (typeof value === 'string' && value.trim().length > 0);
+
 const validateRange = (value: number | undefined, min: number, max: number): NonNullable<number> | null => {
   // reutilizes the validate function
   const val = validate(value);
@@ -1068,12 +1071,7 @@ export class MetadataService extends BaseService {
 
   private hasGeo(tags: ImmichTags) {
     // Do not coerce a missing coordinate to zero or discard a genuine zero.
-    if (
-      tags.GPSLatitude == null ||
-      tags.GPSLongitude == null ||
-      String(tags.GPSLatitude).trim() === '' ||
-      String(tags.GPSLongitude).trim() === ''
-    ) {
+    if (!isCoordinateValue(tags.GPSLatitude) || !isCoordinateValue(tags.GPSLongitude)) {
       return false;
     }
     const lat = Number(tags.GPSLatitude);
