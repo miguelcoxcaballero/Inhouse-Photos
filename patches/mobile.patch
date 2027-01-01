@@ -7838,10 +7838,10 @@ index 6a9fbdb2041247c80341460b92d4b6fabffb8e6b..777e6ddfc39212fcce8ed7c85962702b
      );
    }
 diff --git a/mobile/lib/main.dart b/mobile/lib/main.dart
-index f576a7c63c4544b7a2e2ebab86e827eb31c4464b..8d0baa422354e7bc30235e6d7600e0f8dda0f6ca 100644
+index f576a7c63c4544b7a2e2ebab86e827eb31c4464b..4695b662d4a1f2f90c596668b4bd27f54dd9956b 100644
 --- a/mobile/lib/main.dart
 +++ b/mobile/lib/main.dart
-@@ -1,303 +1,402 @@
+@@ -1,303 +1,407 @@
 -import 'dart:async';
 -import 'dart:io';
 -import 'dart:math';
@@ -8488,32 +8488,37 @@ index f576a7c63c4544b7a2e2ebab86e827eb31c4464b..8d0baa422354e7bc30235e6d7600e0f8
 +
 +    return ProviderScope(
 +      overrides: [localeProvider.overrideWithValue(context.locale)],
-+      child: MaterialApp.router(
-+        title: 'Inhouse Photos',
-+        debugShowCheckedModeBanner: true,
-+        scaffoldMessengerKey: scaffoldMessengerKey,
-+        localizationsDelegates: context.localizationDelegates,
-+        supportedLocales: context.supportedLocales,
-+        locale: context.locale,
-+        themeMode: ref.watch(appConfigProvider.select((config) => config.theme.mode)),
-+        darkTheme: getThemeData(colorScheme: immichTheme.dark, locale: context.locale),
-+        theme: getThemeData(colorScheme: immichTheme.light, locale: context.locale),
-+        builder: (context, child) => ImmichTranslationProvider(
-+          translations: ImmichTranslations(
-+            submit: "submit".t(context: context),
-+            password: "password".t(context: context),
++      child: LaunchHandoff(
++        child: MaterialApp.router(
++          title: 'Inhouse Photos',
++          debugShowCheckedModeBanner: true,
++          scaffoldMessengerKey: scaffoldMessengerKey,
++          localizationsDelegates: context.localizationDelegates,
++          supportedLocales: context.supportedLocales,
++          locale: context.locale,
++          themeMode: ref.watch(appConfigProvider.select((config) => config.theme.mode)),
++          darkTheme: getThemeData(colorScheme: immichTheme.dark, locale: context.locale),
++          theme: getThemeData(colorScheme: immichTheme.light, locale: context.locale),
++          builder: (context, child) => LaunchHandoff.localized(
++            context,
++            ImmichTranslationProvider(
++              translations: ImmichTranslations(
++                submit: "submit".t(context: context),
++                password: "password".t(context: context),
++              ),
++              child: ImmichThemeProvider(
++                colorScheme: context.colorScheme,
++                // Android uses the canonical Inhouse services updater host (optional A/B).
++                // Edit inhouse-services-updater first and sync all apps; B needs explicit user request.
++                child: Platform.isAndroid ? child! : RequiredUpdateGate(child: child!),
++              ),
++            ),
 +          ),
-+          child: ImmichThemeProvider(
-+            colorScheme: context.colorScheme,
-+            // Android uses the canonical Inhouse services updater host (optional A/B).
-+            // Edit inhouse-services-updater first and sync all apps; B needs explicit user request.
-+            child: Platform.isAndroid ? child! : RequiredUpdateGate(child: child!),
++          routerConfig: photoRouterConfig(
++            router,
++            deepLinkBuilder: _deepLinkBuilder,
++            navigatorObservers: () => [AppNavigationObserver(ref: ref)],
 +          ),
-+        ),
-+        routerConfig: photoRouterConfig(
-+          router,
-+          deepLinkBuilder: _deepLinkBuilder,
-+          navigatorObservers: () => [AppNavigationObserver(ref: ref)],
 +        ),
 +      ),
 +    );
@@ -10467,7 +10472,7 @@ index d102fe0d3b626ce6d379fb868138ac97c93602c4..7cdb8b0de4c2cb87da51f61bb7fc2f0a
                  child: ListTile(
                    title: Text('whats_new'.tr()),
 diff --git a/mobile/lib/pages/common/splash_screen.page.dart b/mobile/lib/pages/common/splash_screen.page.dart
-index 0d423875cb79594f093d445b989dd9143a6c9797..62377aa46b55a4763b81a2e161c4721dfc2d67fb 100644
+index 0d423875cb79594f093d445b989dd9143a6c9797..e60c804c6c54c0db0a1f0e2e887c83aa8bf46df6 100644
 --- a/mobile/lib/pages/common/splash_screen.page.dart
 +++ b/mobile/lib/pages/common/splash_screen.page.dart
 @@ -13,6 +13,7 @@ import 'package:immich_mobile/generated/codegen_loader.g.dart';
@@ -10478,16 +10483,84 @@ index 0d423875cb79594f093d445b989dd9143a6c9797..62377aa46b55a4763b81a2e161c4721d
  import 'package:immich_mobile/providers/auth.provider.dart';
  import 'package:immich_mobile/providers/background_sync.provider.dart';
  import 'package:immich_mobile/providers/backup/drift_backup.provider.dart';
-@@ -45,7 +46,7 @@ class BootstrapErrorWidget extends StatelessWidget {
+@@ -44,41 +45,44 @@ class BootstrapErrorWidget extends StatelessWidget {
+       fallbackLocale: locales.values.first,
        assetLoader: const CodegenLoader(),
        child: Builder(
-         builder: (lCtx) => MaterialApp(
+-        builder: (lCtx) => MaterialApp(
 -          title: 'Immich',
-+          title: 'Inhouse Photos',
-           debugShowCheckedModeBanner: true,
-           localizationsDelegates: lCtx.localizationDelegates,
-           supportedLocales: lCtx.supportedLocales,
-@@ -154,16 +155,11 @@ class _BottomPanelState extends State<_BottomPanel> {
+-          debugShowCheckedModeBanner: true,
+-          localizationsDelegates: lCtx.localizationDelegates,
+-          supportedLocales: lCtx.supportedLocales,
+-          locale: lCtx.locale,
+-          themeMode: ThemeMode.system,
+-          darkTheme: getThemeData(colorScheme: immichTheme.dark, locale: lCtx.locale),
+-          theme: getThemeData(colorScheme: immichTheme.light, locale: lCtx.locale),
+-          home: Builder(
+-            builder: (ctx) => Scaffold(
+-              body: Column(
+-                children: [
+-                  const SafeArea(
+-                    bottom: false,
+-                    child: Padding(
+-                      padding: EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+-                      child: Row(
+-                        mainAxisAlignment: MainAxisAlignment.center,
+-                        children: [ImmichLogo(size: 48), SizedBox(width: 12), ImmichTitleText(fontSize: 24)],
++        builder: (lCtx) => LaunchHandoff(
++          child: MaterialApp(
++            builder: LaunchHandoff.localized,
++            title: 'Inhouse Photos',
++            debugShowCheckedModeBanner: true,
++            localizationsDelegates: lCtx.localizationDelegates,
++            supportedLocales: lCtx.supportedLocales,
++            locale: lCtx.locale,
++            themeMode: ThemeMode.system,
++            darkTheme: getThemeData(colorScheme: immichTheme.dark, locale: lCtx.locale),
++            theme: getThemeData(colorScheme: immichTheme.light, locale: lCtx.locale),
++            home: Builder(
++              builder: (ctx) => Scaffold(
++                body: Column(
++                  children: [
++                    const SafeArea(
++                      bottom: false,
++                      child: Padding(
++                        padding: EdgeInsets.symmetric(horizontal: 24, vertical: 16),
++                        child: Row(
++                          mainAxisAlignment: MainAxisAlignment.center,
++                          children: [ImmichLogo(size: 48), SizedBox(width: 12), ImmichTitleText(fontSize: 24)],
++                        ),
+                       ),
+                     ),
+-                  ),
+-                  Expanded(
+-                    child: SingleChildScrollView(
+-                      padding: const EdgeInsets.all(16),
+-                      child: _ErrorCard(error: error, stack: stack),
++                    Expanded(
++                      child: SingleChildScrollView(
++                        padding: const EdgeInsets.all(16),
++                        child: _ErrorCard(error: error, stack: stack),
++                      ),
+                     ),
+-                  ),
+-                  const Divider(height: 1),
+-                  const SafeArea(
+-                    top: false,
+-                    child: Padding(padding: EdgeInsets.fromLTRB(24, 16, 24, 16), child: _BottomPanel()),
+-                  ),
+-                ],
++                    const Divider(height: 1),
++                    const SafeArea(
++                      top: false,
++                      child: Padding(padding: EdgeInsets.fromLTRB(24, 16, 24, 16), child: _BottomPanel()),
++                    ),
++                  ],
++                ),
+               ),
+             ),
+           ),
+@@ -154,16 +158,11 @@ class _BottomPanelState extends State<_BottomPanel> {
          Row(
            mainAxisAlignment: MainAxisAlignment.center,
            children: [
@@ -10505,7 +10578,7 @@ index 0d423875cb79594f093d445b989dd9143a6c9797..62377aa46b55a4763b81a2e161c4721d
                  mode: LaunchMode.externalApplication,
                ),
              ),
-@@ -276,92 +272,134 @@ class SplashScreenPage extends StatefulHookConsumerWidget {
+@@ -276,92 +275,134 @@ class SplashScreenPage extends StatefulHookConsumerWidget {
    SplashScreenPageState createState() => SplashScreenPageState();
  }
  
@@ -10712,7 +10785,7 @@ index 0d423875cb79594f093d445b989dd9143a6c9797..62377aa46b55a4763b81a2e161c4721d
      }
    }
  
-@@ -378,10 +416,6 @@ class SplashScreenPageState extends ConsumerState<SplashScreenPage> {
+@@ -378,10 +419,6 @@ class SplashScreenPageState extends ConsumerState<SplashScreenPage> {
  
    @override
    Widget build(BuildContext context) {
@@ -19688,10 +19761,10 @@ index 37b3145eb47209ffc9e388aab9bace13c1038c12..de4a0bb54e53ec35a8ae47d5f1297310
    return manager;
  });
 diff --git a/mobile/lib/providers/backup/drift_backup.provider.dart b/mobile/lib/providers/backup/drift_backup.provider.dart
-index bf2b7cae4ab70efc8821c616cd235cd87c181b80..1bfc079d5d1cb395b05fc5a28e3f6ab4cc596a51 100644
+index bf2b7cae4ab70efc8821c616cd235cd87c181b80..32b032f7b4a3c03f956382dd8d80bfd1c827e839 100644
 --- a/mobile/lib/providers/backup/drift_backup.provider.dart
 +++ b/mobile/lib/providers/backup/drift_backup.provider.dart
-@@ -2,11 +2,18 @@ import 'dart:async';
+@@ -2,11 +2,19 @@ import 'dart:async';
  
  import 'package:collection/collection.dart';
  import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -19703,6 +19776,7 @@ index bf2b7cae4ab70efc8821c616cd235cd87c181b80..1bfc079d5d1cb395b05fc5a28e3f6ab4
  import 'package:immich_mobile/domain/models/asset/base_asset.model.dart';
 +import 'package:immich_mobile/domain/models/events.model.dart';
 +import 'package:immich_mobile/domain/utils/event_stream.dart';
++import 'package:immich_mobile/extensions/translate_extensions.dart';
 +import 'package:immich_mobile/infrastructure/repositories/local_asset.repository.dart';
 +import 'package:immich_mobile/infrastructure/repositories/remote_asset.repository.dart';
 +import 'package:immich_mobile/infrastructure/repositories/settings.repository.dart';
@@ -19710,7 +19784,7 @@ index bf2b7cae4ab70efc8821c616cd235cd87c181b80..1bfc079d5d1cb395b05fc5a28e3f6ab4
  import 'package:immich_mobile/utils/upload_speed_calculator.dart';
  import 'package:immich_mobile/providers/infrastructure/asset.provider.dart';
  import 'package:immich_mobile/providers/user.provider.dart';
-@@ -30,37 +37,64 @@ class EnqueueStatus {
+@@ -30,37 +38,64 @@ class EnqueueStatus {
  class DriftUploadStatus {
    final String taskId;
    final String filename;
@@ -19775,7 +19849,7 @@ index bf2b7cae4ab70efc8821c616cd235cd87c181b80..1bfc079d5d1cb395b05fc5a28e3f6ab4
        isFailed: isFailed ?? this.isFailed,
        error: error ?? this.error,
      );
-@@ -68,7 +102,7 @@ class DriftUploadStatus {
+@@ -68,7 +103,7 @@ class DriftUploadStatus {
  
    @override
    String toString() {
@@ -19784,7 +19858,7 @@ index bf2b7cae4ab70efc8821c616cd235cd87c181b80..1bfc079d5d1cb395b05fc5a28e3f6ab4
    }
  
    @override
-@@ -79,9 +113,14 @@ class DriftUploadStatus {
+@@ -79,9 +114,14 @@ class DriftUploadStatus {
  
      return other.taskId == taskId &&
          other.filename == filename &&
@@ -19799,7 +19873,7 @@ index bf2b7cae4ab70efc8821c616cd235cd87c181b80..1bfc079d5d1cb395b05fc5a28e3f6ab4
          other.isFailed == isFailed &&
          other.error == error;
    }
-@@ -90,9 +129,14 @@ class DriftUploadStatus {
+@@ -90,9 +130,14 @@ class DriftUploadStatus {
    int get hashCode {
      return taskId.hashCode ^
          filename.hashCode ^
@@ -19814,7 +19888,7 @@ index bf2b7cae4ab70efc8821c616cd235cd87c181b80..1bfc079d5d1cb395b05fc5a28e3f6ab4
          isFailed.hashCode ^
          error.hashCode;
    }
-@@ -188,12 +232,21 @@ final driftBackupProvider = StateNotifierProvider<DriftBackupNotifier, DriftBack
+@@ -188,12 +233,21 @@ final driftBackupProvider = StateNotifierProvider<DriftBackupNotifier, DriftBack
      ref.watch(foregroundUploadServiceProvider),
      ref.watch(backgroundUploadServiceProvider),
      UploadSpeedManager(),
@@ -19838,7 +19912,7 @@ index bf2b7cae4ab70efc8821c616cd235cd87c181b80..1bfc079d5d1cb395b05fc5a28e3f6ab4
          const DriftBackupState(
            totalCount: 0,
            backupCount: 0,
-@@ -203,21 +256,86 @@ class DriftBackupNotifier extends StateNotifier<DriftBackupState> {
+@@ -203,21 +257,90 @@ class DriftBackupNotifier extends StateNotifier<DriftBackupState> {
            uploadItems: {},
            error: BackupError.none,
          ),
@@ -19858,7 +19932,10 @@ index bf2b7cae4ab70efc8821c616cd235cd87c181b80..1bfc079d5d1cb395b05fc5a28e3f6ab4
 +  final SettingsRepository _settingsRepository;
    Completer<void>? _cancelToken;
 +  Future<void>? _activeForegroundBackup;
-+  bool _restartForegroundBackup = false;
++  String? _nextBackupUser;
++  int _pass = 0;
++  String? _countUser;
++  Future<void>? _pendingCountRead;
 +  late final StreamSubscription<ServerCompressionProgressEvent> _compressionSubscription;
 +  final Map<String, String> _remoteToLocalAssetIds = {};
 +  final Map<String, ServerCompressionProgressEvent> _pendingCompressionEvents = {};
@@ -19886,6 +19963,7 @@ index bf2b7cae4ab70efc8821c616cd235cd87c181b80..1bfc079d5d1cb395b05fc5a28e3f6ab4
  
 +  @override
 +  void dispose() {
++    _endPass();
 +    _progressFlushTimer?.cancel();
 +    _progressFlushTimer = null;
 +    _pendingProgress.clear();
@@ -19926,7 +20004,58 @@ index bf2b7cae4ab70efc8821c616cd235cd87c181b80..1bfc079d5d1cb395b05fc5a28e3f6ab4
      if (state.uploadItems.containsKey(taskId)) {
        final updatedItems = Map<String, DriftUploadStatus>.from(state.uploadItems);
        updatedItems.remove(taskId);
-@@ -250,6 +368,9 @@ class DriftBackupNotifier extends StateNotifier<DriftBackupState> {
+@@ -225,23 +348,37 @@ class DriftBackupNotifier extends StateNotifier<DriftBackupState> {
+     }
+   }
+ 
+-  Future<void> getBackupStatus(String userId) async {
++  Future<void> getBackupStatus(String userId) {
+     if (!mounted) {
+-      _logger.warning("Skip getBackupStatus (pre-call): notifier disposed");
+-      return;
++      return Future.value();
+     }
+-    final counts = await _foregroundUploadService.getBackupCounts(userId);
+-    if (!mounted) {
+-      _logger.warning("Skip getBackupStatus (post-call): notifier disposed");
+-      return;
++    final pending = _pendingCountRead;
++    if (pending != null && _countUser == userId) {
++      return pending;
+     }
+ 
+-    state = state.copyWith(
+-      totalCount: counts.total,
+-      backupCount: counts.total - counts.remainder,
+-      remainderCount: counts.remainder,
+-      processingCount: counts.processing,
+-    );
++    _countUser = userId;
++    late final Future<void> read;
++    read = _foregroundUploadService
++        .getBackupCounts(userId)
++        .then((counts) {
++          // A newer pass or a server acknowledgement supersedes an older query.
++          if (!mounted || !identical(read, _pendingCountRead)) {
++            return;
++          }
++          state = state.copyWith(
++            totalCount: counts.total,
++            backupCount: counts.total - counts.remainder,
++            remainderCount: counts.remainder,
++            processingCount: counts.processing,
++          );
++        })
++        .whenComplete(() {
++          if (identical(read, _pendingCountRead)) {
++            _pendingCountRead = null;
++          }
++        });
++    return _pendingCountRead = read;
+   }
+ 
+   void updateError(BackupError error) {
+@@ -250,6 +387,9 @@ class DriftBackupNotifier extends StateNotifier<DriftBackupState> {
        return;
      }
      state = state.copyWith(error: error);
@@ -19936,62 +20065,47 @@ index bf2b7cae4ab70efc8821c616cd235cd87c181b80..1bfc079d5d1cb395b05fc5a28e3f6ab4
    }
  
    void updateSyncing(bool isSyncing) {
-@@ -257,31 +378,77 @@ class DriftBackupNotifier extends StateNotifier<DriftBackupState> {
+@@ -257,39 +397,130 @@ class DriftBackupNotifier extends StateNotifier<DriftBackupState> {
    }
  
    Future<void> startForegroundBackup(String userId) {
 -    // Cancel any existing backup before starting a new one
 -    if (_cancelToken != null) {
 -      stopForegroundBackup();
-+    final activeBackup = _activeForegroundBackup;
-+    if (activeBackup != null) {
-+      // Resume/sync notifications can arrive together on iOS. Cancelling the
-+      // first worker pool here used to race its replacement and leave all
-+      // three upload slots stuck. Finish the active pass, then scan once more
-+      // for assets that became eligible while it was running.
-+      _restartForegroundBackup = true;
-+      return activeBackup;
++    if (!mounted) {
++      return Future.value();
++    }
++    final active = _activeForegroundBackup;
++    if (active != null) {
++      // Stop clears this request. A later resume while cancellation drains
++      // must still start a fresh pass without running two worker pools.
++      _nextBackupUser = userId;
++      return active;
      }
  
-     state = state.copyWith(error: BackupError.none);
- 
--    _cancelToken = Completer<void>();
-+    final cancelToken = Completer<void>();
-+    _cancelToken = cancelToken;
-+
+-    state = state.copyWith(error: BackupError.none);
++    final cancel = Completer<void>();
++    _cancelToken = cancel;
++    final pass = ++_pass;
 +    late final Future<void> backup;
-+    backup = _foregroundUploadService
-+        .uploadCandidates(
-+          userId,
-+          cancelToken,
-+          callbacks: UploadCallbacks(
-+            onProgress: _handleForegroundBackupProgress,
-+            onServerCompressionExpected: _handleServerCompressionExpected,
-+            onSuccess: (localId, remoteId) => _handleForegroundBackupSuccess(userId, localId, remoteId),
-+            onError: _handleForegroundBackupError,
-+            onICloudProgress: _handleICloudProgress,
-+          ),
-+        )
-+        .whenComplete(() {
-+          if (!identical(_activeForegroundBackup, backup)) {
-+            return;
-+          }
-+
-+          _activeForegroundBackup = null;
-+          if (identical(_cancelToken, cancelToken)) {
-+            _cancelToken = null;
-+          }
-+
-+          final shouldRestart = _restartForegroundBackup && !cancelToken.isCompleted;
-+          _restartForegroundBackup = false;
-+          if (shouldRestart && mounted) {
-+            unawaited(startForegroundBackup(userId));
-+          }
-+        });
++    backup = _runForegroundBackup(userId, cancel, pass).whenComplete(() async {
++      if (!identical(_activeForegroundBackup, backup)) {
++        return;
++      }
++      _activeForegroundBackup = null;
++      _cancelToken = null;
++      final next = _nextBackupUser;
++      _nextBackupUser = null;
++      if (next != null && mounted) {
++        await startForegroundBackup(next);
++      }
++    });
 +    _activeForegroundBackup = backup;
 +    return backup;
 +  }
  
+-    _cancelToken = Completer<void>();
+-
 -    return _foregroundUploadService.uploadCandidates(
 -      userId,
 -      _cancelToken!,
@@ -20001,6 +20115,55 @@ index bf2b7cae4ab70efc8821c616cd235cd87c181b80..1bfc079d5d1cb395b05fc5a28e3f6ab4
 -        onError: _handleForegroundBackupError,
 -        onICloudProgress: _handleICloudProgress,
 -      ),
++  Future<void> _runForegroundBackup(String userId, Completer<void> cancel, int pass) async {
++    bool active() => mounted && pass == _pass && !cancel.isCompleted;
++    try {
++      // Automatic startup does not go through the backup status page.
++      await getBackupStatus(userId);
++      if (!active()) {
++        return;
++      }
++      state = state.copyWith(error: BackupError.none);
++      final recorded = <String>{};
++      await _foregroundUploadService.uploadCandidates(
++        userId,
++        cancel,
++        callbacks: UploadCallbacks(
++          onProgress: (id, name, bytes, total) {
++            if (active()) {
++              _handleForegroundBackupProgress(id, name, bytes, total);
++            }
++          },
++          onServerCompressionExpected: (id, name, bytes) {
++            if (active()) {
++              _handleServerCompressionExpected(id, name, bytes);
++            }
++          },
++          onSuccess: (localId, remoteId) async {
++            if (active() && recorded.add(localId)) {
++              await _handleForegroundBackupSuccess(userId, localId, remoteId, pass);
++            }
++          },
++          onError: (id, message) {
++            if (active()) {
++              _handleForegroundBackupError(id, message);
++            }
++          },
++          onICloudProgress: (id, progress) {
++            if (active()) {
++              _handleICloudProgress(id, progress);
++            }
++          },
++        ),
++      );
++    } catch (error, stack) {
++      if (active()) {
++        _logger.warning('Unable to complete automatic backup', error, stack);
++        updateError(BackupError.syncFailed);
++      }
++    }
++  }
++
 +  Future<void> retryFailedUploads(String userId) {
 +    _flushPendingProgress();
 +    final retainedItems = Map<String, DriftUploadStatus>.fromEntries(
@@ -20014,11 +20177,10 @@ index bf2b7cae4ab70efc8821c616cd235cd87c181b80..1bfc079d5d1cb395b05fc5a28e3f6ab4
    void stopForegroundBackup() {
 -    _cancelToken?.complete();
 -    _cancelToken = null;
-+    final cancelToken = _cancelToken;
-+    if (cancelToken != null && !cancelToken.isCompleted) {
-+      cancelToken.complete();
++    _endPass();
++    if (!mounted) {
++      return;
 +    }
-+    _restartForegroundBackup = false;
      _uploadSpeedManager.clear();
 +    _remoteToLocalAssetIds.clear();
 +    _pendingCompressionEvents.clear();
@@ -20029,7 +20191,30 @@ index bf2b7cae4ab70efc8821c616cd235cd87c181b80..1bfc079d5d1cb395b05fc5a28e3f6ab4
      state = state.copyWith(uploadItems: {}, iCloudDownloadProgress: {});
    }
  
-@@ -298,53 +465,190 @@ class DriftBackupNotifier extends StateNotifier<DriftBackupState> {
++  void _endPass() {
++    _pass++;
++    _pendingCountRead = null;
++    _nextBackupUser = null;
++    final cancel = _cancelToken;
++    if (cancel != null && !cancel.isCompleted) {
++      cancel.complete();
++    }
++  }
++
+   void _handleICloudProgress(String localAssetId, double progress) {
+     state = state.copyWith(iCloudDownloadProgress: {...state.iCloudDownloadProgress, localAssetId: progress});
+ 
+     if (progress >= 1.0) {
+-      Future.delayed(const Duration(milliseconds: 250), () {
++      final pass = _pass;
++      Future<void>.delayed(const Duration(milliseconds: 250), () {
++        if (!mounted || pass != _pass) {
++          return;
++        }
+         final updatedProgress = Map<String, double>.from(state.iCloudDownloadProgress);
+         updatedProgress.remove(localAssetId);
+         state = state.copyWith(iCloudDownloadProgress: updatedProgress);
+@@ -298,53 +529,200 @@ class DriftBackupNotifier extends StateNotifier<DriftBackupState> {
    }
  
    void _handleForegroundBackupProgress(String localAssetId, String filename, int bytes, int totalBytes) {
@@ -20070,18 +20255,6 @@ index bf2b7cae4ab70efc8821c616cd235cd87c181b80..1bfc079d5d1cb395b05fc5a28e3f6ab4
 +    _flushPendingProgress();
      final currentItem = state.uploadItems[localAssetId];
 -    if (currentItem != null) {
--      state = state.copyWith(
--        uploadItems: {
--          ...state.uploadItems,
--          localAssetId: currentItem.copyWith(
--            filename: filename,
--            progress: progress,
--            fileSize: totalBytes,
--            networkSpeedAsString: networkSpeedAsString,
--          ),
--        },
--      );
--    } else {
 +    final item =
 +        currentItem?.copyWith(
 +          filename: filename,
@@ -20105,7 +20278,18 @@ index bf2b7cae4ab70efc8821c616cd235cd87c181b80..1bfc079d5d1cb395b05fc5a28e3f6ab4
 +    state = state.copyWith(uploadItems: {...state.uploadItems, localAssetId: item});
 +  }
 +
-+  Future<void> _handleForegroundBackupSuccess(String userId, String localAssetId, String remoteAssetId) async {
++  Future<void> _handleForegroundBackupSuccess(
++    String userId,
++    String localAssetId,
++    String remoteAssetId,
++    int pass,
++  ) async {
++    // Count each confirmed device asset at most once per pass, even if a
++    // retry returns a duplicate or the count query and transfer cross.
++    _pendingCountRead = null;
++    if (state.remainderCount > 0) {
++      state = state.copyWith(backupCount: state.backupCount + 1, remainderCount: state.remainderCount - 1);
++    }
 +    _flushPendingProgress();
 +    _remoteToLocalAssetIds[remoteAssetId] = localAssetId;
 +    while (_remoteToLocalAssetIds.length > _maximumTrackedServerAssets) {
@@ -20116,8 +20300,7 @@ index bf2b7cae4ab70efc8821c616cd235cd87c181b80..1bfc079d5d1cb395b05fc5a28e3f6ab4
        state = state.copyWith(
          uploadItems: {
            ...state.uploadItems,
--          localAssetId: DriftUploadStatus(
--            taskId: localAssetId,
+-          localAssetId: currentItem.copyWith(
 -            filename: filename,
 -            progress: progress,
 -            fileSize: totalBytes,
@@ -20130,14 +20313,12 @@ index bf2b7cae4ab70efc8821c616cd235cd87c181b80..1bfc079d5d1cb395b05fc5a28e3f6ab4
            ),
          },
        );
-     }
--  }
++    }
 +    final pendingCompression = _pendingCompressionEvents.remove(remoteAssetId);
 +    if (pendingCompression != null) {
 +      _handleServerCompressionProgress(pendingCompression);
 +    }
- 
--  void _handleForegroundBackupSuccess(String localAssetId, String remoteAssetId) {
++
 +    try {
 +      final source = await _localAssetRepository.getById(localAssetId);
 +      if (source == null) {
@@ -20151,36 +20332,50 @@ index bf2b7cae4ab70efc8821c616cd235cd87c181b80..1bfc079d5d1cb395b05fc5a28e3f6ab4
 +      _logger.warning('Unable to register completed upload $remoteAssetId locally', error, stackTrace);
 +    }
 +
-+    if (!mounted) {
++    if (!mounted || pass != _pass) {
 +      return;
 +    }
-     state = state.copyWith(backupCount: state.backupCount + 1, remainderCount: state.remainderCount - 1);
-     _uploadSpeedManager.removeTask(localAssetId);
- 
--    Future.delayed(const Duration(milliseconds: 1000), () {
--      _removeUploadItem(localAssetId);
--    });
++    _uploadSpeedManager.removeTask(localAssetId);
++
 +    final uploadItem = state.uploadItems[localAssetId];
 +    if (uploadItem?.compressionExpected != true || _isCompressionFinished(uploadItem!.compressionState)) {
 +      _scheduleUploadItemRemoval(localAssetId);
-+    } else {
+     } else {
+-      state = state.copyWith(
+-        uploadItems: {
+-          ...state.uploadItems,
+-          localAssetId: DriftUploadStatus(
+-            taskId: localAssetId,
+-            filename: filename,
+-            progress: progress,
+-            fileSize: totalBytes,
+-            networkSpeedAsString: networkSpeedAsString,
+-          ),
+-        },
+-      );
 +      // Do not leave a completed upload pinned forever if the app lost its
 +      // websocket connection while the server was encoding it.
 +      _scheduleUploadItemRemoval(localAssetId, delay: const Duration(minutes: 15));
 +    }
 +    if (state.errorCount == 0 && state.remainderCount <= 0) {
 +      _failureNotificationSent = false;
-+      unawaited(FlutterLocalNotificationsPlugin().cancel(_backupHealthNotificationId));
-+    }
++      unawaited(_clearBackupHealthNotification());
+     }
 +
 +    // Receipt and local registration complete the upload. Websocket events
 +    // only update the recent processing display; they cannot delay this
 +    // callback, the next transfer, or completion of a backup pass.
-+  }
-+
+   }
+ 
+-  void _handleForegroundBackupSuccess(String localAssetId, String remoteAssetId) {
+-    state = state.copyWith(backupCount: state.backupCount + 1, remainderCount: state.remainderCount - 1);
+-    _uploadSpeedManager.removeTask(localAssetId);
 +  bool _isCompressionFinished(String compressionState) =>
 +      compressionState == 'completed' || compressionState == 'skipped' || compressionState == 'failed';
-+
+ 
+-    Future.delayed(const Duration(milliseconds: 1000), () {
+-      _removeUploadItem(localAssetId);
+-    });
 +  void _scheduleUploadItemRemoval(String localAssetId, {Duration delay = const Duration(milliseconds: 1200)}) {
 +    _uploadItemRemovalTimers.remove(localAssetId)?.cancel();
 +    _uploadItemRemovalTimers[localAssetId] = Timer(delay, () => _removeUploadItem(localAssetId));
@@ -20245,7 +20440,7 @@ index bf2b7cae4ab70efc8821c616cd235cd87c181b80..1bfc079d5d1cb395b05fc5a28e3f6ab4
      final currentItem = state.uploadItems[localAssetId];
      if (currentItem != null) {
        state = state.copyWith(
-@@ -360,7 +664,9 @@ class DriftBackupNotifier extends StateNotifier<DriftBackupState> {
+@@ -360,7 +738,9 @@ class DriftBackupNotifier extends StateNotifier<DriftBackupState> {
            localAssetId: DriftUploadStatus(
              taskId: localAssetId,
              filename: 'Unknown',
@@ -20255,7 +20450,7 @@ index bf2b7cae4ab70efc8821c616cd235cd87c181b80..1bfc079d5d1cb395b05fc5a28e3f6ab4
              fileSize: 0,
              networkSpeedAsString: '',
              isFailed: true,
-@@ -371,6 +677,42 @@ class DriftBackupNotifier extends StateNotifier<DriftBackupState> {
+@@ -371,6 +751,55 @@ class DriftBackupNotifier extends StateNotifier<DriftBackupState> {
      }
  
      _uploadSpeedManager.removeTask(localAssetId);
@@ -20274,31 +20469,44 @@ index bf2b7cae4ab70efc8821c616cd235cd87c181b80..1bfc079d5d1cb395b05fc5a28e3f6ab4
 +    return _storageStatsWrite;
 +  }
 +
++  // The system may deny or disable notifications. Neither an upload receipt
++  // nor a retry depends on being allowed to post or dismiss an alert.
++  Future<void> _clearBackupHealthNotification() async {
++    try {
++      await FlutterLocalNotificationsPlugin().cancel(_backupHealthNotificationId);
++    } catch (error, stack) {
++      _logger.fine('Unable to dismiss the backup notice', error, stack);
++    }
++  }
++
 +  Future<void> _showBackupHealthNotification() async {
-+    if (_failureNotificationSent) {
++    if (_failureNotificationSent || !mounted) {
 +      return;
 +    }
 +    _failureNotificationSent = true;
-+    await FlutterLocalNotificationsPlugin().show(
-+      _backupHealthNotificationId,
-+      'Inhouse Photos backup needs attention',
-+      'Some photos could not be backed up. Open App Health to retry safely.',
-+      const NotificationDetails(
-+        android: AndroidNotificationDetails(
-+          'inhouse_backup_health',
-+          'Backup health',
-+          channelDescription: 'Alerts when photo backup needs attention',
-+          importance: Importance.high,
-+          priority: Priority.high,
-+          icon: '@drawable/notification_icon',
++    try {
++      await FlutterLocalNotificationsPlugin().show(
++        _backupHealthNotificationId,
++        'backup_hero_sync_failed'.t(),
++        'inhouse_backup_retry_notice'.t(),
++        NotificationDetails(
++          android: AndroidNotificationDetails(
++            'inhouse_backup_health',
++            'backup'.t(),
++            importance: Importance.high,
++            priority: Priority.high,
++            icon: '@drawable/notification_icon',
++          ),
++          iOS: const DarwinNotificationDetails(presentAlert: true, presentBadge: true, presentSound: true),
 +        ),
-+        iOS: DarwinNotificationDetails(presentAlert: true, presentBadge: true, presentSound: true),
-+      ),
-+    );
++      );
++    } catch (error, stack) {
++      _logger.fine('Unable to display the backup notice', error, stack);
++    }
    }
  
    Future<void> startBackupWithURLSession(String userId) async {
-@@ -397,6 +739,8 @@ class DriftBackupNotifier extends StateNotifier<DriftBackupState> {
+@@ -397,6 +826,8 @@ class DriftBackupNotifier extends StateNotifier<DriftBackupState> {
    }
  }
  

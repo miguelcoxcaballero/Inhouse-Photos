@@ -25,7 +25,7 @@
   "components": {
     "deployment": 4,
     "integration": 7,
-    "mobile": 521,
+    "mobile": 522,
     "portal": 53,
     "server": 91,
     "services": 24,
@@ -1692,7 +1692,7 @@
     {
       "mode": "100644",
       "path": "mobile/lib/presentation/widgets/timeline/timeline_placeholder.dart",
-      "sha256": "d30aa08dc33aedde09f702d47bfb77171390b8523653b29e37a0783855f06a06"
+      "sha256": "c58be6e3054b11e7da5462c4f4f7c3d750ee5fd31789c51ecaf3f6eb474bdb6e"
     },
     {
       "mode": "100644",
@@ -1937,7 +1937,7 @@
     {
       "mode": "100644",
       "path": "mobile/test/presentation/widgets/timeline/app_startup_test.dart",
-      "sha256": "d8c730fa8bfe99635464a0fed0aafda82d364b49a33c9c3024d314160d285a0a"
+      "sha256": "72b26a1abf7b0902bfb6562c6d7de4f8e5cb9c3c1253560bb5e436f9254e3dfd"
     },
     {
       "mode": "100644",
@@ -2103,6 +2103,11 @@
       "mode": "100644",
       "path": "mobile/test/unit/utils/media_edit_options_test.dart",
       "sha256": "db3ce6a341dabfbf52c84917da200ed826d0195e9e8573882afe7ace370a88d7"
+    },
+    {
+      "mode": "100644",
+      "path": "mobile/test/widgets/backup/automatic_backup_test.dart",
+      "sha256": "80a5bd80d105f31b403497448fff74d6904d68a6feb5052a437e0f9ac719eb91"
     },
     {
       "mode": "100644",
@@ -2591,7 +2596,7 @@
     {
       "count": 248,
       "path": "patches/mobile.patch",
-      "sha256": "c85e21881f2be29cf0ad4e98db66971896db0d3bae2186347dd0af084b551f3d"
+      "sha256": "e924ccbec5343c990873accf1e242e627fb57c5e72e0875519e17d775b7a29d7"
     },
     {
       "count": 71,
@@ -2601,7 +2606,7 @@
     {
       "count": 70,
       "path": "patches/translations.patch",
-      "sha256": "50b8735a510eead00a972dac34a8208ecc83d8b8df811dbf633d4862e8744dea"
+      "sha256": "1fd847f3761a0e90f7ea4cf28a989c5a2fc5b42812f503c923a468b68567c83a"
     },
     {
       "count": 47,
@@ -2631,7 +2636,7 @@
     "web/src/routes/admin/system-settings/NewVersionCheckSettings.svelte",
     "web/static/feature-panel.png"
   ],
-  "source": "e8c091135c974f36195428e1f0a2d92e28220870",
-  "tree": "f921754ce3ee16d97eef33d887c37e7f1a1cb371",
-  "version": "1.0.13"
+  "source": "ddcefe4fe071637393d0ec477d568f448393a554",
+  "tree": "fdef4e06ad1a78b869d0d86696ab104c51ac81da",
+  "version": "1.0.14"
 }

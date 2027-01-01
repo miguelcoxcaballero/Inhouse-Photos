@@ -2780,10 +2780,10 @@ index c3505dbabb9160c9d5d6ab2c29dd9afb61dd929a..cb1d99b275fcab0bf9c3b0f86c8bae55
    "when": "Πότε",
    "width": "Πλάτος",
 diff --git a/i18n/en.json b/i18n/en.json
-index 1dbd50e294295b2c89e4e43c6858e78ee79ae42f..2f9a8ae20a1358b6390ed43024b4292b4ef1cedc 100644
+index 1dbd50e294295b2c89e4e43c6858e78ee79ae42f..621b5bbbcb272351aee94ddd6540a1e4810db523 100644
 --- a/i18n/en.json
 +++ b/i18n/en.json
-@@ -1,4 +1,65 @@
+@@ -1,4 +1,66 @@
  {
 +  "inhouse_desktop_title": "Open Photos",
 +  "inhouse_desktop_prompt": "Continue to see this number in the Windows app.",
@@ -2833,6 +2833,7 @@ index 1dbd50e294295b2c89e4e43c6858e78ee79ae42f..2f9a8ae20a1358b6390ed43024b4292b
 +  "backup_hero_syncing": "Syncing with the server…",
 +  "backup_hero_uploading": "{count, plural, one {Uploading # file} other {Uploading # files}}",
 +  "backup_hero_done": "Everything is backed up",
++  "inhouse_backup_retry_notice": "Open Photos to try again.",
 +  "backup_hero_sync_failed": "Sync failed",
 +  "backup_hero_pending": "{count} photos and videos waiting",
 +  "backup_bar_backed_up": "backed up",
@@ -2849,7 +2850,7 @@ index 1dbd50e294295b2c89e4e43c6858e78ee79ae42f..2f9a8ae20a1358b6390ed43024b4292b
    "about": "About",
    "account": "Account",
    "account_settings": "Account Settings",
-@@ -41,7 +102,7 @@
+@@ -41,7 +103,7 @@
    "admin": {
      "add_exclusion_pattern_description": "Add exclusion patterns. Globbing using *, **, and ? is supported. To ignore all files in any directory named \"Raw\", use \"**/Raw/**\". To ignore all files ending in \".tif\", use \"**/*.tif\". To ignore an absolute path, use \"/path/to/ignore/**\".",
      "admin_user": "Admin User",
@@ -2858,7 +2859,7 @@ index 1dbd50e294295b2c89e4e43c6858e78ee79ae42f..2f9a8ae20a1358b6390ed43024b4292b
      "authentication_settings": "Authentication Settings",
      "authentication_settings_description": "Manage password, OAuth, and other authentication settings",
      "authentication_settings_disable_all": "Are you sure you want to disable all login methods? Login will be completely disabled.",
-@@ -53,8 +114,8 @@
+@@ -53,8 +115,8 @@
      "backup_onboarding_1_description": "offsite copy in the cloud or at another physical location.",
      "backup_onboarding_2_description": "local copies on different devices. This includes the main files and a backup of those files locally.",
      "backup_onboarding_3_description": "total copies of your data, including the original files. This includes 1 offsite copy and 2 local copies.",
@@ -2869,7 +2870,7 @@ index 1dbd50e294295b2c89e4e43c6858e78ee79ae42f..2f9a8ae20a1358b6390ed43024b4292b
      "backup_onboarding_parts_title": "A 3-2-1 backup includes:",
      "backup_onboarding_title": "Backups",
      "backup_settings": "Database Dump Settings",
-@@ -62,7 +123,7 @@
+@@ -62,7 +124,7 @@
      "cleared_jobs": "Cleared jobs for: {job}",
      "config_set_by_file": "Config is currently set by a config file",
      "confirm_delete_library": "Are you sure you want to delete {library} library?",
@@ -2878,7 +2879,7 @@ index 1dbd50e294295b2c89e4e43c6858e78ee79ae42f..2f9a8ae20a1358b6390ed43024b4292b
      "confirm_email_below": "To confirm, type \"{email}\" below",
      "confirm_reprocess_all_faces": "Are you sure you want to reprocess all faces? This will also clear named people.",
      "confirm_user_password_reset": "Are you sure you want to reset {user}'s password?",
-@@ -205,26 +266,26 @@
+@@ -205,26 +267,26 @@
      "maintenance_integrity_check": "Check",
      "maintenance_integrity_check_all": "Check All",
      "maintenance_integrity_checksum_mismatch": "Checksum Mismatch",
@@ -2911,7 +2912,7 @@ index 1dbd50e294295b2c89e4e43c6858e78ee79ae42f..2f9a8ae20a1358b6390ed43024b4292b
      "maintenance_start": "Switch to maintenance mode",
      "maintenance_start_error": "Failed to start maintenance mode.",
      "maintenance_upload_backup": "Upload database backup file",
-@@ -274,7 +335,7 @@
+@@ -274,7 +336,7 @@
      "note_apply_storage_label_previous_assets": "Note: To apply the Storage Label to previously uploaded assets, run the",
      "note_cannot_be_changed_later": "NOTE: This cannot be changed later!",
      "notification_email_from_address": "From address",
@@ -2920,7 +2921,7 @@ index 1dbd50e294295b2c89e4e43c6858e78ee79ae42f..2f9a8ae20a1358b6390ed43024b4292b
      "notification_email_host_description": "Host of the email server (e.g. smtp.immich.app)",
      "notification_email_ignore_certificate_errors": "Ignore certificate errors",
      "notification_email_ignore_certificate_errors_description": "Ignore TLS certificate validation errors (not recommended)",
-@@ -381,9 +442,9 @@
+@@ -381,9 +443,9 @@
      "template_settings": "Notification Templates",
      "template_settings_description": "Manage custom templates for notifications",
      "theme_custom_css_settings": "Custom CSS",
@@ -2932,7 +2933,7 @@ index 1dbd50e294295b2c89e4e43c6858e78ee79ae42f..2f9a8ae20a1358b6390ed43024b4292b
      "thumbnail_generation_job": "Generate Thumbnails",
      "thumbnail_generation_job_description": "Generate large, small and blurred thumbnails for each asset, as well as thumbnails for each person",
      "transcoding_acceleration_api": "Acceleration API",
-@@ -497,7 +558,7 @@
+@@ -497,7 +559,7 @@
    "advanced_settings_log_level_title": "Log level: {level}",
    "advanced_settings_prefer_remote_subtitle": "Some devices are painfully slow to load thumbnails from local assets. Activate this setting to load remote images instead.",
    "advanced_settings_prefer_remote_title": "Prefer remote images",
@@ -2941,7 +2942,7 @@ index 1dbd50e294295b2c89e4e43c6858e78ee79ae42f..2f9a8ae20a1358b6390ed43024b4292b
    "advanced_settings_proxy_headers_title": "Custom proxy headers [EXPERIMENTAL]",
    "advanced_settings_readonly_mode_subtitle": "Enables the read-only mode where the photos can be only viewed, things like selecting multiple images, sharing, casting, delete are all disabled. Enable/Disable read-only via user avatar from the main screen",
    "advanced_settings_readonly_mode_title": "Read-only mode",
-@@ -587,7 +648,7 @@
+@@ -587,7 +649,7 @@
    "asset_not_found_on_device_ios": "Asset not found on device. If you are using iCloud, the asset may be inaccessible due to bad file stored on iCloud",
    "asset_not_found_on_icloud": "Asset not found on iCloud. the asset may be inaccessible due to bad file stored on iCloud",
    "asset_offline": "Asset Offline",
@@ -2950,7 +2951,7 @@ index 1dbd50e294295b2c89e4e43c6858e78ee79ae42f..2f9a8ae20a1358b6390ed43024b4292b
    "asset_skipped": "Skipped",
    "asset_skipped_in_trash": "In trash",
    "asset_troubleshoot": "Asset Troubleshoot",
-@@ -618,7 +679,7 @@
+@@ -618,7 +680,7 @@
    "back": "Back",
    "back_close_deselect": "Back, close, or deselect",
    "background_location_permission": "Background location permission",
@@ -2959,7 +2960,7 @@ index 1dbd50e294295b2c89e4e43c6858e78ee79ae42f..2f9a8ae20a1358b6390ed43024b4292b
    "background_options": "Background Options",
    "backup": "Backup",
    "backup_album_selection_page_albums_tap": "Tap to include, double tap to exclude",
-@@ -629,9 +690,11 @@
+@@ -629,9 +691,11 @@
    "backup_background_service_complete_notification": "Asset backup complete",
    "backup_background_service_default_notification": "Checking for new assets…",
    "backup_background_service_in_progress_notification": "Backing up your assets…",
@@ -2972,7 +2973,7 @@ index 1dbd50e294295b2c89e4e43c6858e78ee79ae42f..2f9a8ae20a1358b6390ed43024b4292b
    "backup_controller_page_background_battery_info_ok": "OK",
    "backup_controller_page_background_battery_info_title": "Battery optimizations",
    "backup_controller_page_background_delay": "Delay new assets backup: {duration}",
-@@ -649,7 +712,21 @@
+@@ -649,7 +713,21 @@
    "backup_error_sync_failed": "Sync failed. Cannot process backup.",
    "backup_info_card_assets": "assets",
    "backup_options": "Backup Options",
@@ -2994,7 +2995,7 @@ index 1dbd50e294295b2c89e4e43c6858e78ee79ae42f..2f9a8ae20a1358b6390ed43024b4292b
    "backward": "Backward",
    "battery_optimization_backup_reliability": "Disabling battery optimizations can improve the reliability of background backup",
    "biometric_auth_enabled": "Biometric authentication enabled",
-@@ -704,7 +781,7 @@
+@@ -704,7 +782,7 @@
    "choose": "Choose",
    "choose_matching_people_to_merge": "Choose matching people to merge",
    "city": "City",
@@ -3003,7 +3004,7 @@ index 1dbd50e294295b2c89e4e43c6858e78ee79ae42f..2f9a8ae20a1358b6390ed43024b4292b
    "cleanup_confirm_prompt_title": "Remove from this device?",
    "cleanup_deleted_assets": "Moved {count} assets to device trash",
    "cleanup_deleting": "Moving to trash...",
-@@ -714,7 +791,7 @@
+@@ -714,7 +792,7 @@
    "cleanup_no_assets_found": "No assets found matching the criteria above. Free Up Space can only remove assets that have been backed up to the server",
    "cleanup_preview_title": "Assets to remove ({count})",
    "cleanup_step3_description": "Scan for backed up assets matching your date and keep settings.",
@@ -3012,7 +3013,7 @@ index 1dbd50e294295b2c89e4e43c6858e78ee79ae42f..2f9a8ae20a1358b6390ed43024b4292b
    "cleanup_trash_hint": "To fully reclaim storage space, open the system gallery app and empty the trash",
    "clear": "Clear",
    "clear_all": "Clear all",
-@@ -837,9 +914,9 @@
+@@ -837,9 +915,9 @@
    "delete_action_prompt": "{count} deleted",
    "delete_album": "Delete album",
    "delete_api_key_prompt": "Are you sure you want to delete this API key?",
@@ -3025,7 +3026,7 @@ index 1dbd50e294295b2c89e4e43c6858e78ee79ae42f..2f9a8ae20a1358b6390ed43024b4292b
    "delete_dialog_title": "Delete Permanently",
    "delete_duplicates_confirmation": "Are you sure you want to permanently delete these duplicates?",
    "delete_face": "Delete face",
-@@ -940,7 +1017,7 @@
+@@ -940,7 +1018,7 @@
    "email_notifications": "Email notifications",
    "empty_folder": "This folder is empty",
    "empty_trash": "Empty trash",
@@ -3034,7 +3035,7 @@ index 1dbd50e294295b2c89e4e43c6858e78ee79ae42f..2f9a8ae20a1358b6390ed43024b4292b
    "enable": "Enable",
    "enable_backup": "Enable Backup",
    "enable_biometric_auth_description": "Enter your PIN code to enable biometric authentication",
-@@ -1205,8 +1282,8 @@
+@@ -1205,8 +1283,8 @@
    "image_alt_text_date_place_2_people": "{isVideo, select, true {Video} other {Image}} taken in {city}, {country} with {person1} and {person2} on {date}",
    "image_alt_text_date_place_3_people": "{isVideo, select, true {Video} other {Image}} taken in {city}, {country} with {person1}, {person2}, and {person3} on {date}",
    "image_alt_text_date_place_4_or_more_people": "{isVideo, select, true {Video} other {Image}} taken in {city}, {country} with {person1}, {person2}, and {additionalCount, number} others on {date}",
@@ -3045,7 +3046,7 @@ index 1dbd50e294295b2c89e4e43c6858e78ee79ae42f..2f9a8ae20a1358b6390ed43024b4292b
    "import_from_json": "Import from JSON",
    "import_path": "Import path",
    "in_albums": "In {count, plural, one {# album} other {# albums}}",
-@@ -1293,7 +1370,7 @@
+@@ -1293,7 +1371,7 @@
    "local_network_sheet_info": "The app will connect to the server through this URL when using the specified Wi-Fi network",
    "location": "Location",
    "location_permission": "Location permission",
@@ -3054,7 +3055,7 @@ index 1dbd50e294295b2c89e4e43c6858e78ee79ae42f..2f9a8ae20a1358b6390ed43024b4292b
    "location_picker_choose_on_map": "Choose on map",
    "location_picker_latitude_error": "Enter a valid latitude",
    "location_picker_latitude_hint": "Enter your latitude here",
-@@ -1337,7 +1414,7 @@
+@@ -1337,7 +1415,7 @@
    "main_branch_warning": "You're using a development version; we strongly recommend using a release version!",
    "main_menu": "Main menu",
    "maintenance_action_restore": "Restoring Database",
@@ -3063,7 +3064,7 @@ index 1dbd50e294295b2c89e4e43c6858e78ee79ae42f..2f9a8ae20a1358b6390ed43024b4292b
    "maintenance_end": "End maintenance mode",
    "maintenance_logged_in_as": "Currently logged in as {user}",
    "maintenance_restore_from_backup": "Restore From Backup",
-@@ -1362,7 +1439,7 @@
+@@ -1362,7 +1440,7 @@
    "manage_geolocation": "Manage location",
    "manage_media_access_rationale": "This permission is required for proper handling of moving assets to the trash and restoring them from it.",
    "manage_media_access_settings": "Open settings",
@@ -3072,7 +3073,7 @@ index 1dbd50e294295b2c89e4e43c6858e78ee79ae42f..2f9a8ae20a1358b6390ed43024b4292b
    "manage_media_access_title": "Media Management Access",
    "manage_sharing_with_partners": "Manage sharing with partners",
    "manage_the_app_settings": "Manage the app settings",
-@@ -1464,8 +1541,8 @@
+@@ -1464,8 +1542,8 @@
    "moved_to_trash": "Moved to trash",
    "mute_memories": "Mute Memories",
    "my_albums": "My albums",
@@ -3083,7 +3084,7 @@ index 1dbd50e294295b2c89e4e43c6858e78ee79ae42f..2f9a8ae20a1358b6390ed43024b4292b
    "name": "Name",
    "name_or_nickname": "Name or nickname",
    "name_required": "Name is required",
-@@ -1528,7 +1605,7 @@
+@@ -1528,7 +1606,7 @@
    "notes": "Notes",
    "nothing_here_yet": "Nothing here yet",
    "notification_backup_reliability": "Enable notifications to improve background backup reliability",
@@ -3092,7 +3093,7 @@ index 1dbd50e294295b2c89e4e43c6858e78ee79ae42f..2f9a8ae20a1358b6390ed43024b4292b
    "notification_enabled_list_tile_open_button": "Open settings",
    "notification_enabled_list_tile_title": "Notifications enabled",
    "notification_permission_dialog_content": "To enable notifications, go to Settings and select allow.",
-@@ -1540,9 +1617,9 @@
+@@ -1540,9 +1618,9 @@
    "notifications_setting_description": "Manage notifications",
    "oauth": "OAuth",
    "obtainium_configurator": "Obtainium Configurator",
@@ -3104,7 +3105,7 @@ index 1dbd50e294295b2c89e4e43c6858e78ee79ae42f..2f9a8ae20a1358b6390ed43024b4292b
    "ocr_title": "Search text in your photos",
    "official_immich_resources": "Official Immich Resources",
    "offline": "Offline",
-@@ -1562,8 +1639,8 @@
+@@ -1562,8 +1640,8 @@
    "open": "Open",
    "open_calendar": "Open calendar",
    "open_in_browser": "Open in browser",
@@ -3115,7 +3116,7 @@ index 1dbd50e294295b2c89e4e43c6858e78ee79ae42f..2f9a8ae20a1358b6390ed43024b4292b
    "open_in_map_view": "Open in map view",
    "open_in_openstreetmap": "Open in OpenStreetMap",
    "open_the_search_filters": "Open the search filters",
-@@ -1723,7 +1800,7 @@
+@@ -1723,7 +1801,7 @@
    "recent_searches": "Recent searches",
    "recently_added": "Recently added",
    "recently_added_body": "Jump straight to everything you've added lately on a dedicated page.",
@@ -3124,7 +3125,7 @@ index 1dbd50e294295b2c89e4e43c6858e78ee79ae42f..2f9a8ae20a1358b6390ed43024b4292b
    "recently_added_page_title": "Recently Added",
    "recently_added_title": "Recently added",
    "recently_taken": "Recently taken",
-@@ -1777,7 +1854,7 @@
+@@ -1777,7 +1855,7 @@
    "reset_sqlite_clear_app_data": "Clear Data",
    "reset_sqlite_confirmation": "Are you sure you want to clear the app data? This will remove all settings and sign you out.",
    "reset_sqlite_confirmation_note": "Note: You will need to restart the app after clearing.",
@@ -3133,7 +3134,7 @@ index 1dbd50e294295b2c89e4e43c6858e78ee79ae42f..2f9a8ae20a1358b6390ed43024b4292b
    "reset_sqlite_success": "Successfully reset the SQLite database",
    "reset_to_default": "Reset to default",
    "resolution": "Resolution",
-@@ -2080,7 +2157,7 @@
+@@ -2080,7 +2158,7 @@
    "sync_remote": "Sync Remote",
    "sync_status": "Sync Status",
    "sync_status_subtitle": "View and manage the sync system",
@@ -3142,7 +3143,7 @@ index 1dbd50e294295b2c89e4e43c6858e78ee79ae42f..2f9a8ae20a1358b6390ed43024b4292b
    "system_theme": "System theme",
    "system_theme_command_description": "Use the system theme ({value})",
    "tag": "Tag",
-@@ -2195,7 +2272,7 @@
+@@ -2195,7 +2273,7 @@
    "upload_success": "Upload success, refresh the page to see new upload assets.",
    "upload_to_album_body": "For users that don't utilize the manual upload feature, you can now choose to add local photos directly into an album as you upload them, no need to upload then add to an album later anymore.",
    "upload_to_album_title": "Upload straight to an album",
@@ -3151,7 +3152,7 @@ index 1dbd50e294295b2c89e4e43c6858e78ee79ae42f..2f9a8ae20a1358b6390ed43024b4292b
    "uploading": "Uploading",
    "uploading_media": "Uploading media",
    "uploads": "Uploads",
-@@ -2229,7 +2306,7 @@
+@@ -2229,7 +2307,7 @@
    "variables": "Variables",
    "version": "Version",
    "version_announcement_closing": "Your friend, Alex",
@@ -3160,7 +3161,7 @@ index 1dbd50e294295b2c89e4e43c6858e78ee79ae42f..2f9a8ae20a1358b6390ed43024b4292b
    "version_history": "Version History",
    "version_history_item": "Installed {version} on {date}",
    "video": "Video",
-@@ -2261,9 +2338,9 @@
+@@ -2261,9 +2339,9 @@
    "warning": "Warning",
    "week": "Week",
    "welcome": "Welcome",
@@ -3715,10 +3716,10 @@ index b0283449a055a13b0500586a560d5f2c6158230b..b21cd6ca996e033b0cff1a3cba9a9195
    "reset_to_default": "Restarigi la defaŭltojn",
    "resolution": "Distingivo",
 diff --git a/i18n/es.json b/i18n/es.json
-index 3d019ea36a6dcd7691dafdb9f241c2b15bcd2526..4fc938ac4a331f77234e8056bd8c3c63f840a722 100644
+index 3d019ea36a6dcd7691dafdb9f241c2b15bcd2526..37dae5b048e84681a98a717ea974d2088dd7b678 100644
 --- a/i18n/es.json
 +++ b/i18n/es.json
-@@ -1,4 +1,65 @@
+@@ -1,4 +1,66 @@
  {
 +  "inhouse_desktop_title": "Abrir Fotos",
 +  "inhouse_desktop_prompt": "Al continuar, verás este número en la app del PC.",
@@ -3768,6 +3769,7 @@ index 3d019ea36a6dcd7691dafdb9f241c2b15bcd2526..4fc938ac4a331f77234e8056bd8c3c63
 +  "backup_hero_syncing": "Sincronizando…",
 +  "backup_hero_uploading": "{count, plural, one {Subiendo # archivo} other {Subiendo # archivos}}",
 +  "backup_hero_done": "Copia al día",
++  "inhouse_backup_retry_notice": "Abre Fotos para volver a intentarlo.",
 +  "backup_hero_sync_failed": "No se pudo completar la copia",
 +  "backup_hero_pending": "{count} fotos y vídeos esperando",
 +  "backup_bar_backed_up": "respaldado",
@@ -3784,7 +3786,7 @@ index 3d019ea36a6dcd7691dafdb9f241c2b15bcd2526..4fc938ac4a331f77234e8056bd8c3c63
    "about": "Acerca de",
    "account": "Cuenta",
    "account_settings": "Ajustes de la cuenta",
-@@ -41,7 +102,7 @@
+@@ -41,7 +103,7 @@
    "admin": {
      "add_exclusion_pattern_description": "Añade patrones de exclusión. Puedes utilizar los caracteres *, ** y ? (globbing). Ejemplos: para ignorar todos los archivos en cualquier directorio llamado \"Raw\", utiliza \"**/Raw/**\". Para ignorar todos los archivos que terminan en \".tif\", utiliza \"**/*.tif\". Para ignorar una ruta absoluta, utiliza \"/carpeta/a/ignorar/**\".",
      "admin_user": "Usuario administrador",
@@ -3793,7 +3795,7 @@ index 3d019ea36a6dcd7691dafdb9f241c2b15bcd2526..4fc938ac4a331f77234e8056bd8c3c63
      "authentication_settings": "Parámetros de autenticación",
      "authentication_settings_description": "Gestionar contraseñas, OAuth y otros parámetros de autenticación",
      "authentication_settings_disable_all": "¿Estás seguro de que deseas desactivar todos los métodos de inicio de sesión? Esto desactivará por completo el inicio de sesión.",
-@@ -53,8 +114,8 @@
+@@ -53,8 +115,8 @@
      "backup_onboarding_1_description": "Copia en un lugar externo, en la nube u otra ubicación física.",
      "backup_onboarding_2_description": "copias locales en diferentes dispositivos. Incluye los archivos principales y una copia de seguridad local de dichos archivos.",
      "backup_onboarding_3_description": "copias totales de tu data, incluyendo los archivos originales. Incluye 1 copia fuera de sitio y 2 copias locales.",
@@ -3804,7 +3806,7 @@ index 3d019ea36a6dcd7691dafdb9f241c2b15bcd2526..4fc938ac4a331f77234e8056bd8c3c63
      "backup_onboarding_parts_title": "Una copia de seguridad 3-2-1 incluye:",
      "backup_onboarding_title": "Copias de seguridad",
      "backup_settings": "Ajustes de volcado de base de datos",
-@@ -62,7 +123,7 @@
+@@ -62,7 +124,7 @@
      "cleared_jobs": "Trabajos borrados para: {job}",
      "config_set_by_file": "La configuración está definida por un archivo de configuración",
      "confirm_delete_library": "¿Estás seguro de que quieres eliminar la biblioteca {library}?",
@@ -3813,7 +3815,7 @@ index 3d019ea36a6dcd7691dafdb9f241c2b15bcd2526..4fc938ac4a331f77234e8056bd8c3c63
      "confirm_email_below": "Para confirmar, escribe \"{email}\" a continuación",
      "confirm_reprocess_all_faces": "¿Estás seguro de que deseas reprocesar todas las caras? Esto borrará a todas las personas que nombraste.",
      "confirm_user_password_reset": "¿Estás seguro de que quieres restablecer la contraseña de {user}?",
-@@ -205,26 +266,26 @@
+@@ -205,26 +267,26 @@
      "maintenance_integrity_check": "Verificar",
      "maintenance_integrity_check_all": "Comprobar todo",
      "maintenance_integrity_checksum_mismatch": "Discrepancia de checksum",
@@ -3846,7 +3848,7 @@ index 3d019ea36a6dcd7691dafdb9f241c2b15bcd2526..4fc938ac4a331f77234e8056bd8c3c63
      "maintenance_start": "Cambiar al modo de mantenimiento",
      "maintenance_start_error": "Error al iniciar el modo de mantenimiento.",
      "maintenance_upload_backup": "Subir archivo de copia de seguridad de la base de datos",
-@@ -274,7 +335,7 @@
+@@ -274,7 +336,7 @@
      "note_apply_storage_label_previous_assets": "Nota: Para aplicar la Etiqueta de almacenamiento a los recursos previamente subidos, ejecuta la",
      "note_cannot_be_changed_later": "NOTA: ¡No se puede cambiar posteriormente!",
      "notification_email_from_address": "Desde",
@@ -3855,7 +3857,7 @@ index 3d019ea36a6dcd7691dafdb9f241c2b15bcd2526..4fc938ac4a331f77234e8056bd8c3c63
      "notification_email_host_description": "Host del servidor de correo electrónico (por ejemplo: smtp.immich.app)",
      "notification_email_ignore_certificate_errors": "Ignorar errores de certificado",
      "notification_email_ignore_certificate_errors_description": "Ignorar los errores de validación del certificado TLS (no recomendado)",
-@@ -381,9 +442,9 @@
+@@ -381,9 +443,9 @@
      "template_settings": "Plantillas de notificación",
      "template_settings_description": "Gestione plantillas personalizadas para las notificaciones",
      "theme_custom_css_settings": "CSS personalizado",
@@ -3867,7 +3869,7 @@ index 3d019ea36a6dcd7691dafdb9f241c2b15bcd2526..4fc938ac4a331f77234e8056bd8c3c63
      "thumbnail_generation_job": "Generar miniaturas",
      "thumbnail_generation_job_description": "Genere miniaturas grandes, pequeñas y borrosas para cada recurso, así como miniaturas para cada persona",
      "transcoding_acceleration_api": "API de aceleración",
-@@ -497,7 +558,7 @@
+@@ -497,7 +559,7 @@
    "advanced_settings_log_level_title": "Nivel de registro: {level}",
    "advanced_settings_prefer_remote_subtitle": "Algunos dispositivos tardan mucho en cargar las miniaturas desde los recursos locales. Activa esta opción para cargar imágenes remotas en su lugar.",
    "advanced_settings_prefer_remote_title": "Preferir imágenes remotas",
@@ -3876,7 +3878,7 @@ index 3d019ea36a6dcd7691dafdb9f241c2b15bcd2526..4fc938ac4a331f77234e8056bd8c3c63
    "advanced_settings_proxy_headers_title": "Cabeceras proxy personalizadas [EXPERIMENTAL]",
    "advanced_settings_readonly_mode_subtitle": "Habilita el modo de solo lectura donde las fotografías sólo pueden ser vistas, funciones como seleccionar múltiples imágenes, compartir, transmitir, eliminar son deshabilitadas. Habilita/Deshabilita solo lectura vía el avatar del usuario en la pantalla principal",
    "advanced_settings_readonly_mode_title": "Modo solo lectura",
-@@ -587,7 +648,7 @@
+@@ -587,7 +649,7 @@
    "asset_not_found_on_device_ios": "No se encuentra el recurso en el dispositivo. Si usa iCloud, es posible que no pueda acceder al recurso debido a un archivo defectuoso almacenado en iCloud",
    "asset_not_found_on_icloud": "No se ha encontrado el recurso en iCloud. Es posible que no se pueda acceder al recurso debido a un archivo defectuoso almacenado en iCloud",
    "asset_offline": "Recurso sin conexión",
@@ -3885,7 +3887,7 @@ index 3d019ea36a6dcd7691dafdb9f241c2b15bcd2526..4fc938ac4a331f77234e8056bd8c3c63
    "asset_skipped": "Omitido",
    "asset_skipped_in_trash": "En la papelera",
    "asset_troubleshoot": "Diagnóstico del recurso",
-@@ -618,7 +679,7 @@
+@@ -618,7 +680,7 @@
    "back": "Atrás",
    "back_close_deselect": "Atrás, cerrar o anular la selección",
    "background_location_permission": "Permiso de ubicación en segundo plano",
@@ -3894,7 +3896,7 @@ index 3d019ea36a6dcd7691dafdb9f241c2b15bcd2526..4fc938ac4a331f77234e8056bd8c3c63
    "background_options": "Opciones de segundo plano",
    "backup": "Copia de seguridad",
    "backup_album_selection_page_albums_tap": "Toque para incluir, doble toque para excluir",
-@@ -629,9 +690,11 @@
+@@ -629,9 +691,11 @@
    "backup_background_service_complete_notification": "Copia de seguridad de recursos completada",
    "backup_background_service_default_notification": "Comprobando nuevos recursos…",
    "backup_background_service_in_progress_notification": "Creando copia de seguridad de tus recursos…",
@@ -3907,7 +3909,7 @@ index 3d019ea36a6dcd7691dafdb9f241c2b15bcd2526..4fc938ac4a331f77234e8056bd8c3c63
    "backup_controller_page_background_battery_info_ok": "Aceptar",
    "backup_controller_page_background_battery_info_title": "Optimizaciones de batería",
    "backup_controller_page_background_delay": "Retrasar la copia de seguridad de los nuevos recursos: {duration}",
-@@ -649,7 +712,21 @@
+@@ -649,7 +713,21 @@
    "backup_error_sync_failed": "La sincronización falló. No es posible procesar la copia de seguridad.",
    "backup_info_card_assets": "recursos",
    "backup_options": "Opciones de copia de seguridad",
@@ -3929,7 +3931,7 @@ index 3d019ea36a6dcd7691dafdb9f241c2b15bcd2526..4fc938ac4a331f77234e8056bd8c3c63
    "backward": "Retroceder",
    "battery_optimization_backup_reliability": "Desactivar las optimizaciones de batería puede mejorar la fiabilidad de las copias de seguridad en segundo plano",
    "biometric_auth_enabled": "Autentificación biométrica habilitada",
-@@ -704,7 +781,7 @@
+@@ -704,7 +782,7 @@
    "choose": "Elegir",
    "choose_matching_people_to_merge": "Elija ocurrencias duplicadas de la misma persona para fusionar",
    "city": "Ciudad",
@@ -3938,7 +3940,7 @@ index 3d019ea36a6dcd7691dafdb9f241c2b15bcd2526..4fc938ac4a331f77234e8056bd8c3c63
    "cleanup_confirm_prompt_title": "¿Eliminar de este dispositivo?",
    "cleanup_deleted_assets": "Moviendo {count} recursos del dispositivo a la papelera",
    "cleanup_deleting": "Moviendo a la papelera...",
-@@ -714,7 +791,7 @@
+@@ -714,7 +792,7 @@
    "cleanup_no_assets_found": "No se encontraron recursos que coincidan con los criterios anteriores. Liberar espacio solo puede eliminar recursos respaldados en el servidor",
    "cleanup_preview_title": "{count} recursos a eliminar",
    "cleanup_step3_description": "Busque recursos respaldados que coincidan con su fecha y conserve la configuración.",
@@ -3947,7 +3949,7 @@ index 3d019ea36a6dcd7691dafdb9f241c2b15bcd2526..4fc938ac4a331f77234e8056bd8c3c63
    "cleanup_trash_hint": "Para completar la liberación de espacio, abra la aplicación de fotos y vacíe la papelera",
    "clear": "Limpiar",
    "clear_all": "Limpiar todo",
-@@ -837,9 +914,9 @@
+@@ -837,9 +915,9 @@
    "delete_action_prompt": "{count} eliminados",
    "delete_album": "Eliminar álbum",
    "delete_api_key_prompt": "¿Está seguro de que desea eliminar esta clave API?",
@@ -3960,7 +3962,7 @@ index 3d019ea36a6dcd7691dafdb9f241c2b15bcd2526..4fc938ac4a331f77234e8056bd8c3c63
    "delete_dialog_title": "Eliminar permanentemente",
    "delete_duplicates_confirmation": "¿Está seguro de que desea eliminar permanentemente estos duplicados?",
    "delete_face": "Eliminar cara",
-@@ -940,7 +1017,7 @@
+@@ -940,7 +1018,7 @@
    "email_notifications": "Notificaciones por correo",
    "empty_folder": "Esta carpeta está vacía",
    "empty_trash": "Vaciar papelera",
@@ -3969,7 +3971,7 @@ index 3d019ea36a6dcd7691dafdb9f241c2b15bcd2526..4fc938ac4a331f77234e8056bd8c3c63
    "enable": "Habilitar",
    "enable_backup": "Habilitar copia de seguridad",
    "enable_biometric_auth_description": "Introduce tu código PIN para habilitar la autentificación biométrica",
-@@ -1205,8 +1282,8 @@
+@@ -1205,8 +1283,8 @@
    "image_alt_text_date_place_2_people": "{isVideo, select, true {Video} other {Image}} tomada en {city}, {country} con {person1} y {person2} el {date}",
    "image_alt_text_date_place_3_people": "{isVideo, select, true {Video} other {Image}} tomada en {city}, {country} con {person1}, {person2}, y {person3} el {date}",
    "image_alt_text_date_place_4_or_more_people": "{isVideo, select, true {Video} other {Image}} tomada en {city}, {country} con {person1}, {person2}, y {additionalCount, number} más el {date}",
@@ -3980,7 +3982,7 @@ index 3d019ea36a6dcd7691dafdb9f241c2b15bcd2526..4fc938ac4a331f77234e8056bd8c3c63
    "import_from_json": "Importar desde JSON",
    "import_path": "Importar ruta",
    "in_albums": "En {count, plural, one {# álbum} other {# álbumes}}",
-@@ -1293,7 +1370,7 @@
+@@ -1293,7 +1371,7 @@
    "local_network_sheet_info": "La aplicación se conectará al servidor a través de esta URL cuando utilice la red Wi-Fi especificada",
    "location": "Ubicación",
    "location_permission": "Permiso de ubicación",
@@ -3989,7 +3991,7 @@ index 3d019ea36a6dcd7691dafdb9f241c2b15bcd2526..4fc938ac4a331f77234e8056bd8c3c63
    "location_picker_choose_on_map": "Elegir en el mapa",
    "location_picker_latitude_error": "Introduce una latitud válida",
    "location_picker_latitude_hint": "Introduce tu latitud aquí",
-@@ -1337,7 +1414,7 @@
+@@ -1337,7 +1415,7 @@
    "main_branch_warning": "Está utilizando una versión de desarrollo; ¡le recomendamos encarecidamente que utilice una versión de lanzamiento!",
    "main_menu": "Menú principal",
    "maintenance_action_restore": "Restaurando base de datos",
@@ -3998,7 +4000,7 @@ index 3d019ea36a6dcd7691dafdb9f241c2b15bcd2526..4fc938ac4a331f77234e8056bd8c3c63
    "maintenance_end": "Finalizar el modo de mantenimiento",
    "maintenance_logged_in_as": "Sesión iniciada actualmente como {user}",
    "maintenance_restore_from_backup": "Restaurar desde una copia de seguridad",
-@@ -1362,7 +1439,7 @@
+@@ -1362,7 +1440,7 @@
    "manage_geolocation": "Administrar ubicación",
    "manage_media_access_rationale": "Este permiso se requiere para mover recursos a la papelera correctamente, así como para restaurarlos desde la misma.",
    "manage_media_access_settings": "Abrir configuración",
@@ -4007,7 +4009,7 @@ index 3d019ea36a6dcd7691dafdb9f241c2b15bcd2526..4fc938ac4a331f77234e8056bd8c3c63
    "manage_media_access_title": "Acceso a gestión de archivos multimedia",
    "manage_sharing_with_partners": "Gestionar el uso compartido con miembros",
    "manage_the_app_settings": "Administrar la configuración de la aplicación",
-@@ -1464,8 +1541,8 @@
+@@ -1464,8 +1542,8 @@
    "moved_to_trash": "Movido a la papelera",
    "mute_memories": "Silenciar recuerdos",
    "my_albums": "Mis álbumes",
@@ -4018,7 +4020,7 @@ index 3d019ea36a6dcd7691dafdb9f241c2b15bcd2526..4fc938ac4a331f77234e8056bd8c3c63
    "name": "Nombre",
    "name_or_nickname": "Nombre o apodo",
    "name_required": "El nombre es obligatorio",
-@@ -1528,7 +1605,7 @@
+@@ -1528,7 +1606,7 @@
    "notes": "Notas",
    "nothing_here_yet": "Sin nada aún",
    "notification_backup_reliability": "Activa las notificaciones para mejorar el funcionamiento de las copias de seguridad en segundo plano",
@@ -4027,7 +4029,7 @@ index 3d019ea36a6dcd7691dafdb9f241c2b15bcd2526..4fc938ac4a331f77234e8056bd8c3c63
    "notification_enabled_list_tile_open_button": "Abrir ajustes",
    "notification_enabled_list_tile_title": "Notificaciones activadas",
    "notification_permission_dialog_content": "Para activar las notificaciones, ve a Configuración y selecciona permitir.",
-@@ -1540,9 +1617,9 @@
+@@ -1540,9 +1618,9 @@
    "notifications_setting_description": "Administrar notificaciones",
    "oauth": "OAuth",
    "obtainium_configurator": "Configurador de Obtainium",
@@ -4039,7 +4041,7 @@ index 3d019ea36a6dcd7691dafdb9f241c2b15bcd2526..4fc938ac4a331f77234e8056bd8c3c63
    "ocr_title": "Buscar texto en tus fotos",
    "official_immich_resources": "Recursos oficiales de Immich",
    "offline": "Desconectado",
-@@ -1562,8 +1639,8 @@
+@@ -1562,8 +1640,8 @@
    "open": "Abierto",
    "open_calendar": "Abrir calendario",
    "open_in_browser": "Abrir en el navegador",
@@ -4050,7 +4052,7 @@ index 3d019ea36a6dcd7691dafdb9f241c2b15bcd2526..4fc938ac4a331f77234e8056bd8c3c63
    "open_in_map_view": "Abrir en la vista del mapa",
    "open_in_openstreetmap": "Abrir en OpenStreetMap",
    "open_the_search_filters": "Abre los filtros de búsqueda",
-@@ -1723,7 +1800,7 @@
+@@ -1723,7 +1801,7 @@
    "recent_searches": "Búsquedas recientes",
    "recently_added": "Añadidos recientemente",
    "recently_added_body": "Acceda directamente a todo lo que ha añadido recientemente en una página dedicada.",
@@ -4059,7 +4061,7 @@ index 3d019ea36a6dcd7691dafdb9f241c2b15bcd2526..4fc938ac4a331f77234e8056bd8c3c63
    "recently_added_page_title": "Recién añadidos",
    "recently_added_title": "Añadido recientemente",
    "recently_taken": "Tomadas recientemente",
-@@ -1777,7 +1854,7 @@
+@@ -1777,7 +1855,7 @@
    "reset_sqlite_clear_app_data": "Limpiar datos",
    "reset_sqlite_confirmation": "¿Seguro que quieres borrar los datos de la aplicación? Esto eliminará toda la configuración y cerrará tu sesión.",
    "reset_sqlite_confirmation_note": "Nota: Deberás reiniciar la aplicación después de borrarla.",
@@ -4068,7 +4070,7 @@ index 3d019ea36a6dcd7691dafdb9f241c2b15bcd2526..4fc938ac4a331f77234e8056bd8c3c63
    "reset_sqlite_success": "Restablecer exitosamente la base de datos SQLite",
    "reset_to_default": "Restablecer los valores predeterminados",
    "resolution": "Resolución",
-@@ -2080,7 +2157,7 @@
+@@ -2080,7 +2158,7 @@
    "sync_remote": "Sincronización remota",
    "sync_status": "Estado de la sincronización",
    "sync_status_subtitle": "Ver y gestionar el estado de la sincronización",
@@ -4077,7 +4079,7 @@ index 3d019ea36a6dcd7691dafdb9f241c2b15bcd2526..4fc938ac4a331f77234e8056bd8c3c63
    "system_theme": "Tema del sistema",
    "system_theme_command_description": "Usar el tema del sistema ({value})",
    "tag": "Etiqueta",
-@@ -2195,7 +2272,7 @@
+@@ -2195,7 +2273,7 @@
    "upload_success": "Subida realizada correctamente, actualice la página para ver los nuevos recursos de subida.",
    "upload_to_album_body": "Los usuarios que no utilicen la función de subida manual ya pueden añadir fotos locales directamente a un álbum a medida que las suben, sin necesidad de subirlas primero para luego añadirlas al álbum.",
    "upload_to_album_title": "Subir directamente a un álbum",
@@ -4086,7 +4088,7 @@ index 3d019ea36a6dcd7691dafdb9f241c2b15bcd2526..4fc938ac4a331f77234e8056bd8c3c63
    "uploading": "Subiendo",
    "uploading_media": "Subiendo medios",
    "uploads": "Subidas",
-@@ -2229,7 +2306,7 @@
+@@ -2229,7 +2307,7 @@
    "variables": "Variables",
    "version": "Versión",
    "version_announcement_closing": "Tu amigo, Alex",
@@ -4095,7 +4097,7 @@ index 3d019ea36a6dcd7691dafdb9f241c2b15bcd2526..4fc938ac4a331f77234e8056bd8c3c63
    "version_history": "Historial de versiones",
    "version_history_item": "Instalada {version} el {date}",
    "video": "Vídeo",
-@@ -2261,9 +2338,9 @@
+@@ -2261,9 +2339,9 @@
    "warning": "Advertencia",
    "week": "Semana",
    "welcome": "Bienvenido/a",
