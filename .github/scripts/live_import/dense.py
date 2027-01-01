@@ -148,7 +148,7 @@ def test_pinch(shell, capture, record, out):
     assert present==211, 'The gallery lost thumbnails after the last merge'
 
 
-def retry_cell(shell, capture, record, out, disconnect, reconnect):
+def retry_cell(shell, capture, record, out, disconnect, reconnect, snapshots):
     # Reopen the very same photo under three conditions. Do not rely on
     # a progress indicator: assert the grid and viewer using their pixels.
     def picture(name):
@@ -171,18 +171,23 @@ def retry_cell(shell, capture, record, out, disconnect, reconnect):
         shell('input','tap',x,y)
     top = grid('retry-original')
     disconnect()
-    record('retry-cell 119 TCP forwarding removed')
+    record('retry-cell 119 pause preview responses')
     try:
         tap(top)
-        time.sleep(.75)
+        deadline = time.monotonic() + 8
+        while not snapshots()[0] and time.monotonic() < deadline:
+            time.sleep(.12)
+        held, recovered = snapshots()
+        assert held and not recovered, 'No new viewer preview was interrupted'
+        record(f'retry-cell 119 previews interrupted={held}')
         offline = picture('retry-unplugged')
         assert not find_grid(offline), 'Tap while disconnected stayed in grid'
-        record('retry-cell 119 disconnected viewer pattern rows=' + str(viewer(offline)))
+        record('retry-cell 119 pending viewer pattern rows=' + str(viewer(offline)))
         shell('input','keyevent','4')
         top = grid('retry-back')
     finally:
         reconnect()
-    record('retry-cell 119 forwarding restored, 211/211 visible')
+    record('retry-cell 119 previews available, 211/211 visible')
     for trial in range(2):
         tag='retry-'+str(trial)
         started = time.monotonic()
@@ -190,10 +195,13 @@ def retry_cell(shell, capture, record, out, disconnect, reconnect):
         while time.monotonic() - started < 18:
             png=picture(tag+'-opened')
             score=viewer(png)
-            if score >= 5:
+            if score >= 5 and snapshots()[1] > 0:
                 break
             time.sleep(.2)
         assert score>=5, 'Previously cancelled photo did not load again'
+        assert snapshots()[1] > 0, 'No HTTP 200 delivery of a previously cancelled preview'
+        if not trial:
+            record('retry-cell 119 same preview delivered HTTP 200')
         elapsed=round(1000*(time.monotonic()-started))
         record(f'retry-cell 119 trial {trial+1} visible by {elapsed}ms with {score} wide colour rows')
         shell('input','keyevent','4')

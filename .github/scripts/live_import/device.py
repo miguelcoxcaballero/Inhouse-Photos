@@ -185,7 +185,12 @@ def gallery(tag, started, login=False):
     return False
 
 
-def exercise(port, password):
+def exercise(ready, password):
+    port = ready.read_text()
+    hold = Path(str(ready) + '.hold')
+    trace = Path(str(ready) + '.evidence')
+    def snapshots():
+        return json.loads(trace.read_text())
     assert os.getenv('GITHUB_ACTIONS') == 'true' and os.getenv('ANDROID_SERIAL') == 'emulator-5554'
     assert shell('getprop', 'ro.kernel.qemu') == '1' and re.fullmatch(r'\d+', port)
     adb('reverse', 'tcp:2283', 'tcp:' + port)
@@ -227,8 +232,8 @@ def exercise(port, password):
         assert gallery('reconnected', start('reconnected')), 'No cached gallery after reconnect'
         from dense import test_pinch, retry_cell
         test_pinch(shell, capture, record, OUT)
-        retry_cell(shell, capture, record, OUT, lambda: adb('reverse', '--remove', 'tcp:2283'),
-                   lambda: adb('reverse', 'tcp:2283', 'tcp:' + port))
+        assert snapshots() == [0, 0]
+        retry_cell(shell, capture, record, OUT, hold.touch, lambda: hold.unlink(), snapshots)
         assert shell('pidof', APP) and ('Process: ' + APP + ',') not in shell('logcat', '-b', 'crash', '-d')
     finally:
         adb('reverse', '--remove', 'tcp:2283')

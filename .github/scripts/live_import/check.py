@@ -214,7 +214,7 @@ def main():
                             if ready.is_file() and ready.read_text().isdigit():
                                 break
                             time.sleep(.1)
-                        exercise(ready.read_text(), environment["INHOUSE_DEMO_PASSWORD"])
+                        exercise(ready, environment["INHOUSE_DEMO_PASSWORD"])
                     finally:
                         stats.terminate()
                         query = "select count(*), count(thumbhash) from asset"
