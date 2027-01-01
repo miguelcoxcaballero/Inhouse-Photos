@@ -177,6 +177,9 @@ def exercise(port, password):
         assert gallery('before', time.monotonic(), login=True), 'Could not view the initial library'
         time.sleep(8)
         shell('am', 'force-stop', APP)
+        for label_before in ("baseline1","baseline2","baseline3"):
+            assert gallery(label_before,start(label_before)), 'No cached thumbnails before update'
+            shell('am','force-stop',APP)
         uid = shell('pm', 'list', 'packages', '-U', APP)
         assert 'uid:' in uid and b'Success' in adb('install', '-r', str(ROOT / 'Inhouse-Photos.apk'), timeout=120)
         assert uid == shell('pm', 'list', 'packages', '-U', APP)
@@ -185,6 +188,10 @@ def exercise(port, password):
         record('Upgrade to ' + manifest['version'] + ' retained UID')
         assert gallery('update', start('update')), 'No thumbnails after upgrade'
         assert gallery('reload', start('reload')), 'No thumbnails after process restart'
+        for label_after in ("reload2","reload3"):
+            shell('am','force-stop',APP)
+            assert gallery(label_after,start(label_after)), 'No cached thumbnails on repeated cold start'
+
         shell('am', 'force-stop', APP)
     finally:
         adb('reverse', '--remove', 'tcp:2283')

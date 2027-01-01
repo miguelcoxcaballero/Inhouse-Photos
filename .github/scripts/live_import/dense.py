@@ -123,10 +123,10 @@ def test_pinch(shell, capture, record, out):
                 best=present
                 (out/'dense-settled.png').write_bytes(png)
                 record(f'dense-settled {best}/211 visible after returning in {round(1000*(time.monotonic()-started))}ms')
-            if present>=210:
+            if present==211:
                 break
         time.sleep(.45)
-    if best<210:
+    if best<211:
         shell('input','swipe','820','1680','820','1210','300')
         time.sleep(3)
         shell('input','swipe','820','1210','820','1840','300')
@@ -136,4 +136,13 @@ def test_pinch(shell, capture, record, out):
         (out/'dense-scroll.png').write_bytes(png)
         if group:
             record(f'Remaining after moving: {211-sum(resolved(png,group[0]))}')
-    assert best>=210, 'Some thumbnails remained blank after 35 seconds'
+    assert best==211, 'Some thumbnails remained blank after 35 seconds'
+
+    time.sleep(8)
+    png,_=capture()
+    group=find_grid(png)
+    assert group, 'Grid missing after final merge'
+    (out/'dense-rested.png').write_bytes(png)
+    present=sum(resolved(png,group[0]))
+    record(f'dense-rested {present}/211 visible after eight more seconds')
+    assert present==211, 'The gallery lost thumbnails after the last merge'
