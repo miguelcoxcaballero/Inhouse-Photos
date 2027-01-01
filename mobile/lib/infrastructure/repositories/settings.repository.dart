@@ -21,7 +21,8 @@ class SettingsRepository extends CachedKeyValueRepository<SettingsKey, AppConfig
   }
 
   static Future<SettingsRepository> ensureInitialized(Drift db) async {
-    if (_instance == null) {
+    // A worker isolate can outlive the connection from its previous run.
+    if (!identical(_instance?._db, db)) {
       final instance = SettingsRepository._(db);
       await instance.refresh();
       _instance = instance;

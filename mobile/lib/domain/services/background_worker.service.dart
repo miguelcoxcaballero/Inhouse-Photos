@@ -17,16 +17,12 @@ import 'package:immich_mobile/infrastructure/repositories/logger_db.repository.d
 import 'package:immich_mobile/infrastructure/repositories/settings.repository.dart';
 import 'package:immich_mobile/platform/background_worker_api.g.dart';
 import 'package:immich_mobile/platform/background_worker_lock_api.g.dart';
-import 'package:immich_mobile/providers/api.provider.dart';
 import 'package:immich_mobile/providers/backup/drift_backup.provider.dart';
-import 'package:immich_mobile/providers/infrastructure/album.provider.dart';
-import 'package:immich_mobile/providers/infrastructure/asset.provider.dart';
+import 'package:immich_mobile/providers/infrastructure/cancel.provider.dart';
 import 'package:immich_mobile/providers/infrastructure/db.provider.dart';
 import 'package:immich_mobile/providers/infrastructure/platform.provider.dart';
 import 'package:immich_mobile/providers/infrastructure/sync.provider.dart';
 import 'package:immich_mobile/providers/user.provider.dart';
-import 'package:immich_mobile/repositories/asset_media.repository.dart';
-import 'package:immich_mobile/repositories/permission.repository.dart';
 import 'package:immich_mobile/services/auth.service.dart';
 import 'package:immich_mobile/services/foreground_upload.service.dart';
 import 'package:immich_mobile/services/localization.service.dart';
@@ -72,37 +68,21 @@ class BackgroundWorkerBgService extends BackgroundWorkerFlutterApi {
 
   bool _isCleanedUp = false;
 
-  BackgroundWorkerBgService({required this._drift, required this._driftLogger})
+  BackgroundWorkerBgService({required this._drift, required this._driftLogger, List<Override> overrides = const []})
     : _backgroundHostApi = BackgroundWorkerBgHostApi() {
-    final ref = ProviderContainer(overrides: [driftProvider.overrideWith(driftOverride(_drift))]);
+    // This isolate owns and explicitly closes both databases. A provider
+    // disposal hook must not close the same connection a second time.
+    final ref = ProviderContainer(
+      overrides: [
+        driftProvider.overrideWithValue(_drift),
+        cancellationProvider.overrideWithValue(_cancellationToken),
+        ...overrides,
+      ],
+    );
     _ref = ref;
-    _localSyncService = LocalSyncService(
-      localAlbumRepository: ref.read(localAlbumRepository),
-      localAssetRepository: ref.read(localAssetRepository),
-      nativeSyncApi: ref.read(nativeSyncApiProvider),
-      trashedLocalAssetRepository: ref.read(trashedLocalAssetRepository),
-      assetMediaRepository: ref.read(assetMediaRepositoryProvider),
-      permissionRepository: ref.read(permissionRepositoryProvider),
-      cancellation: _cancellationToken,
-    );
-    _remoteSyncService = SyncStreamService(
-      syncApiRepository: ref.read(syncApiRepositoryProvider),
-      syncStreamRepository: ref.read(syncStreamRepositoryProvider),
-      localAssetRepository: ref.read(localAssetRepository),
-      trashedLocalAssetRepository: ref.read(trashedLocalAssetRepository),
-      assetMediaRepository: ref.read(assetMediaRepositoryProvider),
-      permissionRepository: ref.read(permissionRepositoryProvider),
-      syncMigrationRepository: ref.read(syncMigrationRepositoryProvider),
-      api: ref.read(apiServiceProvider),
-      cancellation: _cancellationToken,
-    );
-    _hashService = HashService(
-      localAlbumRepository: ref.read(localAlbumRepository),
-      localAssetRepository: ref.read(localAssetRepository),
-      nativeSyncApi: ref.read(nativeSyncApiProvider),
-      trashedLocalAssetRepository: ref.read(trashedLocalAssetRepository),
-      cancellation: _cancellationToken,
-    );
+    _localSyncService = ref.read(localSyncServiceProvider);
+    _remoteSyncService = ref.read(syncStreamServiceProvider);
+    _hashService = ref.read(hashServiceProvider);
     BackgroundWorkerFlutterApi.setUp(this);
   }
 
@@ -263,73 +243,64 @@ class BackgroundWorkerBgService extends BackgroundWorkerFlutterApi {
     }
   }
 
-  Future<void> _cleanup() async {
-    await runZonedGuarded(_handleCleanup, (error, stack) {
-      dPrint(() => "Error during background worker cleanup: $error, $stack");
-    });
-  }
+  Future<void>? _closing;
+
+  Future<void> _cleanup() => _closing ??= _handleCleanup();
 
   Future<void> _handleCleanup() async {
-    // If ref is null, it means the service was never initialized properly
-    if (_isCleanedUp || _ref == null) {
+    final ref = _ref;
+    if (_isCleanedUp || ref == null) {
       return;
     }
 
-    try {
-      _isCleanedUp = true;
-      final nativeSyncApi = _ref?.read(nativeSyncApiProvider);
-
-      _logger.info("Cleaning up background worker");
-      if (!_cancellationToken.isCompleted) {
-        _cancellationToken.complete();
-      }
-
-      // Workers share one sqlite connection, so DB teardown must wait until every worker has stopped using it.
-      await Future.wait([if (nativeSyncApi != null) nativeSyncApi.cancelHashing()]);
-      await workerManagerPatch.dispose().catchError((_) async {});
-      await Future.wait([LogService.I.dispose(), Store.dispose()]);
-      await _drift.close();
-      await _driftLogger.close();
-
-      _ref?.dispose();
-      _ref = null;
-    } catch (error, stack) {
-      dPrint(() => 'Failed to cleanup background worker: $error with stack: $stack');
+    _isCleanedUp = true;
+    if (!_cancellationToken.isCompleted) {
+      _cancellationToken.complete();
     }
+
+    // Cancellation may race a disappearing native channel. Keep closing
+    // resources in order, even after one of the platform calls fails.
+    Future<void> finish(String label, FutureOr<void> Function() action) async {
+      try {
+        await action();
+      } catch (error, stack) {
+        dPrint(() => 'Could not close $label: $error with stack: $stack');
+      }
+    }
+
+    await finish('hashing', () => ref.read(nativeSyncApiProvider).cancelHashing());
+    await finish('workers', () => workerManagerPatch.dispose());
+    await Future.wait([finish('logs', () => LogService.I.dispose()), finish('store', () => Store.dispose())]);
+    await finish('library', _drift.close);
+    await finish('log database', _driftLogger.close);
+    await finish('providers', ref.dispose);
+    _ref = null;
   }
 
+  // Report errors to the awaiting worker. A future that fails inside
+  // a guarded child error zone would never complete in the parent zone.
   Future<void> _handleBackup() async {
-    await runZonedGuarded(
-      () async {
-        if (_isCleanedUp) {
-          return;
-        }
+    if (_isCleanedUp) {
+      return;
+    }
 
-        if (!_isBackupEnabled) {
-          _logger.info("Backup is disabled. Skipping backup routine");
-          return;
-        }
+    if (!_isBackupEnabled) {
+      _logger.info("Backup is disabled. Skipping backup routine");
+      return;
+    }
 
-        final currentUser = _ref?.read(currentUserProvider);
-        if (currentUser == null) {
-          _logger.warning("No current user found. Skipping backup from background");
-          return;
-        }
+    final currentUser = _ref?.read(currentUserProvider);
+    if (currentUser == null) {
+      _logger.warning("No current user found. Skipping backup from background");
+      return;
+    }
 
-        if (Platform.isIOS) {
-          return _ref?.read(driftBackupProvider.notifier).startBackupWithURLSession(currentUser.id);
-        }
+    if (Platform.isIOS) {
+      return _ref?.read(driftBackupProvider.notifier).startBackupWithURLSession(currentUser.id);
+    }
 
-        // Keep the same three-upload worker pool used in the foreground. The
-        // shared native OkHttp client supports concurrent requests, and using
-        // one worker here unnecessarily leaves bandwidth idle for large
-        // Android libraries.
-        return _ref?.read(foregroundUploadServiceProvider).uploadCandidates(currentUser.id, _cancellationToken);
-      },
-      (error, stack) {
-        dPrint(() => "Error in backup zone $error, $stack");
-      },
-    );
+    // The foreground pipeline also bounds background transfers.
+    return _ref?.read(foregroundUploadServiceProvider).uploadCandidates(currentUser.id, _cancellationToken);
   }
 
   Future<bool> _syncAssets({Duration? hashTimeout}) async {

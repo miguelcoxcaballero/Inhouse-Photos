@@ -30,9 +30,43 @@ import io.flutter.embedding.engine.FlutterEngine
 class MainActivity : FlutterFragmentActivity() {
   init { android.util.Log.i("IHActivity", "IH_CLOCK " + System.currentTimeMillis() + " activity") }
   private var updateInstaller: UpdateInstaller? = null
-  private val servicesUpdates by lazy { com.inhouse.services.updater.NativeUpdates(applicationContext) }
-  override fun onResume() { super.onResume(); servicesUpdates.onResumed(this) }
-  override fun onPause() { servicesUpdates.onPaused(this); super.onPause() }
+  // Debug and PR builds have their own package name, key and version
+  // sequence. A signed Photos update can only replace the installed app.
+  private val servicesUpdates by lazy {
+    if (packageName == "com.inhousesoftware.photos") {
+      com.inhouse.services.updater.NativeUpdates(applicationContext)
+    } else {
+      null
+    }
+  }
+
+  private val browserStartup = PhotoResume(
+    { ready ->
+      if (BuildConfig.QA_BASELINE) {
+        ready(true)
+      } else {
+        android.util.Log.i("IHActivity", "IH_CLOCK " + System.currentTimeMillis() + " async")
+        preparePhotoWebView(applicationContext, ready)
+      }
+    },
+    {
+      android.util.Log.i("IHActivity", "IH_CLOCK " + System.currentTimeMillis() + " ready")
+      servicesUpdates?.onResumed(this)
+      android.util.Log.i("IHActivity", "IH_CLOCK " + System.currentTimeMillis() + " checked")
+    },
+  )
+
+  override fun onResume() {
+    super.onResume()
+    android.util.Log.i("IHActivity", "IH_CLOCK " + System.currentTimeMillis() + " resumed")
+    if (servicesUpdates != null) browserStartup.resume()
+  }
+
+  override fun onPause() {
+    browserStartup.pause()
+    servicesUpdates?.onPaused(this)
+    super.onPause()
+  }
 
   override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
     android.util.Log.i("IHActivity", "IH_CLOCK " + System.currentTimeMillis() + " engine")
@@ -47,7 +81,8 @@ class MainActivity : FlutterFragmentActivity() {
   }
 
   override fun onDestroy() {
-    servicesUpdates.onDestroyed(this)
+    browserStartup.destroy()
+    servicesUpdates?.onDestroyed(this)
     updateInstaller?.dispose()
     updateInstaller = null
     super.onDestroy()
