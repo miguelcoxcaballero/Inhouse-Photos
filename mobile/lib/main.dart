@@ -363,10 +363,8 @@ class ImmichAppState extends ConsumerState<ImmichApp> with WidgetsBindingObserve
             child: Platform.isAndroid ? child! : RequiredUpdateGate(child: child!),
           ),
         ),
-        routerConfig: router.config(
-          // Redirects can briefly leave AutoRoute without a page. Its default
-          // is an empty surface, even after we have already drawn the grid.
-          placeholder: (_) => const LaunchPlaceholder(),
+        routerConfig: photoRouterConfig(
+          router,
           deepLinkBuilder: _deepLinkBuilder,
           navigatorObservers: () => [AppNavigationObserver(ref: ref)],
         ),
@@ -374,6 +372,18 @@ class ImmichAppState extends ConsumerState<ImmichApp> with WidgetsBindingObserve
     );
   }
 }
+
+/// Keep the same private first frame while the initial deep link resolves.
+/// AutoRoute otherwise fills the window with the theme's empty surface.
+RouterConfig<UrlState> photoRouterConfig(
+  RootStackRouter router, {
+  required DeepLinkBuilder deepLinkBuilder,
+  required NavigatorObserversBuilder navigatorObservers,
+}) => router.config(
+  placeholder: (_) => const LaunchPlaceholder(),
+  deepLinkBuilder: deepLinkBuilder,
+  navigatorObservers: navigatorObservers,
+);
 
 class MainWidget extends StatelessWidget {
   const MainWidget({super.key});
