@@ -108,7 +108,8 @@ Future<Widget> _startApp() async {
     WidgetsBinding.instance.endOfFrame.then<void>((_) async {
       startupEvent('firstpaint');
     initializeTimeZones();
-      await Future.wait([initializeDateFormatting(), DynamicTheme.fetchSystemPalette()]);
+      startupEvent('zones');
+      await Future.wait([initializeDateFormatting().then((_)=>startupEvent('intl')), DynamicTheme.fetchSystemPalette().then((_)=>startupEvent('palette'))]);
     startupEvent('theme');
     }),
     workerManagerPatch.init(dynamicSpawning: true, isolatesCount: max(Platform.numberOfProcessors - 1, 5)),
@@ -348,8 +349,10 @@ class ImmichAppState extends ConsumerState<ImmichApp> with WidgetsBindingObserve
 
   @override
   Widget build(BuildContext context) {
+    startupEvent('startpreset');
     final router = ref.watch(appRouterProvider);
     final immichTheme = ref.watch(immichThemeProvider);
+    startupEvent('preset');
 
     return ProviderScope(
       overrides: [localeProvider.overrideWithValue(context.locale)],
@@ -407,6 +410,7 @@ class MainWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    startupEvent('localize');
     return EasyLocalization(
       supportedLocales: locales.values.toList(),
       path: translationsPath,

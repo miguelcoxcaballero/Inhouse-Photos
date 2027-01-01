@@ -46,5 +46,5 @@ abis="$(adb shell getprop ro.product.cpu.abilist | tr -d '\r')"
 echo "Device ABIs: $abis"
 [[ "$abis" == *arm64-v8a* ]]
 bash .github/scripts/live_import/pinch/install.sh
-adb install mobile/build/app/outputs/flutter-apk/app-release.apk
+adb install "$RUNNER_TEMP/first.apk"
 python3 .github/scripts/live_import/check.py --batch --device

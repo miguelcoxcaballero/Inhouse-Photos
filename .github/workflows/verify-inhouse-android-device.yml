@@ -13,11 +13,12 @@ concurrency:
 jobs:
   gallery:
     runs-on: ubuntu-24.04
-    timeout-minutes: 55
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+          fetch-depth: 2
       - uses: actions/setup-java@03ad4de0992f5dab5e18fcb136590ce7c4a0ac95
         with:
           distribution: zulu
@@ -49,11 +50,25 @@ jobs:
           dart run build_runner build --delete-conflicting-outputs
           dart run easy_localization:generate -S ../i18n
           dart run bin/generate_keys.dart
-      - name: Build a local emulator preview
-        working-directory: mobile
+      - name: Prepare the same instrumented client with its original color themes
         run: |
-          test ! -e android/key.jks
+          set -euo pipefail
+          test ! -e mobile/android/key.jks
+          for p in mobile/lib/theme/{color_scheme,dynamic_theme}.dart mobile/lib/providers/theme.provider.dart; do
+            git show HEAD^:"$p" > "$p"
+          done
+          cd mobile
           flutter build apk --release --target-platform android-x64 --build-number 7171 --build-name 3.1.113 --no-pub
+          cp build/app/outputs/flutter-apk/app-release.apk "$RUNNER_TEMP/first.apk"
+      - name: Build the same test app with only the selected preset
+        run: |
+          set -euo pipefail
+          git restore --source=HEAD --worktree -- mobile/lib/theme/{color_scheme,dynamic_theme}.dart mobile/lib/providers/theme.provider.dart
+          git diff --exit-code -- mobile/lib
+          cd mobile
+          flutter build apk --release --target-platform android-x64 --build-number 7171 --build-name 3.1.113 --no-pub
+          cp build/app/outputs/flutter-apk/app-release.apk "$RUNNER_TEMP/second.apk"
+          ! cmp --silent "$RUNNER_TEMP/first.apk" "$RUNNER_TEMP/second.apk"
           df -h "$RUNNER_TEMP"
       - name: Generate video and photo fixtures with the system FFmpeg package
         run: |

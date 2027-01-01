@@ -141,6 +141,7 @@ startupEvent('thumb');
     final imageStreamListener = _imageStreamListener = ImageStreamListener(
       (ImageInfo imageInfo, bool synchronousCall) {
     startupEvent('sharp');
+    WidgetsBinding.instance.addPostFrameCallback((_)=>startupEvent('shown'));
         _stopListeningToThumbhashStream();
         if (!mounted) {
           imageInfo.dispose();

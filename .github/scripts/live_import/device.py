@@ -146,7 +146,13 @@ def gallery(tag, started, login=False):
             events = re.findall(r'IH_CLOCK ([0-9]{13}) ([a-z]+)',shell('logcat','-d','-v','brief','-s','flutter:I','IHActivity:I'))
             if events:
                 first=min(int(t) for t,_ in events)
-                record('STAGES '+tag+' '+' '.join(key+'='+str(int(t)-first) for t,key in events[:35]))
+                times = {}
+                for t,key in events:
+                    if key not in times:
+                        times[key]=int(t)-first
+                record('STAGES '+tag+' '+' '.join(key+'='+str(t) for key,t in times.items()))
+                if not login and not tag.startswith('switch'):
+                    assert all(k in times for k in ('activity','preset','startpreset','load','sharp','shown')), 'Missing cold launch event'
             assert shell('pidof', APP) and ('Process: ' + APP + ',') not in shell('logcat', '-b', 'crash', '-d')
             return True
         if (login and checks % 2 == 0) or checks % 10 == 0:
@@ -182,11 +188,23 @@ def exercise(port, password):
         assert gallery('before', time.monotonic(), login=True), 'Could not view the initial library'
         time.sleep(8)
         shell('am', 'force-stop', APP)
-        for i in range(1,4):
+        import hashlib
+        uid = shell('pm', 'list', 'packages', '-U', APP)
+        assert 'uid:' in uid
+        # Interleave blocks to reduce the impact of a changing runner load.
+        for block, variant in enumerate(('first','second','first','second')):
+            file = Path(os.environ['RUNNER_TEMP']) / (variant+'.apk')
+            if block:
+                assert b'Success' in adb('install','-r',str(file),timeout=120)
+                assert uid == shell('pm','list','packages','-U',APP)
+            installed = shell('pm','path',APP).strip().split('package:',1)[1]
+            assert installed.startswith('/data/app/') and installed.endswith('/base.apk')
+            assert shell('sha256sum',installed).split()[0] == hashlib.sha256(file.read_bytes()).hexdigest()
+            for i in range(4):
+                shell('am','force-stop',APP)
+                tag=('switch' if not i else 'run')+str(block)+variant+str(i)
+                assert gallery(tag,start(tag)), 'No thumbnails after process restart'
             shell('am','force-stop',APP)
-            tag='reload'+str(i)
-            assert gallery(tag,start(tag)), 'No thumbnails after process restart'
-        shell('am', 'force-stop', APP)
     finally:
         adb('reverse', '--remove', 'tcp:2283')
     record('PC disconnected')
