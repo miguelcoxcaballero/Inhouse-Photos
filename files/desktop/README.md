@@ -23,6 +23,16 @@ phone. The page supports expiry and cancellation. Manual address-and-password
 connection remains available under a secondary disclosure. New-server setup
 stores its already-verified admin session for this flow when possible.
 
+## Manager 3.1.118
+
+For a new Google [Takeout export](GOOGLE.md), Drive for desktop and the
+optional read-only Drive connection track delayed ZIP parts from the same
+export. Originals with dates are saved first. The first new original missing
+its companion file can wait up to 15 minutes. Confirm a complete set to skip
+that wait. The result window can watch for further deliveries for one hour.
+Closing it releases the watch and temporary downloads. Files selected in the
+browser remain limited to the exact set the user confirmed.
+
 ## Manager 3.1.117
 
 The [Google import guide](GOOGLE.md) covers browser, Drive and offline ZIP

@@ -112,8 +112,16 @@ namespace InhousePhotos {
     Assert(!PublicDownloads.KnownTemplate("mark.svg",new byte[]{255}),"invalid text is preserved");
     Assert(!PublicDownloads.KnownTemplate("index.html",new byte[65537]),"cannot inspect oversized custom pages");
     Assert(!PublicDownloads.KnownTemplate(".env",restored),"cannot recognise private paths");
+    var installed=PublicDownloads.ParseCatalogue(Encoding.UTF8.GetString(bundle["download-catalogue.js"]));
     foreach(var template in new[]{"index.html","vincular.html","servidor/index.html","photos.js"}) {
-      var text=Encoding.UTF8.GetString(bundle[template]).Replace("3.1.116","3.1.119").Replace("3.1.112","3.1.120");
+      var currentText=Encoding.UTF8.GetString(bundle[template]);
+      var text=currentText;
+      if(template.EndsWith(".html")) {
+        // Only the two generated desktop and Android values may change.
+        // Leave the iOS link and all custom page content untouched.
+        text=text.Replace(installed.windows.Version,"3.1.991").Replace(installed.android.version,"3.1.992");
+        Assert(text!=currentText,"exercise fallback after the active release number changes");
+      }
       Assert(PublicDownloads.KnownTemplate(template,Encoding.UTF8.GetBytes(text)),"recognise updated stock page after loss of local records: "+template);
       Assert(!PublicDownloads.KnownTemplate(template,Encoding.UTF8.GetBytes(text+" ")),"protect custom text on "+template);
       if(template.EndsWith(".html"))

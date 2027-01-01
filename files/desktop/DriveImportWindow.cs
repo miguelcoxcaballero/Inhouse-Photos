@@ -1,6 +1,7 @@
 using System;
 using System.Globalization;
 using System.IO;
+using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
@@ -212,13 +213,15 @@ namespace InhousePhotos {
             }
             Busy("Ordenando tus fotos…");
             using(var photos=await Task.Run(()=>Takeout.Scan(paths,token,n=>Progress(n,0,"Leyendo fechas y álbumes"),true),token)) {
-              if(!await SaveFromDrive(library,photos,endpoint,token,transfer,more)) {
+              if(!await SaveFromDrive(library,photos,endpoint,token,transfer,more,true)) {
                 Busy("Comprobando los ZIP nuevos…");continue;
               }
             }
             Busy("Comprobando la copia…");
-            if(await more())continue;
-            DriveResult(paths.Length);
+            if(await more()||await FollowDriveParts(paths.Length,more,token)) {
+              Busy("Comprobando los ZIP nuevos…");
+              continue;
+            }
             return;
           }
           throw new StopImport("La copia aún no está disponible. Vuelve a buscarla cuando Google te avise.");
@@ -269,7 +272,7 @@ namespace InhousePhotos {
       });
     }
 
-    async Task<DriveBatch> PickExport(GooglePhotos drive,CancellationToken token) {
+    async Task<DriveBatch> PickExport(GooglePhotos drive,Action follow,CancellationToken token) {
       Busy("Buscando la última copia en Google Drive…");
       var existing=await drive.LatestTakeout(token);
       if(existing!=null) {
@@ -279,6 +282,7 @@ namespace InhousePhotos {
           ". Comprueba el número de ZIP en el correo de Google.":". Todavía faltan partes de la copia."),
           existing.Complete?"Importar":"Esperar", "Crear otra copia",token)) {
           if(existing.Complete)return existing;
+          follow();
           return await WaitForDrive(drive,existing,token,true);
         }
       }
@@ -286,6 +290,7 @@ namespace InhousePhotos {
         "Abrir Google Takeout",null,token);
       token.ThrowIfCancellationRequested();
       Open(GooglePhotos.TakeoutUrl);
+      follow();
       return await WaitForDrive(drive,existing,token);
     }
 
@@ -325,20 +330,81 @@ namespace InhousePhotos {
     }
 
     async Task<bool> SaveFromDrive(ImmichImports library,Takeout photos,string endpoint,CancellationToken token,
-        ImmichImports.DriveTransfer transfer,Func<Task<bool>> more) {
+        ImmichImports.DriveTransfer transfer,Func<Task<bool>> more,bool automatic=false) {
       if(photos.Photos.Count==0&&await more())return false;
+      if(automatic&&photos.Photos.Count==0&&photos.HasPhotoSidecars) {
+        // A part can contain only the JSON companions of files which are
+        // still in transit. Reopen all parts together once those files arrive.
+        Busy("Ya tenemos las fechas. Esperando las fotos de Google…");
+        if(await DriveArrival.WaitForExtra(more,token,true))return false;
+        throw new StopImport("Han llegado los datos, pero faltan las fotos. Comprueba los ZIP de Takeout.");
+      }
       if(photos.Photos.Count==0)throw new StopImport("La copia no incluye Google Fotos. Selecciona Google Fotos en Takeout.");
-      // An export can take days. Recheck both the local installation and the
-      // account before sending a single byte to the library.
-      await PairingClient.VerifyLibrary(prefs,endpoint);
-      await library.VerifyAccount(token);
-      Busy("Guardando en este PC…");
-      report=new ImportReport();
-      return await Task.Run(()=>library.FromTakeout(photos,report,(n,name)=>Progress(n,photos.Photos.Count,name),token,transfer,more),token);
+      bool canWait=automatic;
+      while(true) {
+        // An export can take days. Verify both the local installation and
+        // the account again after each pause before sending any bytes.
+        await PairingClient.VerifyLibrary(prefs,endpoint);
+        await library.VerifyAccount(token);
+        Busy("Guardando en este PC…");
+        report=new ImportReport();
+        bool unpaired=false;
+        Action pause=canWait?(Action)(()=>unpaired=true):null;
+        var done=await Task.Run(()=>library.FromTakeout(photos,report,(n,name)=>Progress(n,photos.Photos.Count,name),
+          token,transfer,more,pause),token);
+        if(!unpaired)return done;
+        if(await WaitForDates(more,token))return false;
+        canWait=false;
+      }
     }
-    void DriveResult(int count) {
-      Result(report.Failures==0?"Importación terminada":"Importación con incidencias",
-        ZipCount(count)+" de Takeout. Comprueba el total en el correo de Google.");
+
+    async Task<bool> WaitForDates(Func<Task<bool>> more,CancellationToken token) {
+      // Originals with a known sidecar have already been saved. A user who
+      // knows all ZIPs are present can skip just this wait, never validation.
+      using(var waiting=CancellationTokenSource.CreateLinkedTokenSource(token)) {
+        Busy("Esperando las fechas y ubicaciones de Google…");
+        status.Text="Continuaremos a las "+DateTime.Now.AddMinutes(15).ToShortTimeString()+".";
+        var skip=Choice(body,"Ya están todos los ZIP",()=>waiting.Cancel(),"Secondary");
+        try {
+          if(await DriveArrival.WaitForExtra(more,waiting.Token,true))return true;
+        } catch(OperationCanceledException) when(waiting.IsCancellationRequested&&!token.IsCancellationRequested) {
+          // A click can coincide with Drive returning a new revision.
+        } finally {skip.IsEnabled=false;}
+      }
+      token.ThrowIfCancellationRequested();
+      return await more();
+    }
+    void DriveSaved(int count) {
+      var until=preview?"19:30":DateTime.Now.AddHours(1).ToShortTimeString();
+      SavedPhotos(ZipCount(count)+". Con la ventana abierta, buscaremos más hasta las "+until+".",true);
+    }
+
+    // Only automatic Drive exports opt into this. Never watch the browser's
+    // Downloads folder after the user has approved an explicit ZIP count.
+    async Task<bool> FollowDriveParts(int count,Func<Task<bool>> more,CancellationToken token) {
+      token.ThrowIfCancellationRequested();
+      if(!HasSavedPhotos) {
+        DriveResult(count);
+        return false;
+      }
+      checkingRemainingParts=true;
+      try {
+        DriveSaved(count);
+        if(await DriveArrival.WaitForExtra(more,token))return true;
+        DriveResult(count,false);
+        return false;
+      } catch(Exception error) when(error is IOException||error is HttpRequestException||
+        error is UnauthorizedAccessException||error is OperationCanceledException||error is TimeoutException) {
+        token.ThrowIfCancellationRequested();
+        SavedPhotos("No se pudo seguir comprobando Drive. Revisa el total de ZIP en el correo de Google.");
+        return false;
+      } finally {checkingRemainingParts=false;}
+    }
+
+    void DriveResult(int count,bool notify=true) {
+      string detail=ZipCount(count)+" de Takeout. Comprueba el total en el correo de Google.";
+      if(HasSavedPhotos)SavedPhotos(detail,false,notify);
+      else Result(report.Failures==0?"Importación terminada":"Importación con incidencias",detail,notify);
     }
 
     async void StartDrive() {
@@ -352,7 +418,8 @@ namespace InhousePhotos {
             await library.VerifyAccount(token);
             try {
               await Task.Run(()=>new GoogleLogin(config,drive,Open).Run(token),token);
-              var batch=await PickExport(drive,token);
+              bool automatic=false;
+              var batch=await PickExport(drive,()=>automatic=true,token);
               token.ThrowIfCancellationRequested();
               var disk=new DriveInfo(Path.GetPathRoot(folder));
               var transfer=new ImmichImports.DriveTransfer(library);
@@ -368,18 +435,19 @@ namespace InhousePhotos {
                   DriveBatch extra=null;
                   Func<Task<bool>> more=async ()=>{
                     var fresh=await drive.LatestTakeout(token).ConfigureAwait(false);
-                    if(batch.Matches(fresh))return false;
-                    if(fresh==null||!fresh.Includes(batch))
-                      throw new StopImport("La copia ha cambiado. Comprueba los ZIP en Drive.");
+                    if(!batch.HasMore(fresh))return false;
                     extra=fresh;
                     return true;
                   };
                   Busy("Ordenando tus fotos…");
                   using(var photos=await Task.Run(()=>Takeout.FromDrive(copies.Parts,token,n=>Progress(n,0,"Leyendo fechas y álbumes")),token)) {
-                    await SaveFromDrive(library,photos,endpoint,token,transfer,more);
+                    await SaveFromDrive(library,photos,endpoint,token,transfer,more,automatic);
                   }
                   Busy("Comprobando la copia…");
-                  if(extra==null&&!await more()) {DriveResult(batch.Files.Length);return;}
+                  if(extra==null&&!await more()) {
+                    if(!automatic) {DriveResult(batch.Files.Length);return;}
+                    if(!await FollowDriveParts(batch.Files.Length,more,token))return;
+                  }
                   batch=await WaitForDrive(drive,extra,token,true);
                 }
               }
