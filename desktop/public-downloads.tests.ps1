@@ -113,7 +113,9 @@ namespace InhousePhotos {
     Assert(!PublicDownloads.KnownTemplate("index.html",new byte[65537]),"cannot inspect oversized custom pages");
     Assert(!PublicDownloads.KnownTemplate(".env",restored),"cannot recognise private paths");
     foreach(var template in new[]{"index.html","vincular.html","servidor/index.html","photos.js"}) {
-      var text=Encoding.UTF8.GetString(bundle[template]).Replace("3.1.116","3.1.119").Replace("3.1.112","3.1.120");
+      var currentText=Encoding.UTF8.GetString(bundle[template]);
+      var text=template.EndsWith(".html")?System.Text.RegularExpressions.Regex.Replace(currentText,@"3\.1\.\d+","3.1.991"):currentText;
+      if(template.EndsWith(".html"))Assert(text!=currentText,"exercise fallback after the active release number changes");
       Assert(PublicDownloads.KnownTemplate(template,Encoding.UTF8.GetBytes(text)),"recognise updated stock page after loss of local records: "+template);
       Assert(!PublicDownloads.KnownTemplate(template,Encoding.UTF8.GetBytes(text+" ")),"protect custom text on "+template);
       if(template.EndsWith(".html"))

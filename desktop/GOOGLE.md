@@ -18,7 +18,9 @@ Fotos solo detecta las nuevas partes de Takeout en Descargas y te pide confirmac
 
 Necesitas espacio en Drive y en el PC. [Consulta tus exportaciones](https://takeout.google.com/manage) si la copia tarda en llegar. Fotos espera hasta siete días o hasta que cierres la ventana.
 
-Si Google divide la copia en varios ZIP, compara el total con el del correo. Si llega una parte más tarde, pulsa **Usar una copia anterior**. Fotos omite los originales ya guardados en la biblioteca local y respeta la papelera.
+Compara el número de ZIP con el del correo de Google. Si coincide, puedes pulsar **Ya están todos los ZIP** cuando aparezca. Si faltan partes, deja la ventana abierta. Fotos espera hasta 15 minutos para reunir las fotos y sus datos. Tras guardar las fotos, busca más partes de esa exportación durante una hora. Cerrar la ventana detiene la búsqueda.
+
+Si llega otra parte más tarde, pulsa **Usar una copia anterior**. Fotos omite los originales ya guardados, conserva sus datos y respeta la papelera. Si la fecha llega después de guardarse el original, aparece un aviso y se mantiene la fecha del PC.
 
 ## Conexión directa
 

@@ -89,6 +89,7 @@ namespace InhousePhotos {
     readonly Button cancel=Ui.Button("Cancelar");
     readonly bool preview;
     CancellationTokenSource operation;
+    bool checkingRemainingParts,closeAfterCheck;
     PairingSession account;
     DesktopClient config;
     Takeout index;
@@ -106,7 +107,14 @@ namespace InhousePhotos {
       AutomationProperties.SetLiveSetting(status,AutomationLiveSetting.Polite);
       AutomationProperties.SetName(meter,"Progreso de la importación");
       cancel.Click+=(s,e)=>Stop();
-      Closing+=(s,e)=>{if(operation!=null){e.Cancel=true;Stop();}};
+      Closing+=(s,e)=>{
+        if(operation==null)return;
+        e.Cancel=true;
+        // The photos already arrived. Stop this optional observation and
+        // close in one click, after the temporary archives have been released.
+        if(checkingRemainingParts)closeAfterCheck=true;
+        Stop();
+      };
       Closed+=(s,e)=>ReleaseFiles();
       if(sample) {
         account=new PairingSession{UserEmail="Mi biblioteca"};
@@ -117,6 +125,7 @@ namespace InhousePhotos {
         else if(sampleStep=="mounted")MountedDriveGuide(null,@"G:\Mi unidad");
         else if(sampleStep=="drivepc")MountedDriveGuide();
         else if(sampleStep=="waiting")WaitingForGoogle();
+        else if(sampleStep=="watch"){report=new ImportReport{Imported=210,Albums=3};DriveSaved(3);}
         else if(sampleStep=="inbox")BrowserControls(()=>{},()=>{});
         else if(sampleStep=="inboxready")ShowBrowserOffer(BrowserControls(()=>{},()=>{}),3);
         else if(takeoutGuide)TakeoutGuide();else Sources();
@@ -324,9 +333,9 @@ namespace InhousePhotos {
         status.Text=(total>0?completed+" de "+total:completed+" elementos")+" · "+detail;
       });
     }
-    void Result(string headline,string message) {
+    void Result(string headline,string message,bool notify=true) {
       ReleaseFiles();Heading(headline,message);
-      if(!preview&&Owner is ServerWindow&&WindowState==WindowState.Minimized) {
+      if(notify&&!preview&&Owner is ServerWindow&&WindowState==WindowState.Minimized) {
         // Only a generic outcome goes in the Windows notification. Never
         // expose file or account names on the lock screen.
         ((ServerWindow)Owner).ImportNotice(headline);
@@ -339,11 +348,15 @@ namespace InhousePhotos {
       }
       Choice(buttonRow,"Cerrar",Close,"Link");
     }
-    async Task Run(string heading,Func<CancellationToken,Task> work) {
-      if(operation!=null||preview)return;
+    Task Run(string heading,Func<CancellationToken,Task> work) {
+      if(operation!=null||preview)return Task.CompletedTask;
+      return RunImport(heading,work);
+    }
+    async Task RunImport(string heading,Func<CancellationToken,Task> work) {
       operation=new CancellationTokenSource();
       Busy(heading);
       try {await work(operation.Token);}
+      catch(OperationCanceledException) when(closeAfterCheck&&operation.IsCancellationRequested){}
       catch(ImportSignInRequired){account=null;Login("La sesión anterior ha caducado. Vuelve a entrar para continuar.");}
       catch(OperationCanceledException){Result("Importación detenida",operation.IsCancellationRequested?"Las fotos ya copiadas se conservan. Puedes volver a importar el mismo lote.":"Se ha interrumpido la conexión o se ha cancelado el acceso.");}
       catch(InvalidDataException){Result("No se pudo leer la exportación","Comprueba que todos los archivos ZIP se hayan descargado por completo.");}
@@ -352,7 +365,10 @@ namespace InhousePhotos {
         Result("No se pudo terminar",ex.Message);
       }
       catch {Result("No se pudo terminar","Comprueba los permisos, la conexión y el espacio libre. Puedes reintentar sin duplicar originales.");}
-      finally {operation.Dispose();operation=null;}
+      finally {
+        operation.Dispose();operation=null;
+        if(closeAfterCheck)_=Dispatcher.BeginInvoke(new Action(Close));
+      }
     }
     void PickZip() {
       var dialog=new OpenFileDialog{Multiselect=true,Title="Elige todas las partes de Google Takeout",Filter="Exportaciones de Google Takeout (*.zip)|*.zip",CheckFileExists=true};
