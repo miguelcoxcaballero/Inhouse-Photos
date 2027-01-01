@@ -67,7 +67,11 @@ function check_launch() {
   adb exec-out screencap -p > "$output/$name-launch.png"
   sleep .5
   adb exec-out screencap -p > "$output/$name-middle.png"
-  sleep 10
+  sleep .4
+  adb exec-out screencap -p > "$output/$name-localized.png"
+  sleep .5
+  adb exec-out screencap -p > "$output/$name-routed.png"
+  sleep 8
   adb exec-out screencap -p > "$output/$name-visible.png"
   adb logcat -b crash -d > "$output/$name-crashes.txt"
   if grep -Fq "Process: $app," "$output/$name-crashes.txt"; then
@@ -76,16 +80,19 @@ function check_launch() {
   fi
   adb shell pidof "$app"
   adb shell am force-stop "$app"
-  java .github/scripts/CheckLaunch.java "$output/$name-launch.png" "$output/$name-middle.png" "$output/$name-visible.png"
+  java .github/scripts/CheckLaunch.java "$output/$name-launch.png" "$output/$name-middle.png" \
+    "$output/$name-localized.png" "$output/$name-routed.png" "$output/$name-visible.png" || launch_failed=1
 }
 
 # Inspect the actual edited APK before it is sent to release signing.
-(cd mobile && flutter build apk --debug --target-platform android-x64 --no-pub)
+(cd mobile && flutter build apk --debug --target-platform android-x64 --build-number=7171 --build-name=3.1.113 --no-pub)
 adb install mobile/build/app/outputs/flutter-apk/app-debug.apk
 app=com.inhousesoftware.photos.debug
+launch_failed=0
 for n in 1 2 3 4; do
   check_launch "preview-$n" x64
 done
+test "$launch_failed" -eq 0
 
 cd mobile
 for scenario in dense_grid_flicker dense_grid_scrollback dense_grid_perf; do

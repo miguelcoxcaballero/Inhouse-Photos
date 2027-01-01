@@ -45,41 +45,44 @@ class BootstrapErrorWidget extends StatelessWidget {
       fallbackLocale: locales.values.first,
       assetLoader: const CodegenLoader(),
       child: Builder(
-        builder: (lCtx) => MaterialApp(
-          title: 'Inhouse Photos',
-          debugShowCheckedModeBanner: true,
-          localizationsDelegates: lCtx.localizationDelegates,
-          supportedLocales: lCtx.supportedLocales,
-          locale: lCtx.locale,
-          themeMode: ThemeMode.system,
-          darkTheme: getThemeData(colorScheme: immichTheme.dark, locale: lCtx.locale),
-          theme: getThemeData(colorScheme: immichTheme.light, locale: lCtx.locale),
-          home: Builder(
-            builder: (ctx) => Scaffold(
-              body: Column(
-                children: [
-                  const SafeArea(
-                    bottom: false,
-                    child: Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [ImmichLogo(size: 48), SizedBox(width: 12), ImmichTitleText(fontSize: 24)],
+        builder: (lCtx) => LaunchHandoff(
+          child: MaterialApp(
+            builder: LaunchHandoff.localized,
+            title: 'Inhouse Photos',
+            debugShowCheckedModeBanner: true,
+            localizationsDelegates: lCtx.localizationDelegates,
+            supportedLocales: lCtx.supportedLocales,
+            locale: lCtx.locale,
+            themeMode: ThemeMode.system,
+            darkTheme: getThemeData(colorScheme: immichTheme.dark, locale: lCtx.locale),
+            theme: getThemeData(colorScheme: immichTheme.light, locale: lCtx.locale),
+            home: Builder(
+              builder: (ctx) => Scaffold(
+                body: Column(
+                  children: [
+                    const SafeArea(
+                      bottom: false,
+                      child: Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [ImmichLogo(size: 48), SizedBox(width: 12), ImmichTitleText(fontSize: 24)],
+                        ),
                       ),
                     ),
-                  ),
-                  Expanded(
-                    child: SingleChildScrollView(
-                      padding: const EdgeInsets.all(16),
-                      child: _ErrorCard(error: error, stack: stack),
+                    Expanded(
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.all(16),
+                        child: _ErrorCard(error: error, stack: stack),
+                      ),
                     ),
-                  ),
-                  const Divider(height: 1),
-                  const SafeArea(
-                    top: false,
-                    child: Padding(padding: EdgeInsets.fromLTRB(24, 16, 24, 16), child: _BottomPanel()),
-                  ),
-                ],
+                    const Divider(height: 1),
+                    const SafeArea(
+                      top: false,
+                      child: Padding(padding: EdgeInsets.fromLTRB(24, 16, 24, 16), child: _BottomPanel()),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

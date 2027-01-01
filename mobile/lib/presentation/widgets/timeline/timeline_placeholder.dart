@@ -25,6 +25,51 @@ class LaunchPlaceholder extends StatelessWidget {
   }
 }
 
+/// MaterialApp builds a zero-size Localizations widget while asynchronous
+/// delegates load. Flutter can only defer the very first frame, which Fotos
+/// has already painted while opening the database. Keep that surface in place
+/// until the localized builder has actually submitted a frame.
+class LaunchHandoff extends StatefulWidget {
+  const LaunchHandoff({super.key, required this.child});
+
+  final Widget child;
+
+  static Widget localized(BuildContext context, Widget? child) {
+    if (child == null) {
+      return const LaunchPlaceholder();
+    }
+    context.findAncestorStateOfType<_LaunchHandoffState>()?._onLocalized();
+    return child;
+  }
+
+  @override
+  State<LaunchHandoff> createState() => _LaunchHandoffState();
+}
+
+class _LaunchHandoffState extends State<LaunchHandoff> {
+  bool _waiting = true;
+  bool _scheduled = false;
+
+  void _onLocalized() {
+    if (_scheduled) {
+      return;
+    }
+    _scheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        setState(() => _waiting = false);
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    textDirection: TextDirection.ltr,
+    fit: StackFit.expand,
+    children: [if (_waiting) const LaunchPlaceholder(), widget.child],
+  );
+}
+
 class TimelinePlaceholder extends StatelessWidget {
   const TimelinePlaceholder({super.key});
 
