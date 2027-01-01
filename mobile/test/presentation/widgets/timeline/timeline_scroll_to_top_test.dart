@@ -15,6 +15,7 @@ import 'package:immich_mobile/providers/infrastructure/settings.provider.dart';
 import 'package:immich_mobile/providers/infrastructure/timeline.provider.dart';
 
 import '../../../fixtures/asset.stub.dart';
+import '../../../test_utils/gallery_downloads.dart';
 
 void main() {
   testWidgets('status bar tap only scrolls the timeline when it is the visible page', (tester) async {
@@ -60,6 +61,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          emptyDownloads(),
           timelineServiceProvider.overrideWithValue(service),
           appConfigProvider.overrideWithValue(const AppConfig()),
         ],

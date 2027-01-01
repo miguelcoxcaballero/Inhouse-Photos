@@ -13,6 +13,9 @@ import 'package:immich_mobile/utils/image_url_builder.dart';
 final downloadRepositoryProvider = Provider((ref) => DownloadRepository());
 
 class DownloadRepository {
+  // On Android the motion video is already part of the original file.
+  final bool usesPairedLivePhotos = !Platform.isAndroid;
+
   static final _downloader = FileDownloader();
   static final _dummyTask = DownloadTask(
     taskId: 'dummy',
@@ -81,7 +84,7 @@ class DownloadRepository {
       return Future.value(const []);
     }
 
-    final length = Platform.isAndroid ? assets.length : assets.length * 2;
+    final length = usesPairedLivePhotos ? assets.length * 2 : assets.length;
     final tasks = List.filled(length, _dummyTask);
     int taskIndex = 0;
     final headers = ApiService.getRequestHeaders();
@@ -99,7 +102,7 @@ class DownloadRepository {
       // to avoid downloading the video part
       final isAndroidMotionPhoto = asset.name.contains(".MP");
 
-      if (Platform.isAndroid || livePhotoVideoId == null || isVideo || isAndroidMotionPhoto) {
+      if (!usesPairedLivePhotos || livePhotoVideoId == null || isVideo || isAndroidMotionPhoto) {
         tasks[taskIndex++] = DownloadTask(
           taskId: id,
           url: url,

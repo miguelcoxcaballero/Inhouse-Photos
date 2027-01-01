@@ -21,6 +21,7 @@ import 'package:immich_mobile/providers/infrastructure/timeline.provider.dart';
 import 'package:immich_mobile/routing/router.dart';
 
 import '../../../fixtures/asset.stub.dart';
+import '../../../test_utils/gallery_downloads.dart';
 import '../../../widget_tester_extensions.dart';
 
 class _Assets extends Fake implements AssetService {
@@ -98,6 +99,7 @@ void main() {
       await tester.pumpConsumerWidget(
         MaterialApp.router(routerConfig: router.config()),
         overrides: [
+          emptyDownloads(),
           timelineServiceProvider.overrideWithValue(service),
           assetServiceProvider.overrideWithValue(_Assets()),
           appConfigProvider.overrideWithValue(const AppConfig(timeline: TimelineConfig(tilesPerRow: 48))),
