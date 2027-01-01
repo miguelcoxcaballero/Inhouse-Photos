@@ -7,6 +7,9 @@ output="$RUNNER_TEMP/gallery"
 mkdir -p "$output"
 javac -d "$RUNNER_TEMP" .github/scripts/{CheckLaunch,CheckLaunchTest}.java
 java -cp "$RUNNER_TEMP" CheckLaunchTest
+# Compile before boot so that a cold Gradle build cannot leave the
+# emulator idle or competing with the compiler for thirteen minutes.
+(cd mobile && flutter build apk --debug --target-platform android-x64 --no-pub)
 "$ANDROID_HOME/emulator/emulator" -avd photos-test -no-snapshot -no-audio -no-window -no-boot-anim \
   -port 5554 -cores 2 -memory 3072 -gpu swiftshader_indirect -camera-back none -camera-front none \
   >"$RUNNER_TEMP/device-boot.log" 2>&1 &
@@ -22,6 +25,7 @@ for attempt in $(seq 1 150); do
 done
 test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1
 adb shell input keyevent 82
+adb shell svc power stayon true
 adb shell settings put global window_animation_scale 0
 adb shell settings put global transition_animation_scale 0
 adb shell settings put global animator_duration_scale 0
@@ -135,17 +139,27 @@ PY
   grep -F "versionName=$version" "$RUNNER_TEMP/app.txt"
   check_launch upgrade "$version"
   check_launch relaunch "$version"
-else
-  (cd mobile && flutter build apk --debug --target-platform android-x64 --no-pub)
-  adb install mobile/build/app/outputs/flutter-apk/app-debug.apk
-  app=com.inhousesoftware.photos.debug
-  check_launch debug x64
 fi
+
+# Check the native x64 app before connecting the integration-test VM.
+# The synthetic suite has a different package and key from the release.
+adb install mobile/build/app/outputs/flutter-apk/app-debug.apk
+app=com.inhousesoftware.photos.debug
+check_launch debug x64
 cd mobile
 for scenario in dense_grid_flicker dense_grid_scrollback dense_grid_perf; do
   echo "::group::$scenario"
-  flutter test --no-pub -d "$ANDROID_SERIAL" -r expanded "integration_test/${scenario}_test.dart" \
-    2>&1 | tee "$output/$scenario.log"
+  adb logcat -c
+  if ! flutter test --no-pub -d "$ANDROID_SERIAL" -r expanded "integration_test/${scenario}_test.dart" \
+    2>&1 | tee "$output/$scenario.log"; then
+    # The disposable emulator contains no credentials or personal photos.
+    # Record process failures without dumping the entire device log.
+    adb logcat -b crash -d > "$output/$scenario-crashes.txt"
+    adb logcat -d -s ActivityManager:I AndroidRuntime:E flutter:E FlutterJNI:E \
+      | grep -E 'Fatal|Exception|Killing |Process .*died|com.inhousesoftware.photos.debug|Error:' \
+      | tail -50 | tee "$output/$scenario-process.txt" || true
+    exit 1
+  fi
   echo "::endgroup::"
 done
 echo "Measurements are emulator debug diagnostics, not production phone frame rates."
