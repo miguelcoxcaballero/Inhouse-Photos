@@ -25,6 +25,7 @@ import { DB } from 'src/schema';
 import { immich_uuid_v7 } from 'src/schema/functions';
 import { ExtensionVersion, VectorExtension } from 'src/types';
 import { vectorIndexQuery } from 'src/utils/database';
+import { isInhouseUploadHistory } from 'src/utils/inhouse-migrations';
 import z from 'zod';
 
 export let cachedVectorExtension: VectorExtension | undefined;
@@ -380,7 +381,12 @@ export class DatabaseRepository {
 
     const migrator = this.createMigrator();
 
-    const { error, results = [] } = await migrator.migrateToLatest();
+    let run = await migrator.migrateToLatest();
+    if (run.error && !run.results?.length && isInhouseUploadHistory(run.error, await migrator.getMigrations())) {
+      this.logger.log('Detected the Inhouse 3.1 upload migration. Retaining receipt and queue history.');
+      run = await this.createMigrator(true).migrateToLatest();
+    }
+    const { error, results = [] } = run;
 
     for (const result of results) {
       if (result.status === 'Success') {
@@ -493,11 +499,11 @@ export class DatabaseRepository {
     await sql`SELECT pg_advisory_unlock(${lock})`.execute(connection);
   }
 
-  private createMigrator(): Migrator {
+  private createMigrator(verifiedUploadHistory = false): Migrator {
     return new Migrator({
       db: this.db,
       migrationLockTableName: 'kysely_migrations_lock',
-      allowUnorderedMigrations: this.configRepository.isDev(),
+      allowUnorderedMigrations: this.configRepository.isDev() || verifiedUploadHistory,
       migrationTableName: 'kysely_migrations',
       provider: new FileMigrationProvider({
         fs: { readdir },

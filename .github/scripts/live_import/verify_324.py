@@ -20,6 +20,53 @@ CURRENT = "inhouse-photos-server:v" + BEFORE
 REVIEW = "inhouse-photos-server:v" + AFTER
 
 
+def sql(library, query):
+    return library.compose("exec", "-T", "database", "psql", "-X", "-U", "postgres", "-d", "immich",
+                           "-v", "ON_ERROR_STOP=1", "-A", "-t", "-c", query)
+
+
+def stage_job(library):
+    # The test project only contains our two synthetic assets. The delayed
+    # job ensures no handler consumes it before the post-upgrade assertion.
+    library.compose("stop", "--timeout", "25", "server")
+    sql(library, """INSERT INTO asset_upload_processing ("assetId", "jobName", "availableAt")
+        SELECT id, 'AssetExtractMetadata', now() + interval '1 day' FROM asset ORDER BY id LIMIT 1
+        ON CONFLICT ("assetId") DO UPDATE SET "jobName" = 'AssetExtractMetadata',
+        "availableAt" = now() + interval '1 day'""")
+    return sql(library, """SELECT "assetId", "jobName", "availableAt" FROM asset_upload_processing
+        WHERE "availableAt" > now() + interval '23 hours'""")
+
+
+def ledger(library, count, pending, receipts):
+    names = sql(library, 'SELECT name FROM kysely_migrations ORDER BY timestamp, name').splitlines()
+    print("Observed", len(names), "migrations, last =", names[-1], flush=True)
+    require(len(names) == count and names[88] == "1790985600000-DurableUploadProcessing",
+            "The original upload history must remain intact")
+    require("AssetExtractMetadata" in pending, "Missing test job")
+    current = sql(library, """SELECT "assetId", "jobName", "availableAt" FROM asset_upload_processing
+        WHERE "availableAt" > now() + interval '23 hours'""")
+    require(current == pending, "The pending job changed")
+    require(int(sql(library, "SELECT count(*) FROM asset_upload_receipt")) == receipts, "Receipt count changed")
+    print("OK durable receipts and delayed work are intact", flush=True)
+
+
+def upgraded(library):
+    try:
+        library.start(AFTER)
+    finally:
+        lines = library.compose("logs", "--no-color", "--no-log-prefix", "server")
+        for line in lines.splitlines():
+            if "Detected the Inhouse 3.1 upload migration" in line:
+                print("OK recognised the legacy Inhouse migration order")
+            if "corrupted migrations:" in line:
+                print(line.split("corrupted migrations:", 1)[1][:250])
+            if "Migrations failed:" in line or "Schema drift" in line:
+                import re
+                print("Server diagnostic", re.sub(r"[^a-zA-Z0-9 _.-]", "", line[-220:]))
+        if "Schema drift detected" in lines:
+            print("Check the new schema against existing volumes", flush=True)
+
+
 def clone_stopped(library, snapshot, original):
     library.compose("down", "--timeout", "25")
     require(original == library.volumes(), "Missing original volumes")
@@ -110,8 +157,11 @@ def main():
                                            "description": "Fotos del sábado"})["id"]
             library.verify(user, album, items)
             session = pair(library, user)
+            pending = stage_job(library)
+            ledger(library, 89, pending, 2)
             clone_stopped(library, snapshot, original)
-            library.start(AFTER)
+            upgraded(library)
+            ledger(library, 97, pending, 2)
             require(library.volumes() == original, "Do not replace either library volume")
             library.verify(user, album, items)
             require(library.api("albums/" + album)["description"] == "Fotos del sábado", "Description lost")
@@ -126,8 +176,10 @@ def main():
             current = [*items, extra["id"]]
             library.verify(user, album, current)
             library.switch(AFTER, original)
+            ledger(library, 97, pending, 3)
             library.verify(user, album, current)
             snapshot.start(BEFORE)
+            ledger(snapshot, 89, pending, 2)
             snapshot.authorization = first_session
             snapshot.verify(user, album, items)
             library.verify(user, album, current)
