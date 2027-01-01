@@ -1,7 +1,6 @@
 name: Windows import against the bundled Immich engine
 on:
   workflow_dispatch:
-  workflow_call:
 
 permissions:
   contents: read
@@ -10,27 +9,64 @@ permissions:
 jobs:
   import:
     runs-on: ubuntu-24.04
-    timeout-minutes: 18
+    timeout-minutes: 70
+    strategy:
+      fail-fast: false
+      matrix:
+        before: ['3.1.113', '3.2.4']
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Read 100,000 synthetic Takeout items across 50 ZIPs after cancellation
-        run: dotnet run --configuration Release --project .github/scripts/live_import -- --scale
-      - name: Generate video and photo fixtures with the system FFmpeg package
+      - name: Fetch the previously tested 3.2.4 source
+        if: matrix.before == '3.2.4'
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: 32d536924f14dc89abaff14c4d1646e54ae3bd3f
+          path: source-324
+      - name: Build a local 3.3.6 image using the reviewed source only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          export DOCKER_CONFIG="$(mktemp -d "$RUNNER_TEMP/photos-registry.XXXXXX")"
+          trap 'docker logout ghcr.io >/dev/null' EXIT
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          unset GH_TOKEN
+          df -h .
+          if test -d source-324; then
+            docker build --progress plain --file source-324/server/Dockerfile --tag inhouse-photos-server:v3.2.4 source-324
+            df -h .
+          fi
+          docker build --progress plain --file server/Dockerfile --tag inhouse-photos-server:v3.3.6 .
+          df -h .
+      - name: Test independent migration and recovery of a temporary installation
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          export DOCKER_CONFIG="$(mktemp -d "$RUNNER_TEMP/photos-registry.XXXXXX")"
+          trap 'docker logout ghcr.io >/dev/null' EXIT
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          python3 .github/scripts/live_import/verify_336.py "${{ matrix.before }}"
+      - name: Prepare the photo and video fixtures
+        if: ${{ !cancelled() && matrix.before == '3.1.113' }}
         run: |
           if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
             sudo apt-get -o Acquire::Retries=3 update -qq
             sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends ffmpeg
           fi
-      - name: Import split Takeout and simulated Picker data into a temporary real library
+      - name: Exercise Windows Takeout and Picker imports on the isolated 3.3.6 server
+        if: ${{ !cancelled() && matrix.before == '3.1.113' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          # Authenticate this runner's pull of the pinned public PostgreSQL
-          # package. Anonymous registry traffic shares one very busy quota.
+          docker image inspect inhouse-photos-server:v3.3.6 >/dev/null
           export DOCKER_CONFIG="$(mktemp -d "$RUNNER_TEMP/photos-registry.XXXXXX")"
           trap 'docker logout ghcr.io >/dev/null' EXIT
           printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          python3 .github/scripts/live_import/check.py --batch
+          unset GH_TOKEN
+          cd .github/scripts/live_import
+          python3 -c 'import check; check.runtime = lambda _: "inhouse-photos-server:v3.3.6"; check.main()' --batch

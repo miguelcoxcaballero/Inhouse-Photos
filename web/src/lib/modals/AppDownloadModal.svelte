@@ -2,9 +2,9 @@
   import { BasicModal } from '@immich/ui';
   import { locale } from '$lib/stores/preferences.store';
   import { t } from 'svelte-i18n';
-  interface Props {
+  type Props = {
     onClose: () => void;
-  }
+  };
   let { onClose }: Props = $props();
   const downloadsUrl = 'https://fotos.miguelcoxcaballero.com/descargas/';
   const spanish = $derived($locale?.startsWith('es'));
