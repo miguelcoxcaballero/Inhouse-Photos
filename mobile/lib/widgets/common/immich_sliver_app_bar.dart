@@ -17,6 +17,7 @@ import 'package:immich_mobile/providers/timeline/multiselect.provider.dart';
 import 'package:immich_mobile/providers/user.provider.dart';
 import 'package:immich_mobile/routing/router.dart';
 import 'package:immich_mobile/widgets/asset_viewer/cast_dialog.dart';
+import 'package:immich_mobile/widgets/backup/backup_status.dart';
 import 'package:immich_mobile/widgets/common/immich_logo.dart';
 import 'package:immich_mobile/widgets/common/immich_title_text.dart';
 import 'package:immich_mobile/widgets/common/app_bar_dialog/app_bar_dialog.dart';
@@ -189,76 +190,29 @@ class _BackupIndicator extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final indicatorIcon = _getBackupBadgeIcon(context, ref);
-
+    final enabled = ref.watch(appConfigProvider.select((config) => config.backup.enabled));
+    final status = ref.watch(driftBackupProvider.select((value) => backupStatus(value, enabled: enabled)));
+    final scheme = context.colorScheme;
+    final (icon, color) = switch (status.state) {
+      BackupCloudState.off => (Icons.cloud_off_outlined, scheme.onSurfaceVariant),
+      BackupCloudState.idle => (Icons.cloud_outlined, scheme.onSurfaceVariant),
+      BackupCloudState.uploading => (Icons.cloud_upload_outlined, scheme.primary),
+      BackupCloudState.syncing => (Icons.cloud_sync_outlined, scheme.primary),
+      BackupCloudState.done => (Icons.cloud_done_outlined, scheme.primary),
+      BackupCloudState.error => (Icons.warning_amber_rounded, scheme.error),
+    };
     return IconButton(
       onPressed: () => context.pushRoute(const DriftBackupRoute()),
-      icon: Badge(
-        label: indicatorIcon,
-        backgroundColor: Colors.transparent,
-        alignment: Alignment.bottomRight,
-        isLabelVisible: indicatorIcon != null,
-        offset: const Offset(-2, -12),
-        child: Icon(Icons.backup_rounded, size: _kBadgeWidgetSize, color: context.primaryColor),
-      ),
-    );
-  }
-
-  Widget? _getBackupBadgeIcon(BuildContext context, WidgetRef ref) {
-    final backupEnabled = ref.watch(appConfigProvider.select((c) => c.backup.enabled));
-    final hasError = ref.watch(driftBackupProvider.select((state) => state.error != BackupError.none));
-    final isDarkTheme = context.isDarkTheme;
-    final iconColor = isDarkTheme ? Colors.white : Colors.black;
-    final isUploading = ref.watch(driftBackupProvider.select((state) => state.uploadItems.isNotEmpty));
-
-    if (!backupEnabled) {
-      return _BadgeLabel(
-        Icon(Icons.cloud_off_rounded, size: 9, color: iconColor, semanticLabel: 'backup_controller_page_backup'.tr()),
-      );
-    }
-
-    if (hasError) {
-      return _BadgeLabel(
-        Icon(
-          Icons.warning_rounded,
-          size: 12,
-          color: context.colorScheme.error,
-          semanticLabel: 'backup_controller_page_backup'.tr(),
-        ),
-        backgroundColor: context.colorScheme.errorContainer,
-      );
-    }
-
-    if (isUploading) {
-      return _BadgeLabel(
-        Container(
-          padding: const EdgeInsets.all(3.5),
-          child: Theme(
-            data: context.themeData.copyWith(
-              progressIndicatorTheme: context.themeData.progressIndicatorTheme.copyWith(year2023: true),
-            ),
-            child: CircularProgressIndicator(
-              strokeWidth: 2,
-              strokeCap: StrokeCap.round,
-              valueColor: AlwaysStoppedAnimation<Color>(iconColor),
-              semanticsLabel: 'backup_controller_page_backup'.tr(),
-            ),
-          ),
-        ),
-      );
-    }
-
-    return _BadgeLabel(
-      Icon(Icons.check_outlined, size: 9, color: iconColor, semanticLabel: 'backup_controller_page_backup'.tr()),
+      tooltip: status.label(context),
+      icon: Icon(icon, size: 26, color: color),
     );
   }
 }
 
 class _BadgeLabel extends StatelessWidget {
   final Widget indicator;
-  final Color? backgroundColor;
 
-  const _BadgeLabel(this.indicator, {this.backgroundColor});
+  const _BadgeLabel(this.indicator);
 
   @override
   Widget build(BuildContext context) {
@@ -268,7 +222,7 @@ class _BadgeLabel extends StatelessWidget {
       width: _kBadgeWidgetSize / 2,
       height: _kBadgeWidgetSize / 2,
       decoration: BoxDecoration(
-        color: (backgroundColor ?? context.colorScheme.surfaceContainer).withValues(alpha: opacity),
+        color: context.colorScheme.surfaceContainer.withValues(alpha: opacity),
         border: Border.all(color: context.colorScheme.outline.withValues(alpha: .3 * opacity)),
         borderRadius: BorderRadius.circular(_kBadgeWidgetSize / 2),
       ),

@@ -21,6 +21,7 @@ import 'package:immich_mobile/providers/user.provider.dart';
 import 'package:immich_mobile/routing/router.dart';
 import 'package:immich_mobile/utils/upload_speed_calculator.dart';
 import 'package:immich_mobile/widgets/backup/backup_cloud_hero.dart';
+import 'package:immich_mobile/widgets/backup/backup_status.dart';
 import 'package:immich_mobile/widgets/backup/backup_stage_bar.dart';
 import 'package:immich_mobile/widgets/settings/setting_group_title.dart';
 import 'package:immich_ui/immich_ui.dart';
@@ -342,35 +343,25 @@ class _BackupStatus extends ConsumerWidget {
     final syncStatus = ref.watch(syncStatusProvider);
     final count = _countFormat(context);
 
-    final activeUploads = backup.uploadItems.values.where((item) => item.isFailed != true).length;
+    final status = backupStatus(backup, enabled: isEnabled);
     final isError = backup.error == BackupError.syncFailed;
-    final isComplete = backup.totalCount > 0 && backup.remainderCount == 0;
-    final pending = "backup_hero_pending".t(context: context, args: {'count': count.format(backup.remainderCount)});
-
-    final (state, title, subtitle) = switch (null) {
-      _ when isError => (BackupCloudState.error, "backup_hero_sync_failed".t(context: context), null),
-      _ when !isEnabled => (
-        BackupCloudState.off,
-        "backup_hero_off".t(context: context),
-        backup.remainderCount > 0 ? pending : null,
+    final subtitle = switch (status.state) {
+      BackupCloudState.uploading => formatAggregateUploadSpeed(
+        ref.read(driftBackupProvider.notifier).currentUploadBytesPerSecond,
       ),
-      _ when activeUploads > 0 => (
-        BackupCloudState.uploading,
-        "backup_hero_uploading".t(context: context, args: {'count': activeUploads}),
-        // Only read while uploading: the aggregate speed is meaningless otherwise.
-        formatAggregateUploadSpeed(ref.read(driftBackupProvider.notifier).currentUploadBytesPerSecond),
+      BackupCloudState.idle || BackupCloudState.off when backup.remainderCount > 0 => 'backup_hero_pending'.t(
+        context: context,
+        args: {'count': count.format(backup.remainderCount)},
       ),
-      _ when backup.isSyncing => (BackupCloudState.syncing, "backup_hero_syncing".t(context: context), null),
-      _ when isComplete => (BackupCloudState.done, "backup_hero_done".t(context: context), null),
-      _ => (BackupCloudState.idle, "backup_hero_waiting".t(context: context), pending),
+      _ => null,
     };
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         BackupCloudHero(
-          state: state,
-          title: title,
+          state: status.state,
+          title: status.label(context),
           subtitle: subtitle,
           footer: isError
               ? Column(
@@ -399,7 +390,7 @@ class _BackupStatus extends ConsumerWidget {
             total: backup.totalCount,
             backedUp: backup.backupCount,
             remaining: backup.remainderCount,
-            isUploading: activeUploads > 0,
+            isUploading: status.active > 0,
             isError: isError,
             backedUpLabel: "backup_bar_backed_up".t(context: context),
             backedUpLegend: "backup_bar_legend_backed_up".t(context: context),

@@ -46,23 +46,27 @@ void configureFileDownloaderNotifications() {
 
 abstract final class Bootstrap {
   static Future<(Drift, DriftLogger)> initDomain({bool listenStoreUpdates = true, bool shouldBufferLogs = true}) async {
+    // Neither platform channel reads the database. Start them immediately.
+    // Wait for all three before callers can begin migrations or schedule work.
+    final databases = _openDatabases(listenStoreUpdates, shouldBufferLogs);
+    await Future.wait<Object?>([
+      databases,
+      NetworkRepository.init(),
+      // Remove once all asset operations are migrated to Native APIs.
+      PhotoManager.setIgnorePermissionCheck(true),
+    ]);
+    return databases;
+  }
+
+  static Future<(Drift, DriftLogger)> _openDatabases(bool listenStoreUpdates, bool shouldBufferLogs) async {
     await configureSqliteCache();
     final (db, updatePool) = await openSqliteConnectionWithUpdatePool(name: 'immich');
     final drift = Drift.sqlite(db, updatePool);
-    final DriftStoreRepository storeRepo = DriftStoreRepository(drift);
-
-    await StoreService.init(storeRepository: storeRepo, listenUpdates: listenStoreUpdates);
-
-    final settingsRepo = await SettingsRepository.ensureInitialized(drift);
-    final logDb = _initLogger(settingsRepository: settingsRepo, shouldBufferLogs: shouldBufferLogs);
-
-    // The two native channels can start while SQLite opens the log database.
-    await Future.wait<Object?>([
-      logDb,
-      NetworkRepository.init(),
-      // Remove once all asset operations are migrated to Native APIs
-      PhotoManager.setIgnorePermissionCheck(true),
-    ]);
+    final store = StoreService.init(storeRepository: DriftStoreRepository(drift), listenUpdates: listenStoreUpdates);
+    final logDb = SettingsRepository.ensureInitialized(
+      drift,
+    ).then((settings) => _initLogger(settingsRepository: settings, shouldBufferLogs: shouldBufferLogs));
+    await Future.wait<Object?>([store, logDb]);
     return (drift, await logDb);
   }
 }

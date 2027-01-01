@@ -95,15 +95,20 @@ class _AppStartupState extends State<AppStartup> {
 }
 
 Future<Widget> _startApp() async {
-  // Preferences for translations and the photo database are independent.
+  // Run independent native requests while the library opens. Wait until
+  // the first frame is submitted before building the locale and time tables.
   final domain = Bootstrap.initDomain();
-  await Future.wait<Object?>([domain, EasyLocalization.ensureInitialized()]);
-  final (drift, _) = await domain;
-  // Worker setup has no dependency on the palette or download manager.
-  await Future.wait([
-    initApp(),
+  await Future.wait<Object?>([
+    domain,
+    EasyLocalization.ensureInitialized(),
+    WidgetsBinding.instance.endOfFrame.then<void>((_) async {
+      initializeTimeZones();
+      await Future.wait([initializeDateFormatting(), DynamicTheme.fetchSystemPalette()]);
+    }),
     workerManagerPatch.init(dynamicSpawning: true, isolatesCount: max(Platform.numberOfProcessors - 1, 5)),
   ]);
+  final (drift, _) = await domain;
+  await initApp();
   await migrateDatabaseIfNeeded(drift);
 
   return ProviderScope(overrides: [driftProvider.overrideWith(driftOverride(drift))], child: const MainWidget());
@@ -137,8 +142,7 @@ Future<void> initApp() async {
     return true;
   };
 
-  initializeTimeZones();
-  await Future.wait([initializeDateFormatting(), DynamicTheme.fetchSystemPalette(), _configureDownloads()]);
+  await _configureDownloads();
 
   LicenseRegistry.addLicense(() async* {
     for (final license in nonPubLicenses.entries) {
@@ -360,6 +364,9 @@ class ImmichAppState extends ConsumerState<ImmichApp> with WidgetsBindingObserve
           ),
         ),
         routerConfig: router.config(
+          // Redirects can briefly leave AutoRoute without a page. Its default
+          // is an empty surface, even after we have already drawn the grid.
+          placeholder: (_) => const LaunchPlaceholder(),
           deepLinkBuilder: _deepLinkBuilder,
           navigatorObservers: () => [AppNavigationObserver(ref: ref)],
         ),
