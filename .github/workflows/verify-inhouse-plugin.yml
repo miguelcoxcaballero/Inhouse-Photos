@@ -1,6 +1,19 @@
 name: Verify Immich and Inhouse extension
 on:
   workflow_dispatch:
+    inputs:
+      component:
+        description: Qué quieres comprobar
+        type: choice
+        options:
+          - Proyecto actual
+          - Immich
+          - Inhouse
+        default: Proyecto actual
+      version:
+        description: Versión que quieres probar (solo para Immich o Inhouse)
+        type: string
+        required: false
   push:
     branches: [main, feat/photos-casa]
     paths-ignore:
@@ -18,7 +31,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: verify-composition-${{ github.ref }}
+  group: verify-composition-${{ github.ref }}-${{ inputs.component || 'source' }}
   cancel-in-progress: true
 
 jobs:
@@ -60,3 +73,36 @@ jobs:
         run: python3 inhouse/tests/check_previous_host.py
       - name: Confirm that assembly left the checkout intact
         run: git diff --exit-code HEAD
+
+  preview:
+    name: Comprobar una actualización
+    if: github.event_name == 'workflow_dispatch' && (inputs.component == 'Immich' || inputs.component == 'Inhouse')
+    needs: sources
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Mantener fijo el otro componente y ensayar el cambio
+        env:
+          COMPONENT: ${{ inputs.component }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          result=0
+          python3 -m inhouse.review "$COMPONENT" "$VERSION" "$RUNNER_TEMP/revision" > "$RUNNER_TEMP/summary.md" || result=$?
+          if [[ $result == 2 && -f "$RUNNER_TEMP/revision/revision.json" ]]; then
+            echo "::warning::Hay conflictos. Consulta la lista de archivos en revision.json"
+          elif [[ $result != 0 ]]; then
+            exit "$result"
+          fi
+          git diff --exit-code HEAD
+          tee -a "$GITHUB_STEP_SUMMARY" < "$RUNNER_TEMP/summary.md"
+      - name: Guardar el informe y la propuesta si es compatible
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: revision-fotos
+          path: ${{ runner.temp }}/revision/
+          retention-days: 7
+          if-no-files-found: error

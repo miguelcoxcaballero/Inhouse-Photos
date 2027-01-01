@@ -6,6 +6,16 @@ La extensión incluye todas las diferencias de código, interfaz, recursos y pru
 
 Los complementos del servidor para flujos de trabajo de Immich no pueden sustituir la galería de Flutter ni las ventanas nativas de Windows. Aplicamos esta extensión durante la compilación. El usuario recibe las actualizaciones habituales del gestor y de la app. No necesita instalar un complemento, ejecutar Git ni elegir versiones a mano.
 
+## Probar una actualización en GitHub
+
+1. Abre [Comprobar Immich e Inhouse](https://github.com/miguelcoxcaballero/Inhouse-Photos/actions/workflows/verify-inhouse-plugin.yml) y pulsa **Run workflow** en `main`.
+2. Elige **Immich** para el motor o **Inhouse** para el complemento. Escribe el número de la versión publicada y pulsa **Run workflow**.
+3. En el resumen de la ejecución, descarga **revision-fotos**. El otro componente sigue fijo. Los canales A y B y las bibliotecas instaladas permanecen intactos.
+
+Si las versiones encajan, `propuesta/upgrade.json` identifica la revisión de partida y la huella del parche ensayado. Revisa y compila el cambio antes de publicarlo. Si hay conflictos, `revision.json` indica qué archivos hay que resolver y se omite el parche. Los archivos de la ejecución están disponibles siete días.
+
+Para hacer la misma comprobación en tu equipo, ejecuta `python3 -m inhouse.review Immich 3.2.4 ../revision` desde la raíz del proyecto. Usa `Inhouse` y el número de versión del complemento para cambiar solo ese componente. El comando requiere un directorio de salida nuevo. Devuelve 2 si hay conflictos.
+
 ## Comprobar y reconstruir
 
 Usa Python 3.10 o posterior y Git 2.43 o posterior desde la raíz del producto. El primer comando trae las dos revisiones a referencias privadas del clon. En Windows usa `py -3` si no tienes el comando `python3`.

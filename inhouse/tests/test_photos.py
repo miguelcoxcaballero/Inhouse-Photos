@@ -8,6 +8,7 @@ import unittest
 from unittest.mock import patch
 from pathlib import Path
 
+from inhouse.review import review, summary
 from inhouse.photos import (
     Git, MISSING, Package, Problem, check_workspace, checkout_plugin, cli, compare, delivery,
     destination, digest, export, mobile_version_merge, propose, safe, stamp_only, translation_value, write,
@@ -59,6 +60,90 @@ class Composer(unittest.TestCase):
     def incoming(self, changes):
         self.repo.run("switch", "-q", "--detach", self.base)
         return self.commit(changes)
+
+    def preview_host(self):
+        package = self.package()
+        code = Git(self.plugin, True)
+        code.run("init", "-q", "-b", "inhouse-plugin")
+        code.run("add", "-f", "--", ".")
+        code.run("commit", "--no-gpg-sign", "-qm", "Initial extension")
+        self.repo.run("fetch", "-q", self.plugin.as_posix(), "inhouse-plugin:refs/tags/inhouse-plugin-v1.0.0")
+        lock = {
+            "format": 1, "tree": package.manifest["tree"],
+            "core": {"version": "3.1.0", "commit": self.base},
+            "plugin": {"version": "1.0.0", "commit": code.commit("HEAD")},
+        }
+        self.commit({"inhouse/versions.json": json.dumps(lock).encode()})
+        return lock
+
+    def test_review_only_advances_one_core_and_keeps_delivery_and_index(self):
+        lock = self.preview_host()
+        original = self.repo.commit("HEAD")
+        new = self.incoming({"server/extra": b"upstream\n"})
+        self.repo.run("tag", "v3.2.0", new)
+        self.repo.run("switch", "-q", "main")
+        folder = self.home / "report"
+        result = review(self.repo, "Immich", "v3.2.0", folder)
+        self.assertEqual(result["status"], "proposed")
+        self.assertEqual(result["core"]["commit"], new)
+        self.assertEqual(result["plugin"], lock["plugin"])
+        proposal = json.loads((folder / "propuesta/upgrade.json").read_bytes())
+        self.assertEqual(proposal["paths"], ["inhouse/versions.json", "server/extra"])
+        self.assertEqual(self.repo.commit("HEAD"), original)
+        self.assertEqual(self.repo.text("status", "--porcelain"), "")
+
+    def test_review_plugin_release_uses_numbers_and_never_runs_received_code(self):
+        lock = self.preview_host()
+        original = self.repo.commit("HEAD")
+        changed = self.commit({"desktop/Window.cs": b"newer extension\n"})
+        self.repo.run("switch", "-q", "--detach", original)
+        path = self.home / "new extension"
+        export(self.repo, self.base, "3.1.0", changed, "1.0.10", path)
+        code = Git(path, True)
+        code.run("init", "-q", "-b", "inhouse-plugin")
+        write(path / "photos.py", b"raise RuntimeError('must never run')\n")
+        code.run("add", "-f", "--", ".")
+        code.run("commit", "--no-gpg-sign", "-qm", "Update")
+        self.repo.run("fetch", "-q", path.as_posix(), "inhouse-plugin:refs/tags/inhouse-plugin-v1.0.10")
+        output = self.home / "plugin update"
+        report = review(self.repo, "Inhouse", " 1.0.10 ", output)
+        self.assertEqual(report["core"], lock["core"])
+        self.assertEqual(report["plugin"]["commit"], code.commit("HEAD"))
+        self.assertEqual(report, json.loads((output / "revision.json").read_bytes()))
+        self.assertIn("upgrade.patch", summary(report))
+        self.assertEqual(self.repo.commit("HEAD"), original)
+        self.assertEqual((self.root / "desktop/Window.cs").read_bytes(), b"new\n")
+        self.repo.run("tag", "inhouse-plugin-v1.0.11", code.commit("HEAD"))
+        with self.assertRaisesRegex(Problem, "etiqueta"):
+            review(self.repo, "Inhouse", "1.0.11", self.home / "bad")
+
+    def test_review_keeps_conflicts_out_of_deployable_output(self):
+        self.preview_host()
+        new = self.incoming({"mobile/ui.dart": b"Different upstream change\n"})
+        self.repo.run("tag", "v3.2.1", new)
+        self.repo.run("switch", "-q", "main")
+        folder = self.home / "incompatible"
+        report = review(self.repo, "Immich", "3.2.1", folder)
+        self.assertEqual(report["status"], "conflicts")
+        self.assertEqual(report["conflicts"], ["mobile/ui.dart"])
+        self.assertIn("revisar", summary(report))
+        self.assertEqual(list(folder.iterdir()), [folder / "revision.json"])
+        self.assertEqual(self.repo.text("status", "--porcelain"), "")
+
+    def test_review_handles_current_version_and_rejects_bad_inputs(self):
+        self.preview_host()
+        report = review(self.repo, "Inhouse", "1.0.0", self.home / "current")
+        self.assertEqual(report["status"], "current")
+        self.assertIn("instalada", summary(report))
+        for value in ["", "3.1.0/../main", "--help", "3.1.0\\n", "3.0.1", "3.2.0$(id)"]:
+            with self.subTest(value=value), self.assertRaises(Problem):
+                review(self.repo, "Immich", value, self.home / "bad")
+        with self.assertRaises(Problem):
+            review(self.repo, "otro", "1.0.0", self.home / "bad")
+        self.assertFalse((self.home / "bad").exists())
+        write(self.root / "desktop/Window.cs", b"local")
+        with self.assertRaisesRegex(Problem, "Uncommitted"):
+            review(self.repo, "Inhouse", "1.0.0", self.home / "bad")
 
     def test_roundtrip_including_artwork_removal_and_release_boundaries(self):
         package = self.package()
