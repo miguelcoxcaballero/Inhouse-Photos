@@ -51,6 +51,8 @@ jobs:
         run: python -m unittest discover -s inhouse/tests
       - name: Compare committed application files with both pinned sources
         run: python inhouse/photos.py verify
+      - name: Rehearse core upgrades and the return to the exact pinned sources
+        run: python inhouse/tests/check_reviewed_cores.py
       - name: Recreate the application offline in a clean folder
         run: python inhouse/photos.py assemble "${{ runner.temp }}/assembled" --offline
       - name: Verify the shared services, downloads and imports from the reconstructed source

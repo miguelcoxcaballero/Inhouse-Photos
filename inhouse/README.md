@@ -33,13 +33,13 @@ La entrega conserva en el repositorio principal los flujos de CI, la documentaci
 
 ## Actualizar solo un componente
 
-Si tu repositorio contiene Inhouse 1.0.5, 1.0.6 o 1.0.7, actualiza primero la herramienta de composición. Desde una rama de trabajo limpia, copia `photos.py` del ZIP de la versión 1.0.14 en `inhouse/photos.py`. Revisa el cambio y confírmalo en Git. La herramienta actualizada usa los enlaces del catálogo de tu rama incluso cuando se añade una página nueva. La versión de Immich permanece fija.
+Si mantienes una revisión anterior a 1.1.0, actualiza primero la herramienta de composición. Desde una rama limpia, copia `photos.py` y `prepare-mobile-3.2.4.sh` del ZIP nuevo a `inhouse/`. Revisa y confirma el cambio. La herramienta conserva los enlaces de descarga del proyecto y reconoce las bases revisadas de Immich.
 
 En estos ejemplos reemplaza la versión por una publicación disponible. Cada comando mantiene el otro componente fijado. La opción `--plugin-ref` admite el commit local de una nueva versión todavía en pruebas.
 
 ```sh
-python3 inhouse/photos.py propose ../cambio-inhouse --plugin 1.0.14
-python3 inhouse/photos.py propose ../cambio-immich --core 3.2.0
+python3 inhouse/photos.py propose ../cambio-inhouse --plugin 1.1.0
+python3 inhouse/photos.py propose ../cambio-immich --core 3.2.4
 ```
 
 El comando ensaya el parche sobre el commit de partida y compara el árbol resultante. En caso de éxito genera `upgrade.json` y `upgrade.patch` en una carpeta nueva. Para revisar uno de los cambios y aplicarlo en una rama de trabajo limpia, sigue este ejemplo.
@@ -54,11 +54,34 @@ git diff --cached --stat
 
 Comprueba el código, las migraciones y los límites de los canales antes de confirmar el cambio. Tras confirmarlo ejecuta `python3 inhouse/photos.py verify` y las pruebas de plataforma. `propose` actualiza el archivo de versiones en el parche, conserva los artefactos y catálogos de publicación y no publica nada por sí mismo.
 
-Para repetir las pruebas de compatibilidad con los repositorios 1.0.5 a 1.0.13, ejecuta `python3 inhouse/tests/check_previous_host.py` tras `verify`. Necesitas Node y el SDK de .NET 8. Cada proyecto conserva su propia revisión de Immich. El comando ensaya los parches en índices temporales, compila los proyectos de importación originales y comprueba las descargas. Si ya tienes las revisiones, añade `--offline`.
+Para repetir las pruebas de compatibilidad con los repositorios 1.0.5 a 1.0.14, ejecuta `python3 inhouse/tests/check_previous_host.py` tras `verify`. Necesitas Node y el SDK de .NET 8. Cada proyecto conserva su propia revisión de Immich. El comando ensaya los parches en índices temporales, compila los proyectos de importación originales y comprueba las descargas. Si ya tienes las revisiones, añade `--offline`.
+
+## Cambiar de núcleo sin mover el complemento
+
+Inhouse 1.1.0 se compone sobre Immich 3.1.0 y 3.2.4. Las descargas de Windows y Android mantienen la primera base. La versión del gestor de Windows y la del paquete del servidor se numeran por separado.
+
+```sh
+python3 inhouse/tests/check_reviewed_cores.py
+python3 inhouse/photos.py assemble ../fotos-324 --core 3.2.4
+```
+
+El primer comando ensaya por separado los cambios de núcleo en índices temporales de Git. Comprueba que se mantienen los instaladores, catálogos y flujos de publicación y que al volver se reproduce el árbol de partida. Para repetirlo sin red, añade `--offline` cuando las etiquetas ya estén descargadas.
+
+El segundo crea una copia independiente usando los cambios verificados para el commit publicado de 3.2.4. Se compartieron los recursos iguales al empaquetar el complemento. Las diferencias respecto a cada base se verifican por separado. Una versión que carece de una adaptación explícita pasa por la revisión de compatibilidad habitual.
+
+Para generar los clientes de la copia móvil de 3.2.4 en Linux, usa Flutter 3.47.1, JDK 21, Bash, curl, patch y sha256sum.
+
+```sh
+preparar="$PWD/inhouse/prepare-mobile-3.2.4.sh"
+(cd ../fotos-324 && bash "$preparar")
+(cd ../fotos-324/mobile && dart analyze --fatal-infos && flutter test --no-pub)
+```
+
+El [ensayo de migración](https://github.com/miguelcoxcaballero/Inhouse-Photos/actions/runs/53202019002) se hizo en volúmenes desechables con la instalación detenida. Conservó originales, fechas, álbumes, sesiones y trabajos pendientes. Para volver al motor anterior se usó la copia de seguridad previa. Revertir fuentes no revierte la base de datos. Para distribuir un núcleo nuevo hay que validar también las versiones de las herramientas de firma y los paquetes del servidor.
 
 ## Probar solo el motor en una copia de trabajo
 
-Esta prueba reproduce un avance de 14 cambios oficiales después de Immich 3.1.0. Usa una copia local del proyecto que ya tenga fijado el complemento 1.0.14. El ejemplo genera una propuesta de revisión. La revisión intermedia de Immich carece de etiqueta de distribución.
+Esta prueba reproduce un avance de 14 cambios oficiales después de Immich 3.1.0. Usa una copia local del proyecto que ya tenga fijado el complemento 1.1.0. El ejemplo genera una propuesta de revisión. La revisión intermedia de Immich carece de etiqueta de distribución.
 
 ```sh
 python3 inhouse/photos.py verify
@@ -83,16 +106,17 @@ Immich 3.2.0 es una prueba real de este límite. La primera edición del complem
 Después de probar y confirmar los cambios en el producto, exporta un directorio nuevo. `export` compara las fuentes confirmadas con la versión oficial indicada, comprueba los SHA-256 y exige que la reconstrucción sea idéntica al árbol esperado.
 
 ```sh
-python3 inhouse/photos.py export ../paquete-inhouse --version 1.0.14
+python3 inhouse/photos.py export ../paquete-inhouse --version 1.1.0 --adapter 3.2.4 "$REVISION_REVISADA"
 python3 inhouse/photos.py verify --package ../paquete-inhouse
+python3 inhouse/photos.py verify --package ../paquete-inhouse --core 3.2.4 --source "$REVISION_REVISADA"
 ```
 
-Para cambiar la base de autoría, añade `--core X.Y.Z` a ambos comandos. Para evitar conservar archivos obsoletos, prepara la siguiente revisión en un árbol limpio de la rama `inhouse-plugin`. Sustituye allí el contenido generado por el directorio exportado con sus archivos ocultos. Mantén `.gitattributes` y añade los recursos con `git add -f -- files patches catalogue plugin.json photos.py README.md LICENSE .gitattributes`. Revisa las eliminaciones y el diff antes de confirmar. Los identificadores del manifiesto y las sumas se recalculan mediante `export`.
+Usa como `REVISION_REVISADA` el commit probado que incorpora los mismos cambios del producto sobre Immich 3.2.4. Debe conservar los mismos catálogos. Repite `--adapter` por cada adaptación adicional. Para cambiar la base de autoría, añade `--core X.Y.Z` a ambos comandos. Para evitar conservar archivos obsoletos, prepara la siguiente revisión en un árbol limpio de la rama `inhouse-plugin`. Sustituye allí el contenido generado por el directorio exportado con sus archivos ocultos. Mantén `.gitattributes` y añade los recursos con `git add -f -- files patches catalogue adapters plugin.json photos.py prepare-mobile-3.2.4.sh README.md LICENSE .gitattributes`. Revisa las eliminaciones y el diff antes de confirmar. Los identificadores del manifiesto y las sumas se recalculan mediante `export`.
 
 Prueba el commit recién creado con `--plugin-ref`, crea una nueva etiqueta inmutable, publica primero la rama y la etiqueta, y fija esa revisión en el producto. Para un complemento ya publicado usa lo siguiente.
 
 ```sh
-python3 inhouse/photos.py pin --plugin 1.0.14
+python3 inhouse/photos.py pin --plugin 1.1.0
 python3 inhouse/photos.py verify
 ```
 

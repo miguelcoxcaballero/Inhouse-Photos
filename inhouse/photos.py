@@ -26,6 +26,7 @@ INHOUSE = "https://github.com/miguelcoxcaballero/Inhouse-Photos.git"
 TAG = "inhouse-plugin-v"
 HEX = re.compile(r"[0-9a-f]{40}")
 VERSION = re.compile(r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)")
+RELEASE_LINE = rb"^version: [0-9]+\.[0-9]+\.[0-9]+\+[0-9]+$"
 ARTIFACTS = {"Inhouse-Photos.apk", "Inhouse-Photos-Android.zip", "SHA256SUMS.txt"}
 # These are a release's receipts and developer infrastructure, not application
 # code. No source directory (including Windows, the portal or vendor) is omitted.
@@ -214,7 +215,7 @@ def record(path, data):
     return {"path": safe(path), "sha256": digest(data)}
 
 
-def export(repo, base, base_version, source, version, destination_path):
+def export(repo, base, base_version, source, version, destination_path, *, adapters=()):
     checked_version(version)
     checked_version(base_version)
     base, source = repo.commit(base), repo.commit(source)
@@ -270,6 +271,43 @@ def export(repo, base, base_version, source, version, destination_path):
             "source": source, "tree": expected, "components": dict(totals),
             "files": raw, "patches": patches, "remove": removals, "catalogue": catalogue,
         }
+        # A reviewed port is a separate delta from a second pristine upstream
+        # commit. Share unchanged artwork, sources and patches by verified path.
+        seen = {base}
+        for target, target_source in sorted(adapters):
+            target = checked_version(target)
+            if target == base_version or target in document.get("adapters", {}):
+                raise Problem("Each Immich version must be listed only once")
+            target_base = repo.release(UPSTREAM, "v" + target)
+            if target_base in seen:
+                raise Problem("An Immich base cannot have two adapters")
+            seen.add(target_base)
+            name = "adapters/" + target + "/plugin.json"
+            with tempfile.TemporaryDirectory(prefix="inhouse-port-") as temp:
+                draft = Path(temp) / "port"
+                port = export(repo, target_base, target, target_source, version, draft)
+                if port["catalogue"] != catalogue:
+                    raise Problem("Adapters must use the same release receipts as the primary build")
+                folder = out / "adapters" / target
+                shared = []
+                for group in ("files", "patches", "catalogue"):
+                    for path in sorted((draft / group).rglob("*")):
+                        if not path.is_file():
+                            continue
+                        location = path.relative_to(draft).as_posix()
+                        shared_bytes = path.read_bytes()
+                        default = out / location
+                        if default.is_file() and default.read_bytes() == shared_bytes:
+                            shared.append(location)
+                        else:
+                            write(folder / location, shared_bytes)
+                port["shared"] = shared
+                raw = encode(port)
+                write(out / name, raw)
+                document.setdefault("adapters", {})[target] = {
+                    "commit": target_base, "sha256": digest(raw),
+                }
+
         write(out / "plugin.json", encode(document))
         write(out / "photos.py", Path(__file__).read_bytes())
         write(out / ".gitattributes", b"* -text\n*.patch diff\n")
@@ -278,16 +316,37 @@ def export(repo, base, base_version, source, version, destination_path):
         readme = HERE / "PLUGIN.md"
         if readme.exists():
             write(out / "README.md", readme.read_bytes())
+        # Ship the reproducible platform code generation entry point with
+        # reviewed releases. It is run separately, never during composition.
+        preparation = HERE / "prepare-mobile-3.2.4.sh"
+        if "3.2.4" in document.get("adapters", {}) and preparation.is_file():
+            write(out / "prepare-mobile-3.2.4.sh", preparation.read_bytes())
         package = Package(out)
         if package.rebuild(repo, base) != expected:
             raise Problem("Round-trip verification failed")
+        for adapter in document.get("adapters", {}).values():
+            target = adapter["commit"]
+            package.for_core(target).rebuild(repo, target)
     return document
 
 
 class Package:
-    def __init__(self, root):
+    def __init__(self, root, *, _port=None):
         self.root = Path(root).resolve()
-        self.manifest = json.loads(self.read("plugin.json"))
+        self.prefix = ""
+        self.shared = set()
+        if _port is None:
+            self.manifest = json.loads(self.read("plugin.json"))
+        else:
+            version, checksum = _port
+            self.prefix = "adapters/" + checked_version(version) + "/"
+            self.manifest = json.loads(self.read("plugin.json", checksum))
+            if "adapters" in self.manifest or self.manifest["base"]["version"] != version:
+                raise Problem("Unexpected adapter base")
+            for name in self.manifest["shared"]:
+                if not safe(name).startswith(("files/", "patches/", "catalogue/")) or name in self.shared:
+                    raise Problem("Invalid shared file")
+                self.shared.add(name)
         if self.manifest.get("format") != 1 or self.manifest.get("name") != "inhouse-photos":
             raise Problem("Unknown plugin format")
         self.version = checked_version(self.manifest["version"])
@@ -297,8 +356,30 @@ class Package:
         oid(self.base["tree"])
         oid(self.manifest["tree"])
 
+        self.adapters = {}
+        for version, info in self.manifest.get("adapters", {}).items():
+            commit = oid(info["commit"])
+            if commit in self.adapters or self.base["commit"] == commit or self.base["version"] == version:
+                raise Problem("Duplicate adapter")
+            checksum = info["sha256"]
+            if not isinstance(checksum, str) or not re.fullmatch(r"[a-f0-9]{64}", checksum):
+                raise Problem("Invalid adapter digest")
+            self.adapters[commit] = (checked_version(version), checksum)
+
+    def for_core(self, commit):
+        """Use a port only on the exact reviewed upstream revision."""
+        if commit not in self.adapters:
+            return self
+        adapter = Package(self.root, _port=self.adapters[commit])
+        if adapter.base["commit"] != commit or adapter.version != self.version:
+            raise Problem("Adapter does not match the selected components")
+        if adapter.manifest["catalogue"] != self.manifest["catalogue"]:
+            raise Problem("Adapter changes the release receipts")
+        return adapter
+
     def path(self, name):
-        path = self.root / safe(name)
+        name = safe(name)
+        path = self.root / (name if name in self.shared else self.prefix + name)
         if path.is_symlink() or not path.resolve().is_relative_to(self.root) or not path.is_file():
             raise Problem(f"Missing or unsafe package file: {name}")
         return path
@@ -350,6 +431,9 @@ class Package:
         return tree
 
     def assemble(self, repo, selected, allow_conflicts=False):
+        adapter = self.for_core(selected)
+        if adapter is not self:
+            return adapter.assemble(repo, selected, allow_conflicts)
         base = repo.release(UPSTREAM, "v" + self.base["version"], self.base["commit"])
         tree = self.rebuild(repo, base)
         if selected == base:
@@ -410,7 +494,7 @@ def translation_value(base, ours, theirs):
 def mobile_version_merge(repo, base, plugin, incoming):
     # App versions are allocated by the Inhouse publication workflow. Remove
     # ONLY this competing upstream release stamp and merge the rest normally.
-    pattern = rb"^version: [0-9]+\.[0-9]+\.[0-9]+\+[0-9]+$"
+    pattern = RELEASE_LINE
     old = re.findall(pattern, base, re.M)
     if len(old) != 1 or len(re.findall(pattern, plugin, re.M)) != 1:
         return None
@@ -473,13 +557,23 @@ def checkout_plugin(repo, ref, folder):
     return Package(folder)
 
 
+def stamped_manifest(repo, template, host):
+    """Only take the release number from the host, never its older dependencies."""
+    if not template or not host or template.mode != "100644" or host.mode != template.mode:
+        return None
+    data = repo.blobs([template.oid, host.oid])
+    if any(len(re.findall(rb"^version\s*:", raw, re.M)) != 1 for raw in data.values()):
+        return None
+    stamp = re.findall(RELEASE_LINE, data[host.oid], re.M)
+    if len(stamp) != 1:
+        return None
+    product, count = re.subn(RELEASE_LINE, stamp[0], data[template.oid], flags=re.M)
+    return product if count == 1 else None
+
+
 def stamp_only(repo, previous, current):
-    if not previous or not current or previous.mode != current.mode:
-        return False
-    blobs = repo.blobs([previous.oid, current.oid])
-    pattern = rb"^version: [0-9]+\.[0-9]+\.[0-9]+\+[0-9]+$"
-    normalised = [re.subn(pattern, b"version: <release>", blobs[item.oid], flags=re.M) for item in (previous, current)]
-    return normalised[0][1] == 1 and normalised[0] == normalised[1]
+    product = stamped_manifest(repo, previous, current)
+    return product is not None and repo.text("hash-object", "--stdin", data=product) == current.oid
 
 
 def portal_stamps(repo, previous, current, *, render=False):
@@ -551,7 +645,14 @@ def portal_stamps(repo, previous, current, *, render=False):
 def stamps(repo, previous, current, *, render=False):
     changes = portal_stamps(repo, previous, current, render=render)
     key = "mobile/pubspec.yaml"
-    if stamp_only(repo, previous.get(key), current.get(key)):
+    if render and key in current:
+        # A core upgrade commonly changes Flutter dependencies. A version
+        # from a source package must never overwrite a signed build number.
+        product = stamped_manifest(repo, previous.get(key), current[key])
+        if product is None:
+            raise Problem("Cannot preserve the mobile release stamp")
+        changes[key] = Entry("100644", repo.text("hash-object", "-w", "--stdin", data=product))
+    elif stamp_only(repo, previous.get(key), current.get(key)):
         changes[key] = current[key]
     return changes
 
@@ -665,7 +766,8 @@ def execute(args):
             check_workspace(repo)
         if args.command == "export":
             core = selected_core(repo, args, lock)
-            result = export(repo, core["commit"], core["version"], args.source, args.version, args.output)
+            result = export(repo, core["commit"], core["version"], args.source, args.version, args.output,
+                            adapters=args.adapter)
             print(f"Inhouse {args.version} verified from {result['source']}")
             print(f"Reassembled tree: {result['tree']}")
             return 0
@@ -686,6 +788,7 @@ def execute(args):
             if lock and not (args.plugin or args.plugin_ref) and package.version != lock["plugin"]["version"]:
                 raise Problem("Plugin and lock versions differ")
         core = selected_core(repo, args, lock, package)
+        package = package.for_core(core["commit"])
         review = args.command == "assemble" and args.review
         tree, conflicts = package.assemble(repo, core["commit"], review)
         if lock and not any((args.plugin, args.plugin_ref, args.package, args.core, args.core_ref)) and lock["tree"] != tree:
@@ -752,6 +855,8 @@ def cli(argv=None):
             action.add_argument("output", type=Path)
         if name == "export":
             action.add_argument("--version", required=True)
+            action.add_argument("--adapter", nargs=2, action="append", default=[], metavar=("IMMICH", "SOURCE"),
+                                help="Also include a tested source commit for this exact Immich tag (repeatable)")
         else:
             options = action.add_mutually_exclusive_group()
             options.add_argument("--plugin", help="Independent Inhouse release, e.g. 1.0.0")

@@ -1,10 +1,10 @@
 name: Inhouse mobile regression checks
 on:
   pull_request:
-    paths: ['mobile/**', 'android-update.json', '.github/workflows/inhouse-mobile-checks.yml']
+    paths: ['mobile/**', 'inhouse/prepare-mobile-3.2.4.sh', 'android-update.json', '.github/workflows/inhouse-mobile-checks.yml']
   push:
     branches: [main]
-    paths: ['mobile/**', 'android-update.json', '.github/workflows/inhouse-mobile-checks.yml']
+    paths: ['mobile/**', 'inhouse/prepare-mobile-3.2.4.sh', 'android-update.json', '.github/workflows/inhouse-mobile-checks.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -24,9 +24,18 @@ jobs:
         with:
           github_token: ${{ github.token }}
           working_directory: ./mobile
-      - run: flutter pub get --enforce-lockfile
-      - run: dart run build_runner build --delete-conflicting-outputs
-      - run: mise //mobile:codegen:translation
+      - name: Generate the Flutter sources for the selected Immich core
+        working-directory: .
+        run: |
+          set -euo pipefail
+          if grep -Eq '^  flutter: 3\.47\.1$' mobile/pubspec.yaml; then
+            bash inhouse/prepare-mobile-3.2.4.sh
+          else
+            cd mobile
+            flutter pub get --enforce-lockfile
+            dart run build_runner build --delete-conflicting-outputs
+            mise //mobile:codegen:translation
+          fi
       - run: dart analyze --fatal-infos
       - run: >-
           flutter test

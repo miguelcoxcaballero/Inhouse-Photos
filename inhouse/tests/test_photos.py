@@ -76,6 +76,119 @@ class Composer(unittest.TestCase):
         self.commit({"inhouse/versions.json": json.dumps(lock).encode()})
         return lock
 
+    def port(self):
+        upstream = self.incoming({"mobile/ui.dart": b"Immich Next\n", "server/new": b"feature\n"})
+        self.repo.run("tag", "v3.2.4", upstream)
+        self.repo.run("switch", "-q", "--detach", self.head)
+        tested = self.commit({
+            "mobile/ui.dart": b"New APIs with Inhouse design\n", "server/new": b"feature\n",
+            "mobile/pubspec.yaml": b"name: app\nversion: 3.1.111+5169\nnew: reviewed\n",
+            "desktop/Second.cs": b"adapter-only source\n",
+        })
+        return upstream, tested
+
+    def dual(self):
+        upstream, tested = self.port()
+        export(self.repo, self.base, "3.1.0", self.head, "1.1.0", self.plugin, adapters=[("3.2.4", tested)])
+        return Package(self.plugin), upstream, tested
+
+    def test_same_extension_assembles_both_reviewed_hosts_with_shared_sources(self):
+        package, upstream, tested = self.dual()
+        for host, reference in ((self.base, self.head), (upstream, tested)):
+            tree, conflicts = package.assemble(self.repo, host)
+            self.assertEqual(conflicts, [])
+            self.assertGreater(compare(self.repo, tree, reference), 0)
+            self.assertNotIn("android-update.json", self.repo.files(tree))
+            self.assertNotIn("Inhouse-Photos.apk", self.repo.files(tree))
+            self.assertNotIn("updates/B.json", self.repo.files(tree))
+        port = package.for_core(upstream)
+        self.assertEqual(port.version, "1.1.0")
+        self.assertEqual(port.base["commit"], upstream)
+        self.assertEqual(port.base["version"], "3.2.4")
+        self.assertEqual(port.fallbacks(self.repo), package.fallbacks(self.repo))
+        self.assertEqual(port.path("files/desktop/Window.cs"), self.plugin / "files/desktop/Window.cs")
+        self.assertFalse((self.plugin / "adapters/3.2.4/files/desktop/Window.cs").exists())
+        self.assertEqual(port.path("files/desktop/Second.cs").read_bytes(), b"adapter-only source\n")
+
+    def test_adapter_is_exact_and_unreviewed_tag_still_requires_merge_review(self):
+        package, _, _ = self.dual()
+        next_host = self.incoming({"mobile/ui.dart": b"new incompatible host\n"})
+        self.assertIs(package.for_core(next_host), package)
+        with self.assertRaisesRegex(Problem, "needs review"):
+            package.assemble(self.repo, next_host)
+        _, blocked = package.assemble(self.repo, next_host, True)
+        self.assertEqual(blocked, ["mobile/ui.dart"])
+
+    def test_tampered_port_does_not_change_default_and_cannot_be_applied(self):
+        package, upstream, _ = self.dual()
+        port = self.plugin / "adapters/3.2.4/plugin.json"
+        port.write_bytes(port.read_bytes() + b" ")
+        with self.assertRaisesRegex(Problem, "differs"):
+            package.assemble(self.repo, upstream)
+        self.assertEqual(package.assemble(self.repo, self.base)[1], [])
+
+    def test_adapter_and_default_validate_the_same_shared_file(self):
+        package, upstream, _ = self.dual()
+        write(self.plugin / "files/desktop/Window.cs", b"altered")
+        for host in (self.base, upstream):
+            with self.assertRaisesRegex(Problem, "differs"):
+                package.assemble(self.repo, host)
+
+    def test_adapter_refuses_inconsistent_receipts_without_partial_output(self):
+        self.port()
+        changed = self.commit({"android-update.json": b'{"version":"9.9.9"}'})
+        with self.assertRaisesRegex(Problem, "same release receipts"):
+            export(self.repo, self.base, "3.1.0", self.head, "1.1.0", self.plugin, adapters=[("3.2.4", changed)])
+        self.assertFalse(self.plugin.exists())
+
+    def test_adapter_rejects_duplicate_or_unsafe_base(self):
+        _, tested = self.port()
+        for versions in (["../other"], ["3.1.0"], ["3.2.4", "3.2.4"]):
+            with self.assertRaises(Problem):
+                export(self.repo, self.base, "3.1.0", self.head, "1.1.0", self.plugin,
+                       adapters=[(version, tested) for version in versions])
+            self.assertFalse(self.plugin.exists())
+
+    def test_new_mobile_dependencies_cannot_revert_an_already_published_version(self):
+        package, upstream, tested = self.dual()
+        self.repo.run("switch", "-q", "main")
+        receipt = self.commit({"mobile/pubspec.yaml": b"name: app\nversion: 3.1.113+5171\nold: stable\n"})
+        tree, _ = package.assemble(self.repo, upstream)
+        with self.assertRaisesRegex(Problem, "mobile/pubspec.yaml"):
+            compare(self.repo, tree, receipt)
+        delivered = delivery(self.repo, tree, receipt)
+        expected = b"name: app\nversion: 3.1.113+5171\nnew: reviewed\n"
+        self.assertEqual(self.repo.run("show", delivered + ":mobile/pubspec.yaml").stdout, expected)
+        applied = self.repo.text("commit-tree", delivered, "-m", "preserve signed app version")
+        self.assertGreater(compare(self.repo, tree, applied), 0)
+
+    def test_ambiguous_mobile_version_stops_upgrade_without_creating_a_patch(self):
+        package, upstream, tested = self.dual()
+        self.repo.run("switch", "-q", "main")
+        self.commit({"mobile/pubspec.yaml": b"name: app\nversion: 3.1.113+5171\nversion: 3.1.99+5100\n"})
+        tree, _ = package.assemble(self.repo, upstream)
+        output = self.home / "ambiguous"
+        with self.assertRaisesRegex(Problem, "release stamp"):
+            propose(self.repo, {"version": "3.2.4", "commit": upstream}, package, tested, tree, "HEAD", output)
+        self.assertFalse(output.exists())
+
+    def test_proposal_switches_only_the_host_and_preserves_delivery(self):
+        package, upstream, tested = self.dual()
+        self.repo.run("switch", "-q", "main")
+        plan = self.home / "plan"
+        tree, _ = package.assemble(self.repo, upstream)
+        old = self.repo.commit("HEAD")
+        propose(self.repo, {"version": "3.2.4", "commit": upstream}, package, tested, tree, "HEAD", plan)
+        data = json.loads((plan / "upgrade.json").read_text())
+        self.assertEqual(data["components"]["plugin"]["version"], "1.1.0")
+        self.assertEqual(data["components"]["core"]["commit"], upstream)
+        self.assertIn("mobile/ui.dart", data["paths"])
+        self.assertFalse(set(data["paths"]).intersection({
+            ".github/workflows/build.yml", "android-update.json", "Inhouse-Photos.apk", "updates/B.json",
+        }))
+        self.assertEqual(old, self.repo.commit("HEAD"))
+        self.assertEqual(self.repo.text("status", "--porcelain"), "")
+
     def test_review_only_advances_one_core_and_keeps_delivery_and_index(self):
         lock = self.preview_host()
         original = self.repo.commit("HEAD")
