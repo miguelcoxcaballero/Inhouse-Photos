@@ -50,23 +50,18 @@ jobs:
           dart run build_runner build --delete-conflicting-outputs
           dart run easy_localization:generate -S ../i18n
           dart run bin/generate_keys.dart
-      - name: Prepare the same instrumented client with its original color themes
+      - name: Build a test app with on-demand reads
         run: |
           set -euo pipefail
           test ! -e mobile/android/key.jks
-          for p in mobile/lib/theme/{color_scheme,dynamic_theme}.dart mobile/lib/providers/theme.provider.dart; do
-            git show HEAD^:"$p" > "$p"
-          done
           cd mobile
-          flutter build apk --release --target-platform android-x64 --build-number 7171 --build-name 3.1.113 --no-pub
+          flutter build apk --release --target-platform android-x64 --build-number 7171 --build-name 3.1.113 --dart-define=PREPARE_GALLERY=false --no-pub
           cp build/app/outputs/flutter-apk/app-release.apk "$RUNNER_TEMP/first.apk"
-      - name: Build the same test app with only the selected preset
+      - name: Build an identical test app that prepares the first viewport during routing
         run: |
           set -euo pipefail
-          git restore --source=HEAD --worktree -- mobile/lib/theme/{color_scheme,dynamic_theme}.dart mobile/lib/providers/theme.provider.dart
-          git diff --exit-code -- mobile/lib
           cd mobile
-          flutter build apk --release --target-platform android-x64 --build-number 7171 --build-name 3.1.113 --no-pub
+          flutter build apk --release --target-platform android-x64 --build-number 7171 --build-name 3.1.113 --dart-define=PREPARE_GALLERY=true --no-pub
           cp build/app/outputs/flutter-apk/app-release.apk "$RUNNER_TEMP/second.apk"
           ! cmp --silent "$RUNNER_TEMP/first.apk" "$RUNNER_TEMP/second.apk"
           df -h "$RUNNER_TEMP"

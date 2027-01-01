@@ -152,7 +152,8 @@ def gallery(tag, started, login=False):
                         times[key]=int(t)-first
                 record('STAGES '+tag+' '+' '.join(key+'='+str(t) for key,t in times.items()))
                 if not login and not tag.startswith('switch'):
-                    assert all(k in times for k in ('activity','preset','startpreset','load','sharp','shown')), 'Missing cold launch event'
+                    assert all(k in times for k in ('activity','preset','startpreset','load','sharp','shown','query','buckets','publish')), 'Missing cold launch event'
+                    assert ('prepare' in times) == ('second' in tag) and ('warm' in times) == ('second' in tag)
             assert shell('pidof', APP) and ('Process: ' + APP + ',') not in shell('logcat', '-b', 'crash', '-d')
             return True
         if (login and checks % 2 == 0) or checks % 10 == 0:
@@ -192,7 +193,7 @@ def exercise(port, password):
         uid = shell('pm', 'list', 'packages', '-U', APP)
         assert 'uid:' in uid
         # Interleave blocks to reduce the impact of a changing runner load.
-        for block, variant in enumerate(('first','second','first','second')):
+        for block, variant in enumerate(('first','second','second','first','first','second')):
             file = Path(os.environ['RUNNER_TEMP']) / (variant+'.apk')
             if block:
                 assert b'Success' in adb('install','-r',str(file),timeout=120)

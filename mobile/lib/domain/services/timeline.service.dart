@@ -1,3 +1,4 @@
+import 'package:immich_mobile/launch_probe.dart';
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -292,6 +293,7 @@ class TimelineService {
   }
 
   Future<void> _applyBuckets(List<Bucket> buckets) async {
+    if (origin == TimelineOrigin.main && buckets.isNotEmpty) startupEvent('buckets');
     // Database content and grid geometry have separate notifications. A
     // same-count upload or edit refreshes metadata without reconstructing all
     // slivers. Unchanged panels keep their decoded textures.
@@ -377,6 +379,7 @@ class TimelineService {
       return;
     }
     final snapshot = _TimelineBucketSnapshot(++_publishedBucketRevision, List.unmodifiable(buckets));
+    if (origin == TimelineOrigin.main && _buffer.isNotEmpty) startupEvent('publish');
     _latestBucketSnapshot = snapshot;
     _publishedBuckets.add(snapshot);
     EventStream.shared.emit(const TimelineReloadEvent());
