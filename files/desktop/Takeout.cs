@@ -69,7 +69,7 @@ namespace InhousePhotos {
       if(delivery.Pending!=null)throw new IOException(delivery.Pending);
       return delivery.Files;
     }
-    internal static Delivery Inspect(string directory,CancellationToken token) {
+    internal static Delivery Inspect(string directory,CancellationToken token,HashSet<string> existingDates=null,DateTime? since=null) {
       token.ThrowIfCancellationRequested();
       if(!Directory.Exists(directory)||(File.GetAttributes(directory)&FileAttributes.ReparsePoint)!=0)
         throw new IOException("No se puede abrir Descargas. Usa Elegir ZIP para indicar dónde están los archivos.");
@@ -81,9 +81,13 @@ namespace InhousePhotos {
         var match=Part.Match(Path.GetFileName(path));
         if(!match.Success)continue;
         var date=match.Groups["date"].Value.ToUpperInvariant();
+        if(existingDates!=null&&existingDates.Contains(date))continue;
         DateTime stamp;
         if(!DateTime.TryParseExact(date,"yyyyMMdd'T'HHmmss'Z'",CultureInfo.InvariantCulture,
           DateTimeStyles.AssumeUniversal|DateTimeStyles.AdjustToUniversal,out stamp))continue;
+        if(since.HasValue&&stamp<=since.Value)continue;
+        if(existingDates!=null&&latest!=null&&stamp!=latest.Created)
+          throw new IOException("Hay varias copias nuevas. Pulsa «Elegir ZIP» y selecciona una sola.");
         if(latest!=null&&stamp<latest.Created)continue;
         if(latest==null||stamp>latest.Created) {
           found.Clear();latest=new Delivery{Created=stamp,Group=match.Groups["set"].Value};
@@ -123,28 +127,50 @@ namespace InhousePhotos {
   internal sealed class MountedTakeout {
     readonly string home,directory;
     readonly DateTime after;
+    readonly HashSet<string> previousDownloads;
     TakeoutDownloads.Delivery expected;
     int lastPart;
     DateTime stableSince;
     string revision,accepted;
-    internal int Count {get{return expected==null?0:expected.Files.Length;}}
-    internal MountedTakeout(string home,DateTime now,CancellationToken token) {
+    internal int Count {get;private set;}
+    internal MountedTakeout(string home,DateTime now,CancellationToken token)
+      :this(home,now,token,false) {}
+    internal static MountedTakeout Browser(string folder,DateTime now,CancellationToken token) {
+      return new MountedTakeout(folder,now,token,true);
+    }
+    MountedTakeout(string home,DateTime now,CancellationToken token,bool browser) {
       this.home=home;
-      directory=Path.Combine(home,"Takeout");
-      var old=Inspect(token);
+      directory=browser?home:Path.Combine(home,"Takeout");
       after=now.AddMinutes(-5);
-      if(old!=null&&old.Created>after)after=old.Created;
+      if(!browser) {
+        var old=Inspect(token);
+        if(old!=null&&old.Created>after)after=old.Created;
+        return;
+      }
+      token.ThrowIfCancellationRequested();
+      // Record export dates, not file contents. Never consider an export
+      // already in Downloads at launch, even if it was only partly present.
+      if(!Directory.Exists(home)||(File.GetAttributes(home)&FileAttributes.ReparsePoint)!=0)
+        throw new IOException("No se puede comprobar Descargas. Usa «Elegir ZIP».");
+      previousDownloads=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+      foreach(var path in Directory.EnumerateFiles(home,"takeout-*",SearchOption.TopDirectoryOnly)) {
+        token.ThrowIfCancellationRequested();
+        var match=TakeoutDownloads.Part.Match(Path.GetFileName(path));
+        if(match.Success)previousDownloads.Add(match.Groups["date"].Value);
+      }
     }
     TakeoutDownloads.Delivery Inspect(CancellationToken token) {
       token.ThrowIfCancellationRequested();
       if(!Directory.Exists(home)||(File.GetAttributes(home)&FileAttributes.ReparsePoint)!=0)
-        throw new IOException("Conecta Google Drive y vuelve a buscar tu copia.");
+        throw new IOException(previousDownloads==null?"Conecta Google Drive y vuelve a buscar tu copia.":
+          "No se puede comprobar Descargas. Usa «Elegir ZIP».");
       if(!Directory.Exists(directory))return null;
-      return TakeoutDownloads.Inspect(directory,token);
+      return TakeoutDownloads.Inspect(directory,token,previousDownloads,previousDownloads==null?(DateTime?)null:after);
     }
     internal string[] Ready(DateTime now,CancellationToken token) {
       var next=Inspect(token);
-      if(next==null||next.Created<=after){revision=null;return null;}
+      if(next==null||next.Created<=after){Count=0;revision=null;return null;}
+      Count=next.Files.Length;
       if((expected!=null&&(next.Created!=expected.Created||next.Group!=expected.Group))||next.Created>now.AddMinutes(5))
         throw new IOException("Comprueba qué copia quieres importar. Elige los ZIP de una sola exportación.");
       if(accepted!=null&&!next.Revision.StartsWith(accepted,StringComparison.Ordinal))
@@ -153,9 +179,20 @@ namespace InhousePhotos {
       lastPart=Math.Max(lastPart,next.LastPart);
       if(next.Pending!=null||next.Files.Length<lastPart){revision=null;return null;}
       if(revision!=next.Revision){stableSince=now;revision=next.Revision;return null;}
-      if(now-stableSince<TimeSpan.FromMinutes(3)){if(now<stableSince)stableSince=now;return null;}
-      accepted=revision;
+      var settle=previousDownloads==null?TimeSpan.FromMinutes(3):TimeSpan.FromSeconds(6);
+      if(now-stableSince<settle){if(now<stableSince)stableSince=now;return null;}
+      if(previousDownloads==null)accepted=revision;
       return next.Files;
+    }
+    internal string Offer {get{return revision;}}
+    // Browsers write to a shared folder. Match the exact set shown to the
+    // user again on confirmation, before opening a single archive.
+    internal string[] ConfirmBrowser(string offered,DateTime now,CancellationToken token) {
+      if(previousDownloads==null||offered==null)throw new InvalidOperationException();
+      var files=Ready(now,token);
+      if(files==null||offered!=revision)return null;
+      accepted=revision;
+      return files;
     }
     // A partial or out-of-order arrival is an extension only if the exact
     // previously indexed prefix is intact. Do not switch exports or accounts.
@@ -163,9 +200,9 @@ namespace InhousePhotos {
       var next=Inspect(token);
       if(accepted==null||next==null||next.Created!=expected.Created||next.Group!=expected.Group||
         !next.Revision.StartsWith(accepted,StringComparison.Ordinal))
-        throw new IOException("La copia ha cambiado. Comprueba los ZIP en Drive.");
+        throw new IOException("La copia ha cambiado. Comprueba los ZIP de Takeout.");
       if(next.LastPart<=expected.Files.Length) {
-        if(next.Pending!=null||next.Revision!=accepted)throw new IOException("Comprueba la copia en Google Drive.");
+        if(next.Pending!=null||next.Revision!=accepted)throw new IOException("Comprueba los ZIP de Takeout.");
         return false;
       }
       lastPart=Math.Max(lastPart,next.LastPart);
@@ -187,6 +224,10 @@ namespace InhousePhotos {
     internal string Name,Folder;
     // Position in the ordered ZIP entries, before the metadata-first sort.
     internal int Entry;
+    internal bool ArchivedEntry;
+    internal PhotoSource WithContent(Func<Stream> content) {
+      var copy=(PhotoSource)MemberwiseClone();copy.Open=content;return copy;
+    }
     internal long Length;
     internal DateTimeOffset FileTime;
     internal Func<Stream> Open;
@@ -363,7 +404,7 @@ namespace InhousePhotos {
       foreach(var entry in zip.Entries) {
         cancel.ThrowIfCancellationRequested();
         if(entry.Name.Length==0)continue;
-        Add(entry.FullName,entry.Length,entry.LastWriteTime,entry.Open);
+        Add(entry.FullName,entry.Length,entry.LastWriteTime,entry.Open,true);
       }
     }
     static void Index(Dictionary<string,PhotoSource> map,string key,PhotoSource file) {
@@ -396,7 +437,7 @@ namespace InhousePhotos {
         stem=stem.Substring(0,suffix);
       return Numbered.Replace(stem+duplicate.Value,"$1$3$2");
     }
-    void Add(string relative,long length,DateTimeOffset time,Func<Stream> open) {
+    void Add(string relative,long length,DateTimeOffset time,Func<Stream> open,bool archivedEntry=false) {
       if(++entries>MaxEntries)throw new IOException("Hay demasiadas entradas. Importa los ZIP en varios lotes.");
       if(entries%250==0)progress?.Invoke(entries);
       var segments=relative.Replace('\\','/').Split('/');
@@ -413,7 +454,7 @@ namespace InhousePhotos {
       if(start>=segments.Length)return;
       var folder=string.Join("/",segments.Skip(start).Take(segments.Length-start-1)).Normalize(NormalizationForm.FormC);
       if(length<=0||(json&&length>MaxJson)){Warnings++;return;}
-      var source=new PhotoSource{Entry=entries,Name=name,Folder=folder,Length=length,FileTime=time,Open=open};
+      var source=new PhotoSource{Entry=entries,ArchivedEntry=archivedEntry,Name=name,Folder=folder,Length=length,FileTime=time,Open=open};
       if(!json) {
         photos.Add(source);
         Bytes=checked(Bytes+length);

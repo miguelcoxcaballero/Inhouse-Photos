@@ -112,6 +112,13 @@ namespace InhousePhotos {
     Assert(!PublicDownloads.KnownTemplate("mark.svg",new byte[]{255}),"invalid text is preserved");
     Assert(!PublicDownloads.KnownTemplate("index.html",new byte[65537]),"cannot inspect oversized custom pages");
     Assert(!PublicDownloads.KnownTemplate(".env",restored),"cannot recognise private paths");
+    foreach(var template in new[]{"index.html","vincular.html","servidor/index.html","photos.js"}) {
+      var text=Encoding.UTF8.GetString(bundle[template]).Replace("3.1.116","3.1.119").Replace("3.1.112","3.1.120");
+      Assert(PublicDownloads.KnownTemplate(template,Encoding.UTF8.GetBytes(text)),"recognise updated stock page after loss of local records: "+template);
+      Assert(!PublicDownloads.KnownTemplate(template,Encoding.UTF8.GetBytes(text+" ")),"protect custom text on "+template);
+      if(template.EndsWith(".html"))
+        Assert(!PublicDownloads.KnownTemplate(template,Encoding.UTF8.GetBytes(text.Replace("https://github.com/","https://example.test/"))),"custom link kept on "+template);
+    }
     var html=PublicDownloads.RefreshHtml(Encoding.UTF8.GetString(bundle["index.html"]),next,true);Assert(html.Contains(next.windows.InstallerUrl)&&html.Contains(next.android.apkUrl)&&html.Contains("Versión 3.1.97"),"HTML offline links and labels refreshed");
     Assert(PublicDownloads.RefreshHtml(Encoding.UTF8.GetString(bundle["servidor/index.html"]),next,false).Contains(next.windows.InstallerUrl),"USB upgrade link refreshed");
     var pairing=PublicDownloads.RefreshHtml(Encoding.UTF8.GetString(bundle["vincular.html"]),next,false,true);

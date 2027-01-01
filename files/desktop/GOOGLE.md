@@ -1,18 +1,24 @@
 # Traer toda tu biblioteca de Google Fotos
 
-1. Inicia sesión en [Drive para ordenadores](https://www.google.com/drive/download/). Abre **Importar → Toda la biblioteca → Conectar con Google** en Inhouse Photos.
-2. Pulsa **Crear e importar**. En [Google Takeout](https://takeout.google.com/settings/takeout/custom/photos) selecciona Google Fotos con todos los álbumes. Elige **Añadir a Drive**, formato **ZIP** y **Crear exportación**.
-3. Deja Fotos abierto. Puedes minimizar la ventana. Fotos esperará los ZIP y los guardará en tu biblioteca del PC.
+En el PC, abre **Importar → Toda la biblioteca → Conectar con Google**. Tus fotos y vídeos se quedan en Google. [Guía con capturas](https://inhouse.miguelcoxcaballero.com/fotos/google/).
 
-Durante la espera, pulsa [**Ver los pasos**](https://inhouse.miguelcoxcaballero.com/fotos/google/#copia) si necesitas consultar qué elegir en Google.
+## Sin instalar Drive
 
-**Si ya tienes una copia**, pulsa **Usar una copia anterior**. Si tienes varias cuentas, pulsa **Elegir Mi unidad** y selecciona la de Google Fotos. Puedes hacerlo antes de pedir la copia.
+1. Pulsa **Usar el navegador**. En [Google Takeout](https://takeout.google.com/settings/takeout/custom/photos), mantén todos los álbumes seleccionados. Elige el enlace por correo, formato **ZIP** y **Crear exportación**.
+2. Cuando llegue el correo de Google, guarda todos los ZIP en **Descargas** sin descomprimirlos. Puedes minimizar Fotos mientras esperas.
+3. Comprueba que el número del botón **Importar** coincida con el del correo. Pulsa el botón para guardar las fotos en tu biblioteca.
 
-Usa la misma cuenta en Drive y Takeout. Necesitas espacio en Drive y en el PC. Puedes [ver tus exportaciones](https://takeout.google.com/manage) mientras esperas. Fotos espera hasta siete días, o hasta que cierres la ventana.
+Fotos solo detecta las nuevas partes de Takeout en Descargas y te pide confirmación antes de abrirlas. Si los ZIP ya estaban ahí o los guardaste en otra carpeta, pulsa **Elegir ZIP**. Si cerraste Fotos, abre **Toda la biblioteca → Usar archivos ZIP**.
 
-Si Google envía la copia en partes, Fotos las reúne. Al terminar, compara el total de ZIP con el correo de Google. Si falta alguno, espera a que llegue y pulsa **Usar una copia anterior**. Se omitirán los originales ya guardados.
+## Automático con Drive para ordenadores
 
-**Si prefieres no usar Drive**, pide a Google el enlace por correo, deja todos los ZIP en Descargas sin descomprimirlos y pulsa **Usar archivos ZIP → Buscar en Descargas**.
+1. Inicia sesión en [Drive para ordenadores](https://www.google.com/drive/download/) con la cuenta de Google Fotos. Si hay varias, pulsa **Elegir Mi unidad** en Fotos y elige la carpeta de esa cuenta.
+2. Pulsa **Crear e importar**. En Google Takeout, mantén todos los álbumes seleccionados. Elige **Añadir a Drive**, formato **ZIP** y **Crear exportación**.
+3. Deja Fotos abierto. Cuando lleguen los ZIP, los importará automáticamente. Puedes minimizar la ventana y [ver los pasos](https://inhouse.miguelcoxcaballero.com/fotos/google/#copia).
+
+Necesitas espacio en Drive y en el PC. [Consulta tus exportaciones](https://takeout.google.com/manage) si la copia tarda en llegar. Fotos espera hasta siete días o hasta que cierres la ventana.
+
+Si Google divide la copia en varios ZIP, compara el total con el del correo. Si llega una parte más tarde, pulsa **Usar una copia anterior**. Fotos omite los originales ya guardados en la biblioteca local y respeta la papelera.
 
 ## Conexión directa
 
@@ -38,6 +44,6 @@ Solo se necesita para la conexión directa o el selector.
 
 1. En un proyecto de Google Cloud, activa [Google Drive API](https://console.cloud.google.com/apis/library/drive.googleapis.com) para la conexión directa o [Photos Picker API](https://console.cloud.google.com/apis/library/photospicker.googleapis.com) para una selección.
 2. Configura el consentimiento en [Google Auth Platform](https://console.cloud.google.com/auth/overview). Para una prueba, incluye la cuenta que va a importar entre los usuarios de prueba. La distribución pública de permisos restringidos está sujeta a la revisión de Google.
-3. Crea un [cliente OAuth de escritorio](https://console.cloud.google.com/auth/clients) y descarga su JSON. En el gestor, pulsa **Conexión directa → Elegir archivo**. El cliente se guarda cifrado para el usuario de Windows. No lo subas al repositorio ni lo compartas por chat.
+3. Crea un [cliente OAuth de escritorio](https://console.cloud.google.com/auth/clients) y descarga su JSON. En el gestor, abre **Importar**, pulsa el icono de ajustes de arriba a la derecha y elige **Elegir archivo**. El cliente se guarda cifrado para el usuario de Windows. No lo subas al repositorio ni lo compartas por chat.
 
 El inicio de sesión usa el módulo de Inhouse en el navegador. Cada flujo solicita su propio permiso de lectura. Puedes [revocar el acceso](https://myaccount.google.com/connections). Desde marzo de 2025, [la API de Google Fotos](https://developers.google.com/photos/support/updates) exige seleccionar elementos para acceder a una biblioteca existente. La copia completa requiere autorizar la exportación en Takeout.
