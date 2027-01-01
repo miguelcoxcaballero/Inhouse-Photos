@@ -25,4 +25,24 @@ void main() {
     expect(panel.take(35, 0), List.generate(19, (i) => i + 16));
     expect(panel.needsRefill(35, 0), isFalse);
   });
+
+  test('a resumed panel spends its budget on the tail, skipping existing requests', () {
+    final panel = ThumbnailWindow();
+    const length = 4 * 48;
+    expect(panel.take(length, 0), hasLength(24));
+    panel.restart();
+    expect(panel.take(length, 4, needed: (i) => i >= 161), List.generate(20, (i) => 161 + i));
+    expect(panel.take(length, 12, needed: (i) => i >= 161), List.generate(11, (i) => 181 + i));
+    expect(panel.needsRefill(length, 0), isFalse);
+  });
+
+  test('a sparse panel fills every hole in the same frame and then stops', () {
+    final panel = ThumbnailWindow();
+    const missing = {1, 103, 191};
+    expect(panel.take(192, 3, needed: missing.contains), orderedEquals(missing));
+    expect(panel.needsRefill(192, 0), isFalse);
+    panel.restart();
+    expect(panel.take(192, 0, needed: (_) => false), isEmpty);
+    expect(panel.needsRefill(192, 0), isFalse);
+  });
 }

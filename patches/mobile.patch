@@ -7834,10 +7834,10 @@ index 6a9fbdb2041247c80341460b92d4b6fabffb8e6b..777e6ddfc39212fcce8ed7c85962702b
      );
    }
 diff --git a/mobile/lib/main.dart b/mobile/lib/main.dart
-index f576a7c63c4544b7a2e2ebab86e827eb31c4464b..681ec5863df7e126cb85922a78d44dfdbedbbd1e 100644
+index f576a7c63c4544b7a2e2ebab86e827eb31c4464b..f78e5a427268f055d2d4227ea023aef53a6de64a 100644
 --- a/mobile/lib/main.dart
 +++ b/mobile/lib/main.dart
-@@ -1,303 +1,385 @@
+@@ -1,303 +1,389 @@
 -import 'dart:async';
 -import 'dart:io';
 -import 'dart:math';
@@ -8238,15 +8238,20 @@ index f576a7c63c4544b7a2e2ebab86e827eb31c4464b..681ec5863df7e126cb85922a78d44dfd
 +}
 +
 +Future<Widget> _startApp() async {
-+  // Preferences for translations and the photo database are independent.
++  // Run independent native requests while the library opens. Wait until
++  // the first frame is submitted before building the locale and time tables.
 +  final domain = Bootstrap.initDomain();
-+  await Future.wait<Object?>([domain, EasyLocalization.ensureInitialized()]);
-+  final (drift, _) = await domain;
-+  // Worker setup has no dependency on the palette or download manager.
-+  await Future.wait([
-+    initApp(),
++  await Future.wait<Object?>([
++    domain,
++    EasyLocalization.ensureInitialized(),
++    WidgetsBinding.instance.endOfFrame.then<void>((_) async {
++      initializeTimeZones();
++      await Future.wait([initializeDateFormatting(), DynamicTheme.fetchSystemPalette()]);
++    }),
 +    workerManagerPatch.init(dynamicSpawning: true, isolatesCount: max(Platform.numberOfProcessors - 1, 5)),
 +  ]);
++  final (drift, _) = await domain;
++  await initApp();
 +  await migrateDatabaseIfNeeded(drift);
 +
 +  return ProviderScope(overrides: [driftProvider.overrideWith(driftOverride(drift))], child: const MainWidget());
@@ -8280,8 +8285,7 @@ index f576a7c63c4544b7a2e2ebab86e827eb31c4464b..681ec5863df7e126cb85922a78d44dfd
 +    return true;
 +  };
 +
-+  initializeTimeZones();
-+  await Future.wait([initializeDateFormatting(), DynamicTheme.fetchSystemPalette(), _configureDownloads()]);
++  await _configureDownloads();
 +
 +  LicenseRegistry.addLicense(() async* {
 +    for (final license in nonPubLicenses.entries) {
@@ -14714,7 +14718,7 @@ index 355e1a01a816b65cd42b0339e30c4684281d8602..1364bf22577d7ca2c38ba2f6203ef1d2
        menuChildren.add(
          BaseActionButton(
 diff --git a/mobile/lib/presentation/widgets/timeline/fixed/segment.model.dart b/mobile/lib/presentation/widgets/timeline/fixed/segment.model.dart
-index 7712983fde901a85d1056562153da4d4a007cd91..960ee174e5af2953c4253d409cc0deec643d63cc 100644
+index 7712983fde901a85d1056562153da4d4a007cd91..f8ab1f1ff4fb68603814641e5c094189802dc3c3 100644
 --- a/mobile/lib/presentation/widgets/timeline/fixed/segment.model.dart
 +++ b/mobile/lib/presentation/widgets/timeline/fixed/segment.model.dart
 @@ -1,14 +1,27 @@
@@ -16055,7 +16059,7 @@ index 7712983fde901a85d1056562153da4d4a007cd91..960ee174e5af2953c4253d409cc0deec
    bool _getLockSelectionStatus(WidgetRef ref) {
      final lockSelectionAssets = ref.read(multiSelectProvider.select((state) => state.lockedSelectionAssets));
  
-@@ -256,21 +1380,2166 @@ class _AssetTileWidget extends ConsumerWidget {
+@@ -256,21 +1380,2187 @@ class _AssetTileWidget extends ConsumerWidget {
  
      final lockSelection = _getLockSelectionStatus(ref);
      final showStorageIndicator = ref.watch(timelineArgsProvider.select((args) => args.showStorageIndicator));
@@ -17025,12 +17029,12 @@ index 7712983fde901a85d1056562153da4d4a007cd91..960ee174e5af2953c4253d409cc0deec
 +    // per-asset upgrade below is restricted to what is actually on screen.
 +    final priority = _viewportState().priority;
 +    final targetGeneration = generation ?? _generation;
-+    if (!_deferHighResolution && ((_sharpPreviews?.cells.isNotEmpty ?? false) || _readyCount > 0)) {
-+      unawaited(_buildCompositeAtlas(targetGeneration));
-+    }
 +    if (!_baseAtlasReady && !_metadataAtlasRequested) {
 +      _metadataAtlasRequested = true;
 +      unawaited(_buildThumbhashAtlas(targetGeneration, priority: priority));
++    }
++    if (!_deferHighResolution && ((_sharpPreviews?.cells.isNotEmpty ?? false) || _readyCount > 0)) {
++      unawaited(_buildCompositeAtlas(targetGeneration));
 +    }
 +    _queueMissingActualThumbnails(generation: targetGeneration);
 +  }
@@ -17098,12 +17102,16 @@ index 7712983fde901a85d1056562153da4d4a007cd91..960ee174e5af2953c4253d409cc0deec
 +    // painting its placeholder, with nothing left that would ever try again.
 +    // Whatever goes wrong for one cell, the panel still gets another go.
 +    try {
-+      for (final index in _window.take(assets.length, _pendingIndexes.length)) {
-+        if (_mergedIndexes.contains(index) ||
-+            _images[index] != null ||
-+            (_sharpPreviews?.cells[index]?.pixels ?? 0) >= _targetPixels) {
-+          continue;
-+        }
++      final batch = _window.take(
++        assets.length,
++        _pendingIndexes.length,
++        needed: (index) =>
++            !_mergedIndexes.contains(index) &&
++            !_pendingIndexes.contains(index) &&
++            _images[index] == null &&
++            (_sharpPreviews?.cells[index]?.pixels ?? 0) < _targetPixels,
++      );
++      for (final index in batch) {
 +        _requestActualThumbnail(index, targetGeneration, priority: panelPriority + (index ~/ widget.columnCount));
 +      }
 +    } finally {
@@ -17315,7 +17323,11 @@ index 7712983fde901a85d1056562153da4d4a007cd91..960ee174e5af2953c4253d409cc0deec
 +        unawaited(_persistAtlas(atlas, exact: false));
 +      }
 +      _queueMissingActualThumbnails(generation: generation);
-+      _scheduleCompositeAtlas(generation);
++      if (_sharpPreviews?.cells.isNotEmpty ?? false) {
++        unawaited(_buildCompositeAtlas(generation));
++      } else {
++        _scheduleCompositeAtlas(generation);
++      }
 +    } on _DenseLoadCancelled catch (error) {
 +      if (mounted && generation == _generation) {
 +        _metadataAtlasRequested = false;
@@ -17485,6 +17497,16 @@ index 7712983fde901a85d1056562153da4d4a007cd91..960ee174e5af2953c4253d409cc0deec
 +      return;
 +    }
 +    if (_readyCount == 0 && (_sharpPreviews?.cells.isEmpty ?? true)) {
++      return;
++    }
++    // A cached preview from another zoom can win the race with ThumbHash.
++    // The painter already shows decoded cells individually. Wait for the
++    // background before flattening a partial sheet, or its transparent holes
++    // would permanently replace the offline previews for the remaining cells.
++    if (!_baseAtlasReady &&
++        _metadataAtlasRequested &&
++        _readyCount < assets.length &&
++        (_sharpPreviews?.cells.length ?? 0) < assets.length) {
 +      return;
 +    }
 +    _atlasBuilding = true;
@@ -17666,8 +17688,11 @@ index 7712983fde901a85d1056562153da4d4a007cd91..960ee174e5af2953c4253d409cc0deec
 +  /// had never been on screen. Rounding up would have cost twice the bytes per
 +  /// thumbnail at some zoom levels to buy that.
 +  ImageProvider? _providerForAsset(BaseAsset asset, int targetPixels) {
-+    final provider = getThumbnailImageProvider(asset, size: Size.square(targetPixels.toDouble()));
-+    return provider == null ? null : ResizeImage.resizeIfNeeded(targetPixels, targetPixels, provider);
++    // Both native providers include the requested size in their cache key and
++    // evict that key on cancellation. A ResizeImage wrapper stores the same
++    // request under a different key. Leaving a panel during decode then leaves
++    // a pending, cancelled stream behind on every return to this zoom level.
++    return getThumbnailImageProvider(asset, size: Size.square(targetPixels.toDouble()));
 +  }
 +
 +  Future<ImageInfo> _resolveImage(int index, ImageProvider provider) {
@@ -18623,7 +18648,7 @@ index b39c431b4301b60c8130916d249943fe90a4f046..4f4936ca22d4aa2fcd2d429406dbfa0f
  
  final timelineStateProvider = NotifierProvider<TimelineStateNotifier, TimelineState>(TimelineStateNotifier.new);
 diff --git a/mobile/lib/presentation/widgets/timeline/timeline.widget.dart b/mobile/lib/presentation/widgets/timeline/timeline.widget.dart
-index 20a4b4257e28264e793d193de525d1c0f7fa4503..c9dc781026013bf6b0c012a1a64a00256d5fb524 100644
+index 20a4b4257e28264e793d193de525d1c0f7fa4503..d21f871bf5fd0b0b3357f5e98a900658550aa74e 100644
 --- a/mobile/lib/presentation/widgets/timeline/timeline.widget.dart
 +++ b/mobile/lib/presentation/widgets/timeline/timeline.widget.dart
 @@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
@@ -19449,6 +19474,25 @@ index 20a4b4257e28264e793d193de525d1c0f7fa4503..c9dc781026013bf6b0c012a1a64a0025
            ),
          ),
        ),
+@@ -750,10 +1106,16 @@ class _MultiSelectStatusButton extends ConsumerWidget {
+   }
+ }
+ 
+-/// accepts a gesture even though it should reject it (because child won)
++/// Keep tracking an actual pinch if a child wins a pointer. A rejected
++/// single tap can arrive after the last pointer was lifted. Accepting it
++/// then emits a scale start without an end, pausing thumbnail work forever.
+ class CustomScaleGestureRecognizer extends ScaleGestureRecognizer {
+   @override
+   void rejectGesture(int pointer) {
+-    acceptGesture(pointer);
++    if (pointerCount >= 2) {
++      acceptGesture(pointer);
++    } else {
++      super.rejectGesture(pointer);
++    }
+   }
+ }
 diff --git a/mobile/lib/presentation/widgets/timeline/timeline_drag_region.dart b/mobile/lib/presentation/widgets/timeline/timeline_drag_region.dart
 index 9ffcc3b23b7bcb63239d1581fb7027ed672cafbe..63d18e64d05f34323992a91a8f6435c8686d013b 100644
 --- a/mobile/lib/presentation/widgets/timeline/timeline_drag_region.dart
@@ -22091,27 +22135,45 @@ index f32b358ad9ae6c342c33aecf472ca9a63208ab82..6f296b9570f14c5fcd4f583fff8719cb
    ImmichColorPreset.deepPurple: ImmichTheme(
      light: ColorScheme.fromSeed(seedColor: const Color(0xFF6F43C0)),
 diff --git a/mobile/lib/utils/bootstrap.dart b/mobile/lib/utils/bootstrap.dart
-index 37ad748a57055be8baf8ccefc68d4229292e9c00..057405358d5ef62049c60c3eabad932713876dc4 100644
+index 37ad748a57055be8baf8ccefc68d4229292e9c00..20bed1bf7887a4e722aab833c8b1942433e8e127 100644
 --- a/mobile/lib/utils/bootstrap.dart
 +++ b/mobile/lib/utils/bootstrap.dart
-@@ -54,12 +54,16 @@ abstract final class Bootstrap {
-     await StoreService.init(storeRepository: storeRepo, listenUpdates: listenStoreUpdates);
+@@ -46,20 +46,28 @@ void configureFileDownloaderNotifications() {
  
-     final settingsRepo = await SettingsRepository.ensureInitialized(drift);
+ abstract final class Bootstrap {
+   static Future<(Drift, DriftLogger)> initDomain({bool listenStoreUpdates = true, bool shouldBufferLogs = true}) async {
++    // Neither platform channel reads the database. Start them immediately.
++    // Wait for all three before callers can begin migrations or schedule work.
++    final databases = _openDatabases(listenStoreUpdates, shouldBufferLogs);
++    await Future.wait<Object?>([
++      databases,
++      NetworkRepository.init(),
++      // Remove once all asset operations are migrated to Native APIs.
++      PhotoManager.setIgnorePermissionCheck(true),
++    ]);
++    return databases;
++  }
++
++  static Future<(Drift, DriftLogger)> _openDatabases(bool listenStoreUpdates, bool shouldBufferLogs) async {
+     await configureSqliteCache();
+     final (db, updatePool) = await openSqliteConnectionWithUpdatePool(name: 'immich');
+     final drift = Drift.sqlite(db, updatePool);
+-    final DriftStoreRepository storeRepo = DriftStoreRepository(drift);
+-
+-    await StoreService.init(storeRepository: storeRepo, listenUpdates: listenStoreUpdates);
+-
+-    final settingsRepo = await SettingsRepository.ensureInitialized(drift);
 -    final logDb = await _initLogger(settingsRepository: settingsRepo, shouldBufferLogs: shouldBufferLogs);
-+    final logDb = _initLogger(settingsRepository: settingsRepo, shouldBufferLogs: shouldBufferLogs);
- 
+-
 -    await NetworkRepository.init();
 -    // Remove once all asset operations are migrated to Native APIs
 -    await PhotoManager.setIgnorePermissionCheck(true);
 -    return (drift, logDb);
-+    // The two native channels can start while SQLite opens the log database.
-+    await Future.wait<Object?>([
-+      logDb,
-+      NetworkRepository.init(),
-+      // Remove once all asset operations are migrated to Native APIs
-+      PhotoManager.setIgnorePermissionCheck(true),
-+    ]);
++    final store = StoreService.init(storeRepository: DriftStoreRepository(drift), listenUpdates: listenStoreUpdates);
++    final logDb = SettingsRepository.ensureInitialized(
++      drift,
++    ).then((settings) => _initLogger(settingsRepository: settings, shouldBufferLogs: shouldBufferLogs));
++    await Future.wait<Object?>([store, logDb]);
 +    return (drift, await logDb);
    }
  }
