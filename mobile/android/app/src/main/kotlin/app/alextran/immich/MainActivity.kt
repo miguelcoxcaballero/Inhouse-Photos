@@ -29,9 +29,25 @@ import io.flutter.embedding.engine.FlutterEngine
 
 class MainActivity : FlutterFragmentActivity() {
   private var updateInstaller: UpdateInstaller? = null
-  private val servicesUpdates by lazy { com.inhouse.services.updater.NativeUpdates(applicationContext) }
-  override fun onResume() { super.onResume(); servicesUpdates.onResumed(this) }
-  override fun onPause() { servicesUpdates.onPaused(this); super.onPause() }
+  // Debug and PR builds have their own package name, key and version
+  // sequence. A signed Photos update can only replace the installed app.
+  private val servicesUpdates by lazy {
+    if (packageName == "com.inhousesoftware.photos") {
+      com.inhouse.services.updater.NativeUpdates(applicationContext)
+    } else {
+      null
+    }
+  }
+
+  override fun onResume() {
+    super.onResume()
+    servicesUpdates?.onResumed(this)
+  }
+
+  override fun onPause() {
+    servicesUpdates?.onPaused(this)
+    super.onPause()
+  }
 
   override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
     super.configureFlutterEngine(flutterEngine)
@@ -45,7 +61,7 @@ class MainActivity : FlutterFragmentActivity() {
   }
 
   override fun onDestroy() {
-    servicesUpdates.onDestroyed(this)
+    servicesUpdates?.onDestroyed(this)
     updateInstaller?.dispose()
     updateInstaller = null
     super.onDestroy()
