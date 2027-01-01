@@ -39,20 +39,21 @@ jobs:
           if [[ ! -w /dev/kvm ]]; then
             sudo setfacl -m "u:$(id -un):rw" /dev/kvm
           fi
-          git clone --depth 1 --branch 3.44.8 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          git clone --depth 1 --branch 3.47.1 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          test "$(git -C "$RUNNER_TEMP/flutter" rev-parse HEAD)" = "6655482ec06e547f90abf8ae7590466f4415978d"
           echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
           "$RUNNER_TEMP/flutter/bin/flutter" --version
           command -v avdmanager
           mkdir -p "$ANDROID_AVD_HOME" "$RUNNER_TEMP/gallery"
           echo no | avdmanager create avd -n photos-test --device pixel_6 -k "system-images;android-35;google_apis;x86_64"
           df -h "$RUNNER_TEMP"
-      - name: Generate translations and clients
+      - name: Generate Immich 3.2.4 clients, migrations and translations
+        run: bash inhouse/prepare-mobile-3.2.4.sh
+      - name: Check the application from a fresh checkout
         working-directory: mobile
         run: |
-          flutter pub get --enforce-lockfile
-          dart run build_runner build --delete-conflicting-outputs
-          dart run easy_localization:generate -S ../i18n
-          dart run bin/generate_keys.dart
+          dart analyze --fatal-infos
+          flutter test --no-pub test/unit/required_update_gate_test.dart test/services/auth.service_test.dart
       - name: Exercise launch, real thumbnail decodes, zoom and scrollback
         run: bash .github/scripts/verify_android_gallery.sh
       - name: Save synthetic test measurements and startup screenshots
