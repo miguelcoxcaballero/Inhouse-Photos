@@ -20,6 +20,59 @@ class _EmptyTimeline implements TimelineService {
 }
 
 void main() {
+  testWidgets('a tap that opens the viewer releases the 48-column loading pause', (tester) async {
+    const tile = ValueKey('open');
+    var interaction = const TimelineState();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          timelineServiceProvider.overrideWithValue(_EmptyTimeline()),
+          appConfigProvider.overrideWithValue(const AppConfig(timeline: TimelineConfig(tilesPerRow: 48))),
+        ],
+        child: MaterialApp(
+          home: Timeline(
+            withScrubber: true,
+            readOnly: true,
+            appBar: const SliverToBoxAdapter(child: SizedBox.shrink()),
+            topSliverWidget: SliverToBoxAdapter(
+              child: Consumer(
+                builder: (context, ref, _) {
+                  interaction = ref.watch(timelineStateProvider);
+                  return GestureDetector(
+                    key: tile,
+                    behavior: HitTestBehavior.opaque,
+                    onTapUp: (_) {
+                      Navigator.push<void>(
+                        context,
+                        MaterialPageRoute(builder: (_) => const Scaffold(body: Text('Photo'))),
+                      );
+                    },
+                    child: const SizedBox(height: 300),
+                  );
+                },
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(interaction.isInteracting, isFalse);
+    for (var i = 0; i < 2; i++) {
+      await tester.tap(find.byKey(tile));
+      await tester.pumpAndSettle();
+      expect(find.text('Photo'), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(find.byKey(tile), findsOneWidget);
+      expect(interaction.isZooming, isFalse, reason: 'single tap was incorrectly accepted as a pinch');
+      expect(interaction.isScrolling, isFalse);
+      expect(interaction.isScrubbing, isFalse);
+    }
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('pinch coalesces changes while fingers are down and can return to the starting grid', (tester) async {
     var columns = 0;
     var zooming = false;

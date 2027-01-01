@@ -2335,12 +2335,12 @@ class _DenseAssetRowState extends ConsumerState<_DenseAssetRow> {
     // per-asset upgrade below is restricted to what is actually on screen.
     final priority = _viewportState().priority;
     final targetGeneration = generation ?? _generation;
-    if (!_deferHighResolution && ((_sharpPreviews?.cells.isNotEmpty ?? false) || _readyCount > 0)) {
-      unawaited(_buildCompositeAtlas(targetGeneration));
-    }
     if (!_baseAtlasReady && !_metadataAtlasRequested) {
       _metadataAtlasRequested = true;
       unawaited(_buildThumbhashAtlas(targetGeneration, priority: priority));
+    }
+    if (!_deferHighResolution && ((_sharpPreviews?.cells.isNotEmpty ?? false) || _readyCount > 0)) {
+      unawaited(_buildCompositeAtlas(targetGeneration));
     }
     _queueMissingActualThumbnails(generation: targetGeneration);
   }
@@ -2408,12 +2408,16 @@ class _DenseAssetRowState extends ConsumerState<_DenseAssetRow> {
     // painting its placeholder, with nothing left that would ever try again.
     // Whatever goes wrong for one cell, the panel still gets another go.
     try {
-      for (final index in _window.take(assets.length, _pendingIndexes.length)) {
-        if (_mergedIndexes.contains(index) ||
-            _images[index] != null ||
-            (_sharpPreviews?.cells[index]?.pixels ?? 0) >= _targetPixels) {
-          continue;
-        }
+      final batch = _window.take(
+        assets.length,
+        _pendingIndexes.length,
+        needed: (index) =>
+            !_mergedIndexes.contains(index) &&
+            !_pendingIndexes.contains(index) &&
+            _images[index] == null &&
+            (_sharpPreviews?.cells[index]?.pixels ?? 0) < _targetPixels,
+      );
+      for (final index in batch) {
         _requestActualThumbnail(index, targetGeneration, priority: panelPriority + (index ~/ widget.columnCount));
       }
     } finally {
@@ -2625,7 +2629,11 @@ class _DenseAssetRowState extends ConsumerState<_DenseAssetRow> {
         unawaited(_persistAtlas(atlas, exact: false));
       }
       _queueMissingActualThumbnails(generation: generation);
-      _scheduleCompositeAtlas(generation);
+      if (_sharpPreviews?.cells.isNotEmpty ?? false) {
+        unawaited(_buildCompositeAtlas(generation));
+      } else {
+        _scheduleCompositeAtlas(generation);
+      }
     } on _DenseLoadCancelled catch (error) {
       if (mounted && generation == _generation) {
         _metadataAtlasRequested = false;
@@ -2795,6 +2803,16 @@ class _DenseAssetRowState extends ConsumerState<_DenseAssetRow> {
       return;
     }
     if (_readyCount == 0 && (_sharpPreviews?.cells.isEmpty ?? true)) {
+      return;
+    }
+    // A cached preview from another zoom can win the race with ThumbHash.
+    // The painter already shows decoded cells individually. Wait for the
+    // background before flattening a partial sheet, or its transparent holes
+    // would permanently replace the offline previews for the remaining cells.
+    if (!_baseAtlasReady &&
+        _metadataAtlasRequested &&
+        _readyCount < assets.length &&
+        (_sharpPreviews?.cells.length ?? 0) < assets.length) {
       return;
     }
     _atlasBuilding = true;
@@ -2976,8 +2994,11 @@ class _DenseAssetRowState extends ConsumerState<_DenseAssetRow> {
   /// had never been on screen. Rounding up would have cost twice the bytes per
   /// thumbnail at some zoom levels to buy that.
   ImageProvider? _providerForAsset(BaseAsset asset, int targetPixels) {
-    final provider = getThumbnailImageProvider(asset, size: Size.square(targetPixels.toDouble()));
-    return provider == null ? null : ResizeImage.resizeIfNeeded(targetPixels, targetPixels, provider);
+    // Both native providers include the requested size in their cache key and
+    // evict that key on cancellation. A ResizeImage wrapper stores the same
+    // request under a different key. Leaving a panel during decode then leaves
+    // a pending, cancelled stream behind on every return to this zoom level.
+    return getThumbnailImageProvider(asset, size: Size.square(targetPixels.toDouble()));
   }
 
   Future<ImageInfo> _resolveImage(int index, ImageProvider provider) {

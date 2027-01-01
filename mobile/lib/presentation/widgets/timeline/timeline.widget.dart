@@ -1106,10 +1106,16 @@ class _MultiSelectStatusButton extends ConsumerWidget {
   }
 }
 
-/// accepts a gesture even though it should reject it (because child won)
+/// Keep tracking an actual pinch if a child wins a pointer. A rejected
+/// single tap can arrive after the last pointer was lifted. Accepting it
+/// then emits a scale start without an end, pausing thumbnail work forever.
 class CustomScaleGestureRecognizer extends ScaleGestureRecognizer {
   @override
   void rejectGesture(int pointer) {
-    acceptGesture(pointer);
+    if (pointerCount >= 2) {
+      acceptGesture(pointer);
+    } else {
+      super.rejectGesture(pointer);
+    }
   }
 }
