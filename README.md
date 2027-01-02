@@ -26,7 +26,7 @@ Para traer solo algunas fotos, pulsa **Elegir fotos y vídeos → Abrir Google F
 
 ## Immich y el complemento de Inhouse
 
-El [complemento Inhouse](https://github.com/miguelcoxcaballero/Inhouse-Photos/releases/tag/inhouse-plugin-v1.3.1) se aplica al compilar. Puedes [actualizar Immich e Inhouse por separado](inhouse/README.md) o [probar Android con otra base](https://github.com/miguelcoxcaballero/Inhouse-Photos/actions/workflows/verify-inhouse-android-core.yml). Las descargas conservan [las versiones elegidas](inhouse/versions.json) y los actualizadores habituales.
+El [complemento Inhouse](https://github.com/miguelcoxcaballero/Inhouse-Photos/releases/tag/inhouse-plugin-v1.3.2) se aplica al compilar. Puedes [actualizar Immich e Inhouse por separado](inhouse/README.md) o [probar Android con otra base](https://github.com/miguelcoxcaballero/Inhouse-Photos/actions/workflows/verify-inhouse-android-core.yml). Las descargas conservan [las versiones elegidas](inhouse/versions.json) y los actualizadores habituales.
 
 ## Building
 

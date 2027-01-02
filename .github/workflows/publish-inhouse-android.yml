@@ -16,9 +16,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
-      RELEASE_TAG: v3.1.114-a
-      ANDROID_RELEASE_VERSION: '3.1.114'
-      ANDROID_RELEASE_BASE_BUILD: '5172'
+      RELEASE_TAG: v3.1.115-a
+      ANDROID_RELEASE_VERSION: '3.1.115'
+      ANDROID_RELEASE_BASE_BUILD: '5173'
     steps:
       - name: Checkout the source to publish
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
@@ -159,7 +159,7 @@ jobs:
             --report "$RUNNER_TEMP/android-release-verification.json"
 
       - name: Prepare channel A catalog (B needs explicit user authorization)
-        run: python vendor/inhouse-services-updater/catalog.py --manifest android-update.json --changelog "Inicio más rápido y ajustes más sencillos. Puedes volver a abrir una foto si se interrumpe la descarga."
+        run: python vendor/inhouse-services-updater/catalog.py --manifest android-update.json --changelog "Abre fotos sin esperar a las miniaturas."
 
       - name: Test the actual staged updater against the signed APK version
         working-directory: mobile
@@ -193,8 +193,8 @@ jobs:
           version_code = int(os.environ['ANDROID_RELEASE_BASE_BUILD']) + 2000
           Path(sys.argv[1]).write_text(
               f'Inhouse Photos Android {version} (ARM64, versionCode {version_code}).\n\n'
-              'Inicio más rápido y ajustes más sencillos. Puedes volver a abrir una foto si se interrumpe la descarga.\n\n'
-              'La búsqueda conserva el modo que elijas. Las fotos sin fecha de captura mantienen su día al sincronizarse.\n\n'
+              'Abre fotos sin esperar a las miniaturas.\n\n'
+              'Al volver, la galería termina de cargar donde la dejaste.\n\n'
               'Instala Inhouse-Photos.apk o extráelo de Inhouse-Photos-Android.zip sobre la aplicación existente. Se conserva el certificado permanente de Inhouse Photos. El informe adjunto verifica la versión, el paquete, la firma y los símbolos JNI del motor elegido.\n'
           )
           PY
