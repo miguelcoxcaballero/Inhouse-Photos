@@ -46,7 +46,7 @@ jobs:
             sudo apt-get -o Acquire::Retries=3 update -qq
             sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends ffmpeg
           fi
-      - name: Verify a Spanish gallery after an isolated Drive import and local reimport
+      - name: Back up one phone album on the published Android release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

@@ -47,9 +47,5 @@ echo "Device ABIs: $abis"
 [[ "$abis" == *arm64-v8a* ]]
 expected=$(python3 -c 'import json; print(json.load(open("android-update.json"))["sha256"])')
 echo "$expected  Inhouse-Photos.apk" | sha256sum --check -
-test "$(git rev-parse HEAD^)" = "666501c2d77b9fcc1ffd8add2b0dfc666bef8e06"
-previous="$RUNNER_TEMP/previous-115.apk"
-git show HEAD^:Inhouse-Photos.apk > "$previous"
-echo "380976717508c4d2d1f6f5f2441ba3857f59225faaf2d8503a61fad26ba94342  $previous" | sha256sum --check -
-adb install "$previous"
+adb install Inhouse-Photos.apk
 python3 .github/scripts/live_import/check.py --batch --device

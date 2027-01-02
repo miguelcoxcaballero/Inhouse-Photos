@@ -204,7 +204,7 @@ def main():
             expected = re.findall(r"^TAKEOUT_DIGEST ([0-9A-F]{64})$", result.stdout, re.MULTILINE)
             verify_sidecars(compose, directory, environment, expected, 9)
             if options.device:
-                assert os.getenv("GITHUB_REF")=="refs/heads/qa/photos-spanish-library"
+                assert os.getenv("GITHUB_REF")=="refs/heads/qa/photos-backup-device"
                 assert environment["INHOUSE_ISOLATED_IMPORT"]=="1"
                 from device import exercise
                 query = "select count(*), count(thumbhash) from asset"
@@ -216,7 +216,16 @@ def main():
                     time.sleep(.8)
                 assert counts.strip()=="9|9"
                 print("LIBRARY Assets|ThumbHashes",counts.strip(),flush=True)
-                exercise(match[1], environment["INHOUSE_DEMO_PASSWORD"],directory/"fixtures")
+                def rows():
+                    # Only inspect the throw-away project above. Exclude the
+                    # original nine demonstration items by their fixed names.
+                    query = 'select "originalFileName",id from asset order by "originalFileName"'
+                    output = subprocess.check_output([*compose, "exec", "-T", "database", "psql", "-U",
+                        "postgres","-d", "immich", "-At", "-c",query], cwd=directory, env=environment, text=True)
+                    files=[line.split("|") for line in output.splitlines() if line.startswith("Demo-")]
+                    assert len(output.splitlines())==9+len(files)
+                    return [name for name,ident in files],files
+                exercise(match[1], environment["INHOUSE_DEMO_PASSWORD"],directory/"fixtures",rows)
 
         finally:
             # Only the project just created above. No external volumes or mounts.

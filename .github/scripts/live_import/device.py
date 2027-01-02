@@ -1,4 +1,4 @@
-"""Verify nine Google Takeout fixtures in the signed release in the new empty CI emulator."""
+"""Verify backups from an isolated Android album in the signed release in the new empty CI emulator."""
 from io import BytesIO
 import json
 import os
@@ -147,73 +147,99 @@ def picture(name):
     return screen
 
 
-def proof(screen, source, x, width, lo, hi):
-    # Compare an interior lattice against the actual JPEG at the expected
-    # scale. Search only for its top edge; the emulator is fixed to 4 columns.
-    def sample(image, scale, i, j):
-        return image.getpixel((round((i+.5)*scale/8),round((j+.5)*scale/8)))
-    template=[(round((i+.5)*width/8),round((j+.5)*width/8),sample(source,418,i,j))
-              for i in range(1,7) for j in range(1,7)]
-    pixels=screen.load()
-    def distance(y):
-        error=0
-        for dx,dy,(r,g,b) in template:
-            cr,cg,cb=pixels[x+dx,y+dy]
-            error+=abs(r-cr)+abs(g-cg)+abs(b-cb)
-        return error/(3*len(template))
-    candidate=min((round(distance(y),1),y) for y in range(lo,hi,2))
-    if width!=270: return candidate
-    # The four columns divide 1080 pixels, but their gutters and pixel
-    # rounding depend on the emulator's density. Resolve the 2–6 px gap
-    # using the same sample lattice and the original error threshold.
-    center=candidate[1]
-    x0=x
-    for size in (264,266,268,270):
-        template=[(round((i+.5)*size/8),round((j+.5)*size/8),sample(source,418,i,j))
-                  for i in range(1,7) for j in range(1,7)]
-        for x in range(x0, x0+271-size):
-            candidate=min(candidate, min((round(distance(y),1),y) for y in
-                range(max(lo,center-5),min(hi,center+8))))
-    return candidate
+def add_photo(directory, index, album):
+    import hashlib
+    name = f"Demo-{index}.jpg"
+    # The fresh emulator has only these fixtures. Use a distinct JPEG from
+    # every source so that the server cannot match the existing originals.
+    target = directory / name
+    subprocess.run(["ffmpeg","-nostdin","-loglevel","error","-i",str(directory / f"{index}.jpg"),
+                    "-vf","scale=400:400","-frames:v","1","-q:v","3","-threads","1",str(target)],check=True)
+    path = "/sdcard/Pictures/"+album
+    shell("mkdir","-p",path)
+    adb("push",str(target),path+"/"+name)
+    shell("am","broadcast","-a","android.intent.action.MEDIA_SCANNER_SCAN_FILE",
+          "-d","file://"+path+"/"+name)
+    for _ in range(24):
+        media=shell("content","query","--uri","content://media/external/images/media",
+                    "--projection","_display_name:bucket_display_name")
+        if any(name in line and album in line for line in media.splitlines()):
+            record("Indexed "+name+" in "+album)
+            return name,hashlib.sha256(target.read_bytes()).digest()
+        time.sleep(.5)
+    raise RuntimeError("Android did not index a test image")
 
 
-def grid(name, files):
-    last=None
-    for _ in range(4):
-        screen=picture(name)
-        rows=[]
-        for i,source in enumerate(files):
-            near=(i//4)*270+170
-            rows.append(proof(screen,source,270*(i%4),270,near,1780))
-        last=rows
-        if max(x[0] for x in rows)<29:
-            break
-        time.sleep(2)
-    record(f"{name} sample distance and vertical coordinates {last}")
-    assert max(x[0] for x in last)<29, "Unrecognized image in the 4-column gallery"
-    for indices in [(0,1,2,3),(4,5,6,7)]:
-        offsets=[last[i][1] for i in indices]
-        assert max(offsets)-min(offsets)<10, "Order or calendar day mismatch"
-    assert last[8][1]-last[4][1]>285 and last[4][1]-last[0][1]>285
-    record(f"{name} nine images in 3 date groups verified from pixels")
-    return last[0][1]
+def check_uploads(port, password, expected, rows):
+    import hashlib
+    from http.client import HTTPConnection
+    names, files=rows()
+    assert names == sorted(expected) and len(files)==len(expected)
+    def request(method,path,headers,data=None):
+        from contextlib import closing
+        with closing(HTTPConnection("127.0.0.1",int(port),timeout=15)) as http:
+            http.request(method, path, headers=headers, body=data)
+            response=http.getresponse()
+            assert response.status in (200,201),response.status
+            return response.read()
+    auth=json.loads(request("POST","/api/auth/login",{"Content-Type":"application/json"},
+                 json.dumps({"email":"test-photo@inhouse.invalid","password":password})))["accessToken"]
+    for name,file_id in files:
+        assert re.fullmatch(r"[a-f0-9-]{36}",file_id)
+        blob=request("GET","/api/assets/"+file_id+"/original",{"Authorization":"Bearer "+auth})
+        assert hashlib.sha256(blob).digest()==expected[name]
+    record("Verified original bytes on the PC for "+str(len(files))+" chosen photos, no other album or duplicates")
 
 
-def exercise(port, password, directory):
+def labels_for(tag):
+    time.sleep(1.0)
+    for _ in range(3):
+        nodes=dump()
+        if nodes and not dismiss(nodes):
+            describe(nodes)
+            picture(tag)
+            return nodes
+        time.sleep(.8)
+    picture(tag)
+    return []
+
+
+def observe(condition, tag, timeout=32):
+    deadline=time.monotonic()+timeout
+    while time.monotonic()<deadline:
+        nodes=dump()
+        if not nodes or dismiss(nodes):
+            time.sleep(.4)
+            continue
+        found=next((node for node in nodes if condition(node)),None)
+        if found:
+            describe(nodes)
+            picture(tag)
+            return found
+        time.sleep(.35)
+    labels_for(tag+"-failure")
+    raise AssertionError("Expected "+tag)
+
+
+def exercise(port, password, directory, rows):
     assert os.getenv('GITHUB_ACTIONS') == 'true' and os.getenv('ANDROID_SERIAL') == 'emulator-5554'
-    assert os.getenv('GITHUB_REF') == 'refs/heads/qa/photos-spanish-library'
+    assert os.getenv('GITHUB_REF') == 'refs/heads/qa/photos-backup-device'
     assert shell('getprop', 'ro.kernel.qemu') == '1' and re.fullmatch(r'\d+', port)
-    files=[Image.open(directory/(str(i)+".jpg")).convert('RGB') for i in range(9)]
-    assert all(f.size==(418,418) for f in files)
+    expected=dict(add_photo(directory,index,"Verano") for index in (0,1))
+    add_photo(directory,2,"Personal")
+    assert rows()==([],[])
+    # Grant only visual media access on this empty virtual Android. No grant
+    # for contacts, location, notifications, camera, audio or battery exemption.
+    for permission in ("READ_MEDIA_IMAGES","READ_MEDIA_VIDEO"):
+        shell("pm","grant",APP,"android.permission."+permission)
     adb('reverse', 'tcp:2283', 'tcp:' + port)
     try:
         version = json.loads((ROOT/'android-update.json').read_text())['version']
         assert version=='3.1.116'
-        assert 'versionName=3.1.115' in shell('dumpsys','package',APP)
-        previous=shell('cmd','package','list','packages','-U',APP)
-        assert APP+' uid:' in previous
-        record('Initial public signed APK 3.1.115 with the Takeout gallery')
-        start('before')
+        package=shell("dumpsys","package",APP)
+        assert "versionName="+version in package and "versionCode=7174 " in package
+        record("Signed Android 3.1.116 with the Takeout gallery and two local albums")
+        start("before")
         tap(seek(lambda item: 'password' in label(item) and not edit(item), 'manual sign-in')[0])
         focus_endpoint()
         tap(seek(edit, 'email', minimum=2)[0])
@@ -225,75 +251,52 @@ def exercise(port, password, directory):
         seek(lambda n:"logged in as prueba local" in label(n),"local gallery")
         seek(lambda n:"select all" in label(n),"gallery date labels")
         time.sleep(3)
-        picture("gallery-first")
         shell("am","force-stop",APP)
-        assert b'Success' in adb('install','-r',str(ROOT/'Inhouse-Photos.apk'),timeout=120)
-        assert shell('cmd','package','list','packages','-U',APP)==previous
-        package=shell('dumpsys','package',APP)
-        assert 'versionName='+version in package and 'versionCode=7174 ' in package
-        record('Public signed ARM64 APK '+version+' retained the UID and upgraded in place')
         shell("cmd","locale","set-app-locales",APP,"--user","0","--locales","es-ES")
-        record("Spanish requested for the test application only")
         start("locale")
-        def language(nodes):
-            return any("fotos" in label(n) or "seleccionar todo" in label(n) for n in nodes)
-        done=False
-        for _ in range(10):
-            nodes=dump()
-            if dismiss(nodes):
-                continue
-            if language(nodes):
-                done=True
-                break
-            time.sleep(.5)
-        record("Spanish gallery controls found="+str(done))
-        time.sleep(3)
-        top=grid("gallery-es",files)
-        assert done, "Spanish controls were not localized"
-        def favorite(tag, screen, top):
-            # For this known demo portrait the lower-left pixels are dark.
-            # The only white blob is its overlaid 16 dp favourite heart.
-            occupied=sum(1 for y in range(top+197,top+262) for x in range(275,361)
-                         if min(screen.getpixel((x,y)))>=245)
-            record(f"favorite {tag} white marking pixels={occupied}")
-            return occupied > 300
-        assert favorite("before",picture("favorite-before"),top)
-        shell('input','tap','405',str(top+135))
-        for _ in range(14):
-            screen=picture("portrait-es")
-            err,offset=proof(screen,files[1],0,1080,80,1130)
-            if err<23:
-                break
-            time.sleep(.4)
-        record(f"selected portrait pixel distance={err} y={offset}")
-        assert err<23,"Selected photo mismatch"
-        shell('input','keyevent','4')
+        seek(lambda n: "fotos" in label(n) or "seleccionar todo" in label(n), "Spanish gallery")
         time.sleep(2)
-        first=grid("back-es",files)
-        initial=favorite("return",picture("favorite-return"),first)
-        time.sleep(8)
-        later=favorite("settled",picture("favorite-settled"),first)
-        record("favorite assignment after returning immediately="+str(initial)+" settled="+str(later))
-        assert initial and later, "Favorite disappeared on returning to the gallery"
-        # Open a different asset and return without touching the heart.
-        shell("input","tap","135",str(first+135))
-        for _ in range(14):
-            screen=picture("other-es")
-            err,offset=proof(screen,files[0],0,1080,80,1130)
-            if err<23:
-                break
-            time.sleep(.5)
-        assert err<23
+        buttons=labels_for("backup-before")
+        assert rows()==([],[]),"No upload expected until a selection is made"
+        cloud=next((n for n in buttons if "copia desactivada" in label(n) or "esperando para subir" in label(n)),None)
+        if cloud: tap(cloud)
+        else: shell("input","tap","862","215")
+        albums=observe(lambda n: label(n).startswith("álbumes"),"backup-albums")
+        tap(albums)
+        selected=observe(lambda n:"verano" in label(n),"backup-choose")
+        tap(selected)
+        labels_for("backup-selected")
         shell("input","keyevent","4")
-        time.sleep(3)
-        first=grid("after-other-es",files)
-        assert favorite("after other photo",picture("favorite-after"),first)
-        assert shell('pidof', APP) and ('Process: ' + APP + ',') not in shell('logcat', '-b', 'crash', '-d')
+        state=observe(lambda n:"desactivada" in label(n) or "activada" in label(n),"backup-switch")
+        if "desactivada" in label(state):
+            tap(state)
+            record("Enabled backups for the selected album")
+        labels_for("backup-first")
+        def wait_for_photos(number):
+            for _ in range(55):
+                names,files=rows()
+                assert all(n in expected for n in names),"Unexpected album on the server"
+                if len(names)>=number:return
+                if _ in (4,20):
+                    labels_for("backup-wait-"+str(number))
+                time.sleep(1)
+            labels_for("backup-timeout")
+            raise AssertionError("Timed out after "+str(len(names))+" files")
+        wait_for_photos(2)
+        time.sleep(4)
+        check_uploads(port,password,expected,rows)
+        labels_for("backup-done")
+        shell("am","force-stop",APP)
+        new,sha=add_photo(directory,3,"Verano")
+        expected[new]=sha
+        add_photo(directory,4,"Personal")
+        start("restart")
+        wait_for_photos(3)
+        time.sleep(5)
+        check_uploads(port,password,expected,rows)
+        labels_for("backup-restarted")
+        record("Automatic next launch uploaded the new selected file only")
+        assert "Process: "+APP+"," not in shell("logcat","-b","crash","-d")
         shell("am","force-stop",APP)
     finally:
         adb("reverse","--remove","tcp:2283")
-    start("offline")
-    time.sleep(6)
-    again=grid("offline-es",files)
-    assert favorite("offline",picture("favorite-offline"),again)
-    record("Verified the same nine Takeout images on the disconnected phone")
