@@ -109,16 +109,34 @@ class _MediaEditPageState extends State<MediaEditPage> with WidgetsBindingObserv
       if (!mounted) {
         return;
       }
+      final duration = info['durationMs'];
+      final width = info['width'];
+      final height = info['height'];
+      final preview = info['previewPath'];
+      if (_video) {
+        if (duration is! num ||
+            !duration.isFinite ||
+            duration < 0 ||
+            width is! num ||
+            !width.isFinite ||
+            width <= 0 ||
+            height is! num ||
+            !height.isFinite ||
+            height <= 0) {
+          throw const FormatException('Invalid video dimensions or duration');
+        }
+        _durationMs = duration.toInt();
+        _trim = RangeValues(0, _durationMs.toDouble());
+        _videoRatio = width / height;
+      } else {
+        if (preview is! String || preview.isEmpty) {
+          throw const FormatException('Missing photo preview');
+        }
+        _preview = File(preview);
+      }
       setState(() {
         _source = source;
         _loading = false;
-        if (_video) {
-          _durationMs = (info['durationMs'] as num).toInt();
-          _trim = RangeValues(0, _durationMs.toDouble());
-          _videoRatio = (info['width'] as num).toDouble() / (info['height'] as num).toDouble();
-        } else {
-          _preview = File(info['previewPath'] as String);
-        }
       });
     } catch (error) {
       if (mounted) {

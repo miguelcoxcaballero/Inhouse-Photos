@@ -15,8 +15,8 @@ Uint8List _buffer({required int width, required int height, required int rowByte
   for (var y = 0; y < height; y++) {
     for (var x = 0; x < width; x++) {
       final offset = y * rowBytes + x * 4;
-      pixels[offset] = (x * 255 ~/ width);
-      pixels[offset + 1] = (y * 255 ~/ height);
+      pixels[offset] = x * 255 ~/ width;
+      pixels[offset + 1] = y * 255 ~/ height;
       pixels[offset + 2] = 128;
       pixels[offset + 3] = 255;
     }
@@ -85,10 +85,10 @@ void main() {
   });
 
   group('throttling', () {
-    late MockDriftLocalAssetRepository repository;
+    late MockLocalAssetRepository repository;
 
     setUp(() {
-      repository = MockDriftLocalAssetRepository();
+      repository = MockLocalAssetRepository();
       LocalThumbHashService.foregroundIsBusy = () => false;
     });
 

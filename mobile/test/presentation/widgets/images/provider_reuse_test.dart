@@ -12,7 +12,8 @@ import 'package:immich_mobile/platform/local_image_api.g.dart';
 import 'package:immich_mobile/platform/remote_image_api.g.dart';
 import 'package:immich_mobile/presentation/widgets/images/local_image_provider.dart';
 import 'package:immich_mobile/presentation/widgets/images/remote_image_provider.dart';
-import 'package:immich_mobile/widgets/common/transparent_image.dart';
+
+import '../../../mock_http_override.dart';
 
 void main() {
   for (final remote in [false, true]) {

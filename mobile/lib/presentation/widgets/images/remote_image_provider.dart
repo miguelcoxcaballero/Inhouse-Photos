@@ -42,11 +42,7 @@ class RemoteImageProvider extends ImageProvider<RemoteImageProvider> {
   }
 
   Stream<ImageInfo> _codec(ImageLoader loader, RemoteImageProvider key, ImageDecoderCallback decode) {
-    final request = RemoteImageRequest(
-      uri: key.url,
-      targetWidth: key.size.width.round(),
-      targetHeight: key.size.height.round(),
-    );
+    final request = RemoteImageRequest(uri: key.url, decodeSize: key.size.isEmpty ? null : key.size);
     return loader.loadRequest(request, decode, isFinal: true);
   }
 
@@ -72,7 +68,9 @@ class RemoteFullImageProvider extends ImageProvider<RemoteFullImageProvider> {
   final bool isAnimated;
   final bool edited;
 
+  final Size? thumbnailSize;
   RemoteFullImageProvider({
+    this.thumbnailSize,
     required this.assetId,
     required this.thumbhash,
     required this.assetType,
@@ -93,7 +91,11 @@ class RemoteFullImageProvider extends ImageProvider<RemoteFullImageProvider> {
         stream: _animatedCodec(loader, key, decode),
         scale: 1.0,
         initialImage: loader.getInitialImage(
-          RemoteImageProvider.thumbnail(assetId: key.assetId, thumbhash: key.thumbhash),
+          RemoteImageProvider.thumbnail(
+            assetId: key.assetId,
+            size: key.thumbnailSize ?? Size.zero,
+            thumbhash: key.thumbhash,
+          ),
         ),
         informationCollector: () => <DiagnosticsNode>[
           DiagnosticsProperty<ImageProvider>('Image provider', this),
@@ -107,7 +109,12 @@ class RemoteFullImageProvider extends ImageProvider<RemoteFullImageProvider> {
     return OneFramePlaceholderImageStreamCompleter(
       _codec(loader, key, decode),
       initialImage: loader.getInitialImage(
-        RemoteImageProvider.thumbnail(assetId: key.assetId, thumbhash: key.thumbhash, edited: key.edited),
+        RemoteImageProvider.thumbnail(
+          assetId: key.assetId,
+          size: key.thumbnailSize ?? Size.zero,
+          thumbhash: key.thumbhash,
+          edited: key.edited,
+        ),
       ),
       informationCollector: () => <DiagnosticsNode>[
         DiagnosticsProperty<ImageProvider>('Image provider', this),

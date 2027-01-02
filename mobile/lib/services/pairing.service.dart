@@ -151,7 +151,7 @@ class PairingService {
   Future<PairingClaim> claim(PairingInvite invite, {String? deviceName}) async {
     final response = await _post(invite, 'claim', {
       'invite': invite.invite,
-      if (deviceName != null) 'deviceName': deviceName,
+      'deviceName': ?deviceName,
     });
     final claimToken = _string(response, 'claimToken');
     final code = _string(response, 'code');

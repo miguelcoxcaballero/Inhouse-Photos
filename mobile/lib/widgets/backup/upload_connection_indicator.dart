@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:immich_mobile/providers/backup/drift_backup.provider.dart';
+import 'package:immich_mobile/providers/backup/backup.provider.dart';
 import 'package:immich_mobile/repositories/lan_upload_route.dart';
 import 'package:immich_mobile/repositories/upload.repository.dart';
 import 'package:immich_mobile/utils/upload_speed_calculator.dart';
@@ -42,7 +42,7 @@ class _UploadConnectionIndicatorState extends ConsumerState<UploadConnectionIndi
 
   double? get rate => widget.readBytesPerSecond != null
       ? widget.readBytesPerSecond!()
-      : ref.read(driftBackupProvider.notifier).currentUploadBytesPerSecond;
+      : ref.read(backupProvider.notifier).currentUploadBytesPerSecond;
 
   String routeLabel(BuildContext context, LanUploadRoute? route) => route?.isUsb == true
       ? text(context, 'USB cable', 'Cable USB')

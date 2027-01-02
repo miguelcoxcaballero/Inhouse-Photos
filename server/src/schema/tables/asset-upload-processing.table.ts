@@ -1,6 +1,6 @@
-import { Column, ForeignKeyColumn, Generated, Index, Table, Timestamp } from '@immich/sql-tools';
-import { JobName } from 'src/enum';
-import { AssetTable } from 'src/schema/tables/asset.table';
+import { Column, ForeignKeyColumn, type Generated, Index, Table, type Timestamp } from '@immich/sql-tools';
+import { JobName } from 'src/enum.js';
+import { AssetTable } from 'src/schema/tables/asset.table.js';
 
 export type UploadProcessingJob =
   | JobName.AssetCompressStorageSaver

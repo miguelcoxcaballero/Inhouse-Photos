@@ -4,9 +4,9 @@ import {
   AdminOnboardingUpdateDto,
   ReverseGeocodingStateResponseDto,
   VersionCheckStateResponseDto,
-} from 'src/dtos/system-metadata.dto';
-import { SystemMetadataKey } from 'src/enum';
-import { BaseService } from 'src/services/base.service';
+} from 'src/dtos/system-metadata.dto.js';
+import { SystemMetadataKey } from 'src/enum.js';
+import { BaseService } from 'src/services/base.service.js';
 
 @Injectable()
 export class SystemMetadataService extends BaseService {
@@ -26,8 +26,8 @@ export class SystemMetadataService extends BaseService {
     return { lastUpdate: null, lastImportFileName: null, ...value };
   }
 
-  async getVersionCheckState(): Promise<VersionCheckStateResponseDto> {
+  getVersionCheckState(): Promise<VersionCheckStateResponseDto> {
     // Keep the API response shape, but do not expose stale upstream release data.
-    return { checkedAt: null, releaseVersion: null };
+    return Promise.resolve({ checkedAt: null, releaseVersion: null });
   }
 }

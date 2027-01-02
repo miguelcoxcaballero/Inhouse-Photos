@@ -1,9 +1,9 @@
 import { SemVer } from 'semver';
-import { defaults } from 'src/config';
-import { DatabaseLock, JobStatus } from 'src/enum';
-import { VersionService } from 'src/services/version.service';
-import { factory } from 'test/small.factory';
-import { newTestService, ServiceMocks } from 'test/utils';
+import { defaults } from 'src/dtos/config.dto.js';
+import { DatabaseLock, JobStatus } from 'src/enum.js';
+import { VersionService } from 'src/services/version.service.js';
+import { factory } from 'test/small.factory.js';
+import { type ServiceMocks, newTestService } from 'test/utils.js';
 
 describe(VersionService.name, () => {
   let sut: VersionService;

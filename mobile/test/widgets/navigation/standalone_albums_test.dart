@@ -12,7 +12,7 @@ import 'package:immich_mobile/domain/models/config/app_config.dart';
 import 'package:immich_mobile/domain/models/user.model.dart';
 import 'package:immich_mobile/domain/services/asset.service.dart';
 import 'package:immich_mobile/models/albums/album_search.model.dart';
-import 'package:immich_mobile/presentation/pages/drift_album.page.dart';
+import 'package:immich_mobile/presentation/pages/album.page.dart';
 import 'package:immich_mobile/providers/album/album_sort_by_options.provider.dart';
 import 'package:immich_mobile/providers/infrastructure/album.provider.dart';
 import 'package:immich_mobile/providers/infrastructure/asset.provider.dart';
@@ -113,7 +113,7 @@ void main() {
             initial: true,
             page: PageInfo('Collections', builder: (_) => const Scaffold(body: Text('Collections body'))),
           ),
-          AutoRoute(page: PageInfo(DriftAlbumsRoute.name, builder: (_) => const DriftAlbumsPage())),
+          AutoRoute(page: PageInfo(AlbumsRoute.name, builder: (_) => const AlbumsPage())),
         ],
       );
       addTearDown(router.dispose);
@@ -145,7 +145,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      unawaited(router.push(const DriftAlbumsRoute()));
+      unawaited(router.push(const AlbumsRoute()));
       await tester.pumpAndSettle();
       expect(find.byType(BackButton), findsOneWidget);
       expect(find.text('Weekend photos'), findsOneWidget);
