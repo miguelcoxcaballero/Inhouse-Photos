@@ -144,6 +144,7 @@ class AssetService {
       isFavorite: isFavorite,
       visibility: visibility,
       createdAt: parsedDateTime,
+      timeZone: offset == null ? null : 'UTC$offset',
     );
     await _exifRepository.update(
       remoteIds,

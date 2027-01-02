@@ -321,15 +321,18 @@ class RemoteAssetRepository extends DriftDatabaseRepository {
     Option<bool> isFavorite = const .none(),
     Option<AssetVisibility> visibility = const .none(),
     Option<DateTime> createdAt = const .none(),
+    String? timeZone,
   }) async {
     if ([isFavorite, visibility, createdAt].every((option) => option.isNone)) {
       return;
     }
 
+    final clock = createdAt.map((instant) => _editedClock(instant, timeZone));
     final companion = RemoteAssetEntityCompanion(
       visibility: visibility.toDriftValue(),
       isFavorite: isFavorite.toDriftValue(),
       createdAt: createdAt.toDriftValue(),
+      localDateTime: clock.toDriftValue(),
     );
     return _db.batch((batch) {
       for (final remoteId in remoteIds) {

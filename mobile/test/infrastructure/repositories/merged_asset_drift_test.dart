@@ -18,6 +18,7 @@ import 'package:immich_mobile/infrastructure/repositories/local_asset.repository
 import 'package:immich_mobile/infrastructure/repositories/remote_album.repository.dart';
 import 'package:immich_mobile/infrastructure/repositories/remote_asset.repository.dart';
 import 'package:immich_mobile/infrastructure/repositories/trashed_local_asset.repository.dart';
+import 'package:immich_mobile/utils/option.dart';
 
 void main() {
   late Drift db;
@@ -442,6 +443,27 @@ void main() {
     expect(items.createdAt, stamp);
     expect(items.localDateTime, DateTime.utc(2024, 3, 1, 1));
     await repo.updateDateTime(['stub'], DateTime.utc(2024, 3, 1, 2), timeZone: 'UTC-05:30');
+    final buckets = await db.mergedAssetDrift
+        .mergedBucket(groupBy: GroupAssetsBy.day.index, userIds: ['completed-upload-user'])
+        .get();
+    expect(buckets.single.bucketDate, '2024-02-29');
+  });
+
+  test('editing in the asset menu moves both the photo and the day header', () async {
+    final asset = await seedAsset();
+    await DriftRemoteAlbumRepository(
+      db,
+    ).upsertRemoteAssetStub(remoteId: 'stub', ownerId: 'completed-upload-user', source: asset);
+    final repo = RemoteAssetRepository(db);
+    final stamp = DateTime.utc(2024, 2, 29, 19, 30);
+    await repo.update(['stub'], createdAt: Some(stamp), timeZone: 'UTC+05:30');
+    await repo.update(['stub'], isFavorite: const Some(true));
+    final row = await db.select(db.remoteAssetEntity).getSingle();
+    expect(row.createdAt, stamp);
+    expect(row.isFavorite, isTrue);
+    expect(row.localDateTime, DateTime.utc(2024, 3, 1, 1));
+
+    await repo.update(['stub'], createdAt: Some(DateTime.utc(2024, 3, 1, 2)), timeZone: 'UTC-05:30');
     final buckets = await db.mergedAssetDrift
         .mergedBucket(groupBy: GroupAssetsBy.day.index, userIds: ['completed-upload-user'])
         .get();
