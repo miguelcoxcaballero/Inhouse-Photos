@@ -124,6 +124,7 @@ def test_pinch(shell, capture, record, out, slow, counts):
             waiting, unseen, delivered = counts()
             record(f'{tag} preview requests for unseen images before resuming thumbnails={unseen}')
             slow.unlink()
+            assert unseen and delivered and hit>=5, 'Viewer still depended on small thumbnails'
         score = 0
         while time.monotonic() - started < 27:
             png, _ = capture()
