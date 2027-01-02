@@ -136,7 +136,7 @@ void main() {
             'worst ${diff.worst} saves ${(pixelsSaved * 100).round()}% ',
           );
         }
-        print(report.toString());
+        print(report);
         source.dispose();
       }
     });

@@ -13,6 +13,9 @@ import 'package:immich_mobile/utils/image_url_builder.dart';
 final downloadRepositoryProvider = Provider((ref) => DownloadRepository());
 
 class DownloadRepository {
+  // On Android the motion video is already part of the original file.
+  final bool usesPairedLivePhotos = !Platform.isAndroid;
+
   static final _downloader = FileDownloader();
   static final _dummyTask = DownloadTask(
     taskId: 'dummy',
@@ -26,6 +29,8 @@ class DownloadRepository {
   void Function(TaskStatusUpdate)? onImageDownloadStatus;
 
   void Function(TaskStatusUpdate)? onVideoDownloadStatus;
+
+  void Function(TaskStatusUpdate)? onLivePhotoDownloadStatus;
 
   void Function(TaskProgressUpdate)? onTaskProgress;
 
@@ -48,24 +53,13 @@ class DownloadRepository {
 
     _downloader.registerCallbacks(
       group: kDownloadGroupLivePhoto,
+      taskStatusCallback: (update) => onLivePhotoDownloadStatus?.call(update),
       taskProgressCallback: (update) => onTaskProgress?.call(update),
     );
 
     _downloader.database.updates
         .where((record) => record.group == kDownloadGroupLivePhoto && record.status == TaskStatus.complete)
         .listen((record) => onLivePhotoRecordComplete?.call(record));
-  }
-
-  Future<List<bool>> downloadAll(List<DownloadTask> tasks) {
-    return _downloader.enqueueAll(tasks);
-  }
-
-  Future<void> deleteAllTrackingRecords() {
-    return _downloader.database.deleteAllRecords();
-  }
-
-  Future<bool> cancel(String id) {
-    return _downloader.cancelTaskWithId(id);
   }
 
   Future<List<TaskRecord>> getLiveVideoTasks() {
@@ -81,7 +75,7 @@ class DownloadRepository {
       return Future.value(const []);
     }
 
-    final length = Platform.isAndroid ? assets.length : assets.length * 2;
+    final length = usesPairedLivePhotos ? assets.length * 2 : assets.length;
     final tasks = List.filled(length, _dummyTask);
     int taskIndex = 0;
     final headers = ApiService.getRequestHeaders();
@@ -99,7 +93,7 @@ class DownloadRepository {
       // to avoid downloading the video part
       final isAndroidMotionPhoto = asset.name.contains(".MP");
 
-      if (Platform.isAndroid || livePhotoVideoId == null || isVideo || isAndroidMotionPhoto) {
+      if (!usesPairedLivePhotos || livePhotoVideoId == null || isVideo || isAndroidMotionPhoto) {
         tasks[taskIndex++] = DownloadTask(
           taskId: id,
           url: url,

@@ -1,15 +1,10 @@
 name: Inhouse Android gallery device checks
 on:
   workflow_dispatch:
-  push:
-    branches: [feat/photos-casa]
-    paths:
-      - .github/workflows/verify-inhouse-android-device.yml
-      - .github/scripts/verify_android_gallery.sh
-      - .github/scripts/CheckLaunch*.java
 
 permissions:
   contents: read
+  packages: read
 
 concurrency:
   group: photos-device-${{ github.ref }}
@@ -18,7 +13,7 @@ concurrency:
 jobs:
   gallery:
     runs-on: ubuntu-24.04
-    timeout-minutes: 55
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -31,6 +26,22 @@ jobs:
         uses: android-actions/setup-android@40fd30fb8d7440372e1316f5d1809ec01dcd3699
         with:
           packages: 'platform-tools emulator platforms;android-36 build-tools;36.0.0 system-images;android-35;google_apis;x86_64'
+      - name: Build only the reviewed server on the disposable runner
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          export DOCKER_CONFIG="$(mktemp -d "$RUNNER_TEMP/photos-registry.XXXXXX")"
+          trap 'docker logout ghcr.io >/dev/null' EXIT
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          unset GH_TOKEN
+          docker build --progress plain --file server/Dockerfile --iidfile "$RUNNER_TEMP/inhouse-image-id" --tag inhouse-photos-server:v3.4.3 .
+          df -h .
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 85aca449d43dbcb8edec352871dc6e2d1cd0efff
+          path: base310
+          persist-credentials: false
       - name: Prepare a disposable Android 15 device and the pinned Flutter SDK
         run: |
           set -euo pipefail
@@ -47,15 +58,62 @@ jobs:
           mkdir -p "$ANDROID_AVD_HOME" "$RUNNER_TEMP/gallery"
           echo no | avdmanager create avd -n photos-test --device pixel_6 -k "system-images;android-35;google_apis;x86_64"
           df -h "$RUNNER_TEMP"
-      - name: Generate translations and clients
-        working-directory: mobile
+      - name: Generate sources on Immich 3.1.0
+        working-directory: base310/mobile
         run: |
           flutter pub get --enforce-lockfile
           dart run build_runner build --delete-conflicting-outputs
           dart run easy_localization:generate -S ../i18n
           dart run bin/generate_keys.dart
-      - name: Exercise launch, real thumbnail decodes, zoom and scrollback
-        run: bash .github/scripts/verify_android_gallery.sh
+      - name: Build the old client with a disposable emulator key
+        working-directory: base310/mobile
+        run: |
+          set -euo pipefail
+          test ! -f android/key.jks
+          flutter build apk --debug --target-platform android-x64 --build-number 7171 --build-name 3.1.113 --no-pub
+          cp build/app/outputs/flutter-apk/app-debug.apk "$RUNNER_TEMP/base310.apk"
+          (cd android && ./gradlew --stop)
+      - name: Build the same client on Immich 3.4.3
+        run: |
+          set -euo pipefail
+          git clone --depth 1 --branch 3.47.2 https://github.com/flutter/flutter.git "$RUNNER_TEMP/next"
+          test "$(git -C "$RUNNER_TEMP/next" rev-parse HEAD)" = "d3b14c876900e553bc736ca19295fc09e3853e8e"
+          export PATH="$RUNNER_TEMP/next/bin:$PATH"
+          flutter --version
+          test ! -f mobile/android/key.jks
+          bash inhouse/prepare-mobile.sh
+          cd mobile
+          flutter build apk --debug --target-platform android-x64 --build-number 7171 --build-name 3.1.113 --no-pub
+          df -h .
+      - name: Generate video and photo fixtures with the system FFmpeg package
+        run: |
+          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
+            sudo apt-get -o Acquire::Retries=3 update -qq
+            sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends ffmpeg
+          fi
+      - name: Test the stored session after the source upgrade and a cold offline relaunch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # Authenticate this runner's pull of the pinned public PostgreSQL
+          # package. Anonymous registry traffic shares one very busy quota.
+          export DOCKER_CONFIG="$(mktemp -d "$RUNNER_TEMP/photos-registry.XXXXXX")"
+          trap 'docker logout ghcr.io >/dev/null' EXIT
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          python3 -c "from PIL import Image" 2>/dev/null || python3 -m pip install Pillow
+          (cd .github/scripts/live_import && python3 - <<'PY'
+          from check import Path, tempfile, runtime, services, pull_dependencies, json, os
+          with tempfile.TemporaryDirectory() as path:
+              directory = Path(path)
+              spec = directory / "compose.json"
+              spec.write_text(json.dumps(services(runtime(directory))))
+              env = {k: v for k,v in os.environ.items() if k != "GH_TOKEN"}
+              pull_dependencies(["docker", "compose", "--project-name", "inhouse-fixture-pull", "--file", str(spec)], directory, env)
+          PY
+          )
+          unset GH_TOKEN
+          bash .github/scripts/verify_android_gallery.sh
       - name: Save synthetic test measurements and startup screenshots
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

@@ -1,1 +1,6 @@
-<!-- The legacy upstream purchase URL redirects to the gallery in +page.ts. -->
+<script lang="ts">
+  import { Route } from '#lib/route.ts';
+  import { t } from 'svelte-i18n';
+</script>
+
+<a href={Route.photos()}>{$t('photos')}</a>

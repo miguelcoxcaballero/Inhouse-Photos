@@ -133,7 +133,7 @@ void main() {
     final trickle = Timer.periodic(const Duration(milliseconds: 20), (_) => response.add([32]));
     try {
       final slow = LanUploadRouteResolver(
-        hintClient: MockClient.streaming((_, __) async => http.StreamedResponse(response.stream, 200)),
+        hintClient: MockClient.streaming((_, _) async => http.StreamedResponse(response.stream, 200)),
         hintFetchTimeout: const Duration(milliseconds: 100),
         cacheDirectory: () async => cache,
       );

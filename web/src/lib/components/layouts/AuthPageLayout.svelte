@@ -1,5 +1,5 @@
 <script lang="ts">
-  import InhouseBrand from '$lib/components/shared-components/InhouseBrand.svelte';
+  import InhouseBrand from '#lib/components/shared-components/InhouseBrand.svelte';
   import type { Snippet } from 'svelte';
 
   interface Props {

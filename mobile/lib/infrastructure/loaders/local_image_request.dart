@@ -28,7 +28,9 @@ class LocalImageRequest extends ImageRequest {
       return null;
     }
 
-    final frame = await _fromDecodedPlatformImage(info["pointer"]!, info["width"]!, info["height"]!, info["rowBytes"]!);
+    final frame = await _firstFrame(
+      await _codecFromDecodedPlatformImage(info["pointer"]!, info["width"]!, info["height"]!, info["rowBytes"]!),
+    );
     return frame == null ? null : ImageInfo(image: frame.image, scale: scale);
   }
 
@@ -50,8 +52,7 @@ class LocalImageRequest extends ImageRequest {
       return null;
     }
 
-    final (codec, _) = await _codecFromEncodedPlatformImage(info['pointer']!, info['length']!) ?? (null, null);
-    return codec;
+    return _codecFromPlatformImage(info['pointer']!, info['length']!);
   }
 
   @override

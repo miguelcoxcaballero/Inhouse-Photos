@@ -56,7 +56,7 @@ void main() {
 
     final first = buildDenseThumbhashAtlasPixels(hashes, targetPixels, columnCount: columnCount);
     final second = buildDenseThumbhashAtlasPixels(hashes, targetPixels, columnCount: columnCount);
-    final atlasWidth = columnCount * targetPixels;
+    const atlasWidth = columnCount * targetPixels;
     final atlasRows = (assetCount / columnCount).ceil();
 
     expect(first, orderedEquals(second), reason: 'rebuilding unchanged previews must not produce a visual flash');

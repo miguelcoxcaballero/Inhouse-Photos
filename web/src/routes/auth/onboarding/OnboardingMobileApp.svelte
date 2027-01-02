@@ -1,5 +1,5 @@
 <script lang="ts">
-  import AppDownloadModal from '$lib/modals/AppDownloadModal.svelte';
+  import AppDownloadModal from '#lib/modals/AppDownloadModal.svelte';
   import { Button, HStack, modalManager } from '@immich/ui';
   import { mdiCellphoneArrowDownVariant } from '@mdi/js';
   import { t } from 'svelte-i18n';
@@ -17,5 +17,4 @@
   >
     {$t('app_stores')}
   </Button>
-
 </HStack>

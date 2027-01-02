@@ -1,14 +1,15 @@
+import 'dart:async';
+
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:immich_mobile/constants/enums.dart';
 import 'package:immich_mobile/domain/models/asset/base_asset.model.dart';
 import 'package:immich_mobile/domain/models/exif.model.dart';
 import 'package:immich_mobile/extensions/build_context_extensions.dart';
 import 'package:immich_mobile/extensions/theme_extensions.dart';
 import 'package:immich_mobile/extensions/translate_extensions.dart';
+import 'package:immich_mobile/presentation/actions/edit_location.action.dart';
 import 'package:immich_mobile/presentation/widgets/asset_viewer/sheet_tile.widget.dart';
-import 'package:immich_mobile/providers/infrastructure/action.provider.dart';
 import 'package:immich_mobile/routing/router.dart';
 import 'package:immich_mobile/widgets/asset_viewer/detail_panel/exif_map.dart';
 import 'package:maplibre_gl/maplibre_gl.dart';
@@ -35,17 +36,16 @@ class LocationDetails extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final hasCoordinates = exifInfo?.hasCoordinates ?? false;
-    final canEdit = asset is RemoteAsset;
+    final editLocation = const EditLocationAction(source: .viewer).create(context, ref);
+    final canEdit = asset is RemoteAsset && editLocation != null;
 
     if (!hasCoordinates && !canEdit) {
       return const SizedBox.shrink();
     }
 
-    void editLocation() => ref.read(actionProvider.notifier).editLocation(ActionSource.viewer, context);
-
     void openMap() {
       if (hasCoordinates) {
-        context.pushRoute(DriftMapRoute(initialLocation: LatLng(exifInfo!.latitude!, exifInfo!.longitude!)));
+        unawaited(context.pushRoute(MapRoute(initialLocation: LatLng(exifInfo!.latitude!, exifInfo!.longitude!))));
       }
     }
 
@@ -62,7 +62,7 @@ class LocationDetails extends ConsumerWidget {
             titleStyle: context.textTheme.labelLarge?.copyWith(color: context.colorScheme.onSurfaceSecondary),
             leading: const Icon(Icons.location_on_outlined, size: 20),
             trailing: canEdit ? const Icon(Icons.edit_outlined, size: 20) : null,
-            onTap: canEdit ? editLocation : openMap,
+            onTap: canEdit ? editLocation.onAction : openMap,
           ),
           if (hasCoordinates)
             Padding(
@@ -114,7 +114,7 @@ class LocationDetails extends ConsumerWidget {
                 color: context.primaryColor,
               ),
               leading: const Icon(Icons.location_off),
-              onTap: editLocation,
+              onTap: editLocation.onAction,
             ),
         ],
       ),

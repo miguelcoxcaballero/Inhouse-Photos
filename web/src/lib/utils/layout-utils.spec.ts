@@ -1,6 +1,6 @@
-import { scaleToFit } from '$lib/utils/container-utils';
-import { fitDayRow, getJustifiedLayoutFromAssets, justifiedLayout } from '$lib/utils/layout-utils';
-import { timelineAssetFactory } from '@test-data/factories/asset-factory';
+import { scaleToCover, scaleToFit } from '#lib/utils/container-utils.ts';
+import { fitDayRow, getJustifiedLayoutFromAssets, justifiedLayout } from '#lib/utils/layout-utils.ts';
+import { factory } from '#test/unit/factories.ts';
 
 describe('scaleToFit', () => {
   const tests = [
@@ -53,6 +53,19 @@ describe('scaleToFit', () => {
       expect(scaleToFit(dimensions, container)).toEqual(expected);
     });
   }
+
+  const unmeasurable = [
+    { name: 'zero width and height', dimensions: { width: 0, height: 0 } },
+    { name: 'zero width', dimensions: { width: 0, height: 1000 } },
+    { name: 'zero height', dimensions: { width: 1000, height: 0 } },
+  ];
+
+  for (const { name, dimensions } of unmeasurable) {
+    it(`should return an empty size for ${name}`, () => {
+      expect(scaleToFit(dimensions, { width: 500, height: 500 })).toEqual({ width: 0, height: 0 });
+      expect(scaleToCover(dimensions, { width: 500, height: 500 })).toEqual({ width: 0, height: 0 });
+    });
+  }
 });
 
 describe('small photo groups', () => {
@@ -62,7 +75,7 @@ describe('small photo groups', () => {
     [1004, 235, 5],
     [1390, 235, 7],
   ])('keeps a nearly complete row together at %i px', (rowWidth, rowHeight, count) => {
-    const photos = timelineAssetFactory.buildList(count, { ratio: 1 });
+    const photos = Array.from({ length: count }, () => factory.timelineAsset({ ratio: 1 }));
     const options = fitDayRow(photos, { rowWidth, rowHeight, spacing: 2, heightTolerance: 0.5 });
     for (const layout of [getJustifiedLayoutFromAssets, justifiedLayout]) {
       const boxes = layout(photos, options);
@@ -80,7 +93,7 @@ describe('small photo groups', () => {
     [1, 5, 1],
     Array.from({ length: 30 }, () => 1),
   ])('retains ordinary spacing for large or narrow groups', (...ratios) => {
-    const photos = ratios.map((ratio) => timelineAssetFactory.build({ ratio }));
+    const photos = ratios.map((ratio) => factory.timelineAsset({ ratio }));
     const options = { rowWidth: 374, rowHeight: 100, spacing: 2, heightTolerance: 0.5 };
     expect(fitDayRow(photos, options)).toBe(options);
   });

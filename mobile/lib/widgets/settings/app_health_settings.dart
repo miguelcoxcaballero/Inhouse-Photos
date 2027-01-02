@@ -1,9 +1,7 @@
-import 'dart:async';
 import 'dart:io';
 
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:immich_mobile/domain/models/config/image_config.dart';
 import 'package:immich_mobile/domain/models/log.model.dart';
@@ -14,13 +12,11 @@ import 'package:immich_mobile/extensions/build_context_extensions.dart';
 import 'package:immich_mobile/infrastructure/repositories/settings.repository.dart';
 import 'package:immich_mobile/models/server_info/server_info.model.dart';
 import 'package:immich_mobile/providers/backup/backup.provider.dart';
-import 'package:immich_mobile/providers/backup/drift_backup.provider.dart';
-import 'package:immich_mobile/providers/auth.provider.dart';
+import 'package:immich_mobile/providers/backup/backup_server.provider.dart';
 import 'package:immich_mobile/providers/infrastructure/settings.provider.dart';
 import 'package:immich_mobile/providers/server_info.provider.dart';
 import 'package:immich_mobile/providers/user.provider.dart';
 import 'package:immich_mobile/routing/router.dart';
-import 'package:immich_mobile/services/manager_update.service.dart';
 import 'package:immich_mobile/utils/app_health.dart';
 import 'package:immich_mobile/utils/bytes_units.dart';
 import 'package:immich_mobile/utils/cache/custom_image_cache.dart';
@@ -39,6 +35,8 @@ class _AppHealthSettingsState extends ConsumerState<AppHealthSettings> {
   late Future<_DiagnosticsData> _diagnostics;
   bool _refreshing = false;
 
+  String _text(String en, String es) => Localizations.localeOf(context).languageCode == 'es' ? es : en;
+
   @override
   void initState() {
     super.initState();
@@ -50,8 +48,8 @@ class _AppHealthSettingsState extends ConsumerState<AppHealthSettings> {
     if (refreshRemote) {
       await Future.wait<void>([
         ref.read(serverInfoProvider.notifier).getServerInfo().then<void>((_) {}),
-        ref.read(backupProvider.notifier).updateDiskInfo(),
-        if (user != null) ref.read(driftBackupProvider.notifier).getBackupStatus(user.id),
+        ref.read(backupServerProvider.notifier).updateDiskInfo(),
+        if (user != null) ref.read(backupProvider.notifier).getBackupStatus(user.id),
       ]);
     }
     final results = await Future.wait<Object>([PackageInfo.fromPlatform(), LogService.I.getMessages()]);
@@ -68,6 +66,8 @@ class _AppHealthSettingsState extends ConsumerState<AppHealthSettings> {
     });
     try {
       await _diagnostics;
+    } catch (_) {
+      // The FutureBuilder displays the error and a new check remains available.
     } finally {
       if (mounted) {
         setState(() => _refreshing = false);
@@ -80,10 +80,10 @@ class _AppHealthSettingsState extends ConsumerState<AppHealthSettings> {
     if (user == null) {
       return;
     }
-    await ref.read(driftBackupProvider.notifier).retryFailedUploads(user.id);
+    await ref.read(backupProvider.notifier).retryFailedUploads(user.id);
     if (mounted) {
       context.scaffoldMessenger.showSnackBar(
-        const SnackBar(content: Text('Backup retry started. Failed items will be checked again.')),
+        SnackBar(content: Text(_text('Retrying backup…', 'Reintentando la copia…'))),
       );
     }
   }
@@ -101,14 +101,14 @@ class _AppHealthSettingsState extends ConsumerState<AppHealthSettings> {
     PaintingBinding.instance.imageCache.clearLiveImages();
     if (mounted) {
       setState(() {});
-      context.scaffoldMessenger.showSnackBar(const SnackBar(content: Text('Memory image cache cleared.')));
+      context.scaffoldMessenger.showSnackBar(SnackBar(content: Text(_text('Image cache cleared', 'Caché vaciada'))));
     }
   }
 
   Future<void> _exportDiagnostics(_DiagnosticsData data) async {
     final server = ref.read(serverInfoProvider);
-    final disk = ref.read(backupProvider);
-    final backup = ref.read(driftBackupProvider);
+    final disk = ref.read(backupServerProvider);
+    final backup = ref.read(backupProvider);
     final config = SettingsRepository.instance.appConfig;
     final logs = summarizeLogHealth(data.logs);
     final cache = PaintingBinding.instance.imageCache;
@@ -142,7 +142,7 @@ class _AppHealthSettingsState extends ConsumerState<AppHealthSettings> {
     final box = context.findRenderObject() as RenderBox?;
     await Share.shareXFiles(
       [XFile(file.path)],
-      subject: 'Inhouse Photos diagnostics',
+      subject: _text('Inhouse Photos diagnostics', 'Diagnóstico de Inhouse Photos'),
       sharePositionOrigin: box == null ? const Rect.fromLTWH(0, 0, 1, 1) : box.localToGlobal(Offset.zero) & box.size,
     );
   }
@@ -150,8 +150,8 @@ class _AppHealthSettingsState extends ConsumerState<AppHealthSettings> {
   @override
   Widget build(BuildContext context) {
     final server = ref.watch(serverInfoProvider);
-    final disk = ref.watch(backupProvider);
-    final backup = ref.watch(driftBackupProvider);
+    final disk = ref.watch(backupServerProvider);
+    final backup = ref.watch(backupProvider);
     final config = ref.watch(appConfigProvider);
     final endpoint = redactServerEndpoint(Store.tryGet(StoreKey.serverEndpoint));
     final cache = PaintingBinding.instance.imageCache;
@@ -159,7 +159,7 @@ class _AppHealthSettingsState extends ConsumerState<AppHealthSettings> {
         server.versionStatus == VersionStatus.error || backup.error != BackupError.none || backup.errorCount > 0;
     final savings = (config.backup.uploadedOriginalBytes - config.backup.storedBytes).clamp(
       0,
-      config.backup.uploadedOriginalBytes,
+      config.backup.uploadedOriginalBytes < 0 ? 0 : config.backup.uploadedOriginalBytes,
     );
 
     return FutureBuilder<_DiagnosticsData>(
@@ -167,313 +167,162 @@ class _AppHealthSettingsState extends ConsumerState<AppHealthSettings> {
       builder: (context, snapshot) {
         final data = snapshot.data;
         final logSummary = data == null ? null : summarizeLogHealth(data.logs);
+        final loading = snapshot.connectionState != ConnectionState.done;
+        final unavailable = snapshot.hasError || server.versionStatus == VersionStatus.error;
+        final backupError = backup.errorCount > 0 || backup.error != BackupError.none;
+        final pending = backup.remainderCount > 0;
+        final title = loading
+            ? _text('Checking…', 'Comprobando…')
+            : unavailable
+            ? _text('Check the connection to your PC', 'Comprueba la conexión al PC')
+            : backupError
+            ? _text('Check your backup', 'Revisa la copia')
+            : _text('Connected to your PC', 'PC conectado');
+        final summary = backupError
+            ? _text('Backup interrupted', 'Copia interrumpida')
+            : backup.isSyncing
+            ? _text('Backing up…', 'Haciendo copia…')
+            : backup.totalCount <= 0
+            ? _text('No items selected', 'Sin fotos seleccionadas')
+            : !pending && backup.backupCount >= backup.totalCount
+            ? _text('Backup complete', 'Copia al día')
+            : _text('Backup pending', 'Copia pendiente');
+        final colors = context.colorScheme;
         return ListView(
-          padding: const EdgeInsets.only(top: 8, bottom: 72),
+          padding: const EdgeInsets.only(top: 8, bottom: 40),
           children: [
-            const _SectionLabel('OVERVIEW'),
             ListTile(
               leading: Icon(
-                hasProblem ? Icons.error_outline_rounded : Icons.check_circle_outline_rounded,
-                color: hasProblem ? context.colorScheme.error : Colors.green,
+                hasProblem || snapshot.hasError ? Icons.error_outline_rounded : Icons.computer_outlined,
+                color: hasProblem || snapshot.hasError ? colors.error : colors.primary,
               ),
-              title: Text(hasProblem ? 'App Health needs attention' : 'Everything looks healthy'),
+              title: Text(title),
               subtitle: Text(endpoint),
-              trailing: _refreshing
+              trailing: loading || _refreshing
                   ? const SizedBox.square(dimension: 22, child: CircularProgressIndicator(strokeWidth: 2))
-                  : IconButton(onPressed: _refresh, tooltip: 'Refresh', icon: const Icon(Icons.refresh_rounded)),
+                  : IconButton(
+                      onPressed: _refresh,
+                      tooltip: _text('Refresh', 'Actualizar'),
+                      icon: const Icon(Icons.refresh_rounded),
+                    ),
             ),
-            if (data != null)
-              _ValueTile(
-                icon: Icons.phone_android_rounded,
-                title: 'App version',
-                value: '${data.packageInfo.version} (${data.packageInfo.buildNumber})',
-              ),
-            _ValueTile(
-              icon: Icons.dns_outlined,
-              title: 'Server',
-              value: server.versionStatus == VersionStatus.error
-                  ? 'Not reachable'
-                  : 'v${server.serverVersion} · ${server.versionStatus.name}',
-            ),
-            _ValueTile(
-              icon: Icons.storage_outlined,
-              title: 'Server storage',
-              value: disk.diskSize == '0'
-                  ? 'Unavailable'
-                  : '${disk.diskUse} / ${disk.diskSize} · ${disk.diskUsagePercentage.toStringAsFixed(0)}%',
-            ),
-            if (ref.watch(authProvider).isAdmin) const _WindowsManagerUpdateSection(),
-            const Divider(height: 24),
-            const _SectionLabel('BACKUP'),
             ListTile(
               leading: const Icon(Icons.cloud_upload_outlined),
-              title: Text(backup.remainderCount == 0 ? 'Backup is complete' : '${backup.remainderCount} items waiting'),
-              subtitle: Text(
-                '${backup.backupCount} of ${backup.totalCount} backed up'
-                '${backup.errorCount == 0 ? '' : ' · ${backup.errorCount} failed'}',
-              ),
-              trailing: backup.errorCount > 0 || backup.error != BackupError.none
-                  ? TextButton(onPressed: _retryBackup, child: const Text('Retry'))
+              title: Text(summary),
+              subtitle: backup.totalCount <= 0 && backup.errorCount == 0
+                  ? null
+                  : Text(
+                      '${backup.backupCount} / ${backup.totalCount}'
+                      '${backup.errorCount == 0 ? '' : _text(' · ${backup.errorCount} failed', ' · ${backup.errorCount} con errores')}',
+                    ),
+              trailing: backupError
+                  ? IconButton(
+                      onPressed: _retryBackup,
+                      tooltip: _text('Retry backup', 'Reintentar copia'),
+                      icon: const Icon(Icons.sync_rounded),
+                    )
                   : backup.isSyncing
                   ? const SizedBox.square(dimension: 22, child: CircularProgressIndicator(strokeWidth: 2))
                   : null,
             ),
             _ValueTile(
-              icon: Icons.data_saver_on_rounded,
-              title: 'Storage saved by compression',
-              value: config.backup.uploadedOriginalBytes == 0
-                  ? 'Measured from new Storage saver uploads'
-                  : '${formatHumanReadableBytes(savings, 1)} saved · '
-                        '${formatHumanReadableBytes(config.backup.storedBytes, 1)} stored',
+              icon: Icons.storage_outlined,
+              title: _text('PC storage', 'Espacio en el PC'),
+              value: disk.diskSize == '0' || unavailable
+                  ? _text('Unavailable', 'No disponible')
+                  : '${disk.diskUse} / ${disk.diskSize} · ${disk.diskUsagePercentage.toStringAsFixed(0)}%',
             ),
-            _ValueTile(
-              icon: Icons.offline_pin_outlined,
-              title: 'Offline albums',
-              value: '${config.album.offlineAlbumIds.length} kept available on this device',
-            ),
+            if (config.backup.uploadedOriginalBytes > 0)
+              _ValueTile(
+                icon: Icons.data_saver_on_rounded,
+                title: _text('Storage saved', 'Espacio ahorrado'),
+                value: formatBytes(savings),
+              ),
+            if (config.album.offlineAlbumIds.isNotEmpty)
+              _ValueTile(
+                icon: Icons.offline_pin_outlined,
+                title: _text('Offline albums', 'Álbumes sin conexión'),
+                value: '${config.album.offlineAlbumIds.length}',
+              ),
             const Divider(height: 24),
-            const _SectionLabel('CACHE AND PERFORMANCE'),
-            ListTile(
+            ExpansionTile(
               leading: const Icon(Icons.speed_rounded),
-              title: const Text('Image cache profile'),
-              subtitle: Text(
-                '${cache.currentSize} images · ${formatHumanReadableBytes(cache.currentSizeBytes, 1)} in memory',
-              ),
-              trailing: DropdownButtonHideUnderline(
-                child: DropdownButton<ImageCacheMode>(
-                  value: config.image.cacheMode,
-                  onChanged: (value) => value == null ? null : _setCacheMode(value),
-                  items: const [
-                    DropdownMenuItem(value: ImageCacheMode.automatic, child: Text('Auto')),
-                    DropdownMenuItem(value: ImageCacheMode.compact, child: Text('Compact')),
-                    DropdownMenuItem(value: ImageCacheMode.performance, child: Text('Fast')),
-                  ],
+              title: Text(_text('Performance', 'Rendimiento')),
+              children: [
+                ListTile(
+                  title: Text(_text('Image cache', 'Caché de fotos')),
+                  subtitle: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(formatBytes(cache.currentSizeBytes)),
+                      DropdownButtonHideUnderline(
+                        child: DropdownButton<ImageCacheMode>(
+                          isExpanded: true,
+                          value: config.image.cacheMode,
+                          onChanged: (value) => value == null ? null : _setCacheMode(value),
+                          items: [
+                            const DropdownMenuItem(value: ImageCacheMode.automatic, child: Text('Auto')),
+                            DropdownMenuItem(value: ImageCacheMode.compact, child: Text(_text('Compact', 'Reducida'))),
+                            DropdownMenuItem(value: ImageCacheMode.performance, child: Text(_text('Fast', 'Rápida'))),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
+                ListTile(
+                  title: Text(_text('Clear image cache', 'Vaciar caché')),
+                  subtitle: Text(_text('Your photos stay on this device.', 'Se conservan tus fotos.')),
+                  onTap: _clearCache,
+                ),
+              ],
             ),
-            ListTile(
-              leading: const Icon(Icons.cleaning_services_outlined),
-              title: const Text('Clear temporary image memory'),
-              subtitle: const Text('Original photos and offline albums are never removed.'),
-              onTap: _clearCache,
-            ),
-            const Divider(height: 24),
-            const _SectionLabel('DIAGNOSTICS'),
-            ListTile(
-              leading: const Icon(Icons.receipt_long_outlined),
-              title: const Text('App logs'),
-              subtitle: Text(
-                logSummary == null
-                    ? 'Loading recent diagnostics…'
-                    : '${logSummary.warnings} warnings · ${logSummary.severe} severe entries',
-              ),
-              trailing: const Icon(Icons.chevron_right_rounded),
-              onTap: () => context.pushRoute(const AppLogRoute()),
-            ),
-            ListTile(
-              enabled: data != null,
-              leading: const Icon(Icons.ios_share_rounded),
-              title: const Text('Export safe diagnostics'),
-              subtitle: const Text('Creates a report without credentials, filenames, or photo metadata.'),
-              onTap: data == null ? null : () => _exportDiagnostics(data),
+            ExpansionTile(
+              leading: const Icon(Icons.info_outline_rounded),
+              title: Text(_text('Technical details', 'Datos técnicos')),
+              children: [
+                if (data != null)
+                  _ValueTile(
+                    icon: Icons.phone_android_rounded,
+                    title: _text('App version', 'Versión de la app'),
+                    value: '${data.packageInfo.version} (${data.packageInfo.buildNumber})',
+                  ),
+                _ValueTile(
+                  icon: Icons.dns_outlined,
+                  title: _text('Server', 'Servidor'),
+                  value: unavailable ? _text('Unavailable', 'No disponible') : 'v${server.serverVersion}',
+                ),
+                ListTile(
+                  leading: const Icon(Icons.receipt_long_outlined),
+                  title: Text(_text('App logs', 'Registro de la app')),
+                  subtitle: logSummary == null
+                      ? null
+                      : Text(
+                          _text(
+                            '${logSummary.warnings} warnings · ${logSummary.severe} errors',
+                            'Avisos · ${logSummary.warnings}    Errores · ${logSummary.severe}',
+                          ),
+                        ),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => context.pushRoute(const AppLogRoute()),
+                ),
+                ListTile(
+                  enabled: data != null,
+                  leading: const Icon(Icons.ios_share_rounded),
+                  title: Text(_text('Share diagnostics', 'Compartir diagnóstico')),
+                  subtitle: Text(
+                    _text(
+                      'Excludes credentials, file names and photo metadata.',
+                      'Sin contraseñas, nombres de archivo ni datos de fotos.',
+                    ),
+                  ),
+                  onTap: data == null ? null : () => _exportDiagnostics(data),
+                ),
+              ],
             ),
           ],
         );
       },
-    );
-  }
-}
-
-class _WindowsManagerUpdateSection extends ConsumerStatefulWidget {
-  const _WindowsManagerUpdateSection();
-
-  @override
-  ConsumerState<_WindowsManagerUpdateSection> createState() => _WindowsManagerUpdateSectionState();
-}
-
-class _WindowsManagerUpdateSectionState extends ConsumerState<_WindowsManagerUpdateSection> {
-  late final http.Client _client;
-  late final ManagerUpdateService _service;
-  ManagerUpdateStatus? _status;
-  String? _message;
-  bool _checking = false;
-  bool _updating = false;
-  Timer? _poll;
-  DateTime? _startedAt;
-
-  @override
-  void initState() {
-    super.initState();
-    _client = http.Client();
-    _service = ManagerUpdateService(_client);
-    unawaited(_refresh());
-  }
-
-  @override
-  void dispose() {
-    _poll?.cancel();
-    _client.close();
-    super.dispose();
-  }
-
-  Uri? get _url => ManagerUpdateService.urlForEndpoint(Store.tryGet(StoreKey.serverEndpoint));
-  String? get _token => Store.tryGet(StoreKey.accessToken);
-
-  Future<void> _refresh() async {
-    if (_checking) {
-      return;
-    }
-    final url = _url;
-    final token = _token;
-    if (url == null || token == null || token.isEmpty) {
-      if (mounted) {
-        setState(() => _message = 'Connect to your HTTPS server to manage the Windows app.');
-      }
-      return;
-    }
-    setState(() => _checking = true);
-    try {
-      final status = await _service.check(url, token);
-      if (!mounted) {
-        return;
-      }
-      setState(() {
-        _status = status;
-        _message = null;
-        if (_updating && !status.available && status.phase == 'idle') {
-          _updating = false;
-          _poll?.cancel();
-        }
-        if (status.phase == 'error') {
-          _updating = false;
-          _poll?.cancel();
-          _message = status.error;
-        }
-      });
-    } on ManagerUpdateException catch (error) {
-      if (!mounted) {
-        return;
-      }
-      // The manager briefly restarts after installation. The photo API stays
-      // up, so keep polling instead of presenting this as a server outage.
-      if (!_updating) {
-        setState(() => _message = error.message);
-      }
-    } finally {
-      if (mounted) {
-        setState(() => _checking = false);
-      }
-    }
-  }
-
-  void _startPolling() {
-    _startedAt = DateTime.now();
-    _poll?.cancel();
-    _poll = Timer.periodic(const Duration(seconds: 3), (_) {
-      if (_startedAt != null && DateTime.now().difference(_startedAt!) > const Duration(minutes: 5)) {
-        _poll?.cancel();
-        if (mounted) {
-          setState(() {
-            _updating = false;
-            _message = 'The update could not be confirmed. Check the Windows app; your photos remain connected.';
-          });
-        }
-      } else {
-        unawaited(_refresh());
-      }
-    });
-  }
-
-  Future<void> _update() async {
-    final status = _status;
-    final url = _url;
-    final token = _token;
-    if (status == null || !status.available || url == null || token == null || _updating) {
-      return;
-    }
-    final approved = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Update Windows manager?'),
-        content: Text(
-          'Install version ${status.latestVersion} on your PC. Only the Windows manager restarts. '
-          'Your photo server and uploads stay online.',
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Update PC')),
-        ],
-      ),
-    );
-    if (approved != true || !mounted) {
-      return;
-    }
-    setState(() {
-      _updating = true;
-      _message = null;
-    });
-    try {
-      await _service.start(url, token);
-      if (mounted) {
-        _startPolling();
-      }
-    } on ManagerUpdateException catch (error) {
-      if (mounted) {
-        setState(() {
-          _updating = false;
-          _message = error.message;
-        });
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final status = _status;
-    final progress = status?.progress ?? 0;
-    final phase = status?.phase ?? 'idle';
-    final description = _updating
-        ? switch (phase) {
-            'downloading' => 'Downloading on your PC · $progress%',
-            'verifying' => 'Verifying the installer on your PC…',
-            'installing' => 'Restarting the Windows manager…',
-            _ => 'Updating the Windows manager… Photos remain available.',
-          }
-        : _message ??
-              (status == null
-                  ? 'Checking your Windows manager…'
-                  : status.available
-                  ? 'Version ${status.currentVersion} → ${status.latestVersion} available'
-                  : 'Version ${status.currentVersion} · up to date');
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const _SectionLabel('WINDOWS MANAGER'),
-        ListTile(
-          leading: const Icon(Icons.desktop_windows_outlined),
-          title: const Text('Server app updates'),
-          subtitle: Text(description),
-          trailing: _checking && status == null
-              ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))
-              : IconButton(
-                  onPressed: _checking || _updating ? null : _refresh,
-                  icon: const Icon(Icons.refresh_rounded),
-                ),
-        ),
-        if (_updating)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(72, 0, 20, 8),
-            child: LinearProgressIndicator(value: phase == 'downloading' ? progress / 100 : null, minHeight: 3),
-          ),
-        if (status?.available == true && !_updating)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(72, 0, 20, 8),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: FilledButton.tonal(onPressed: _update, child: const Text('Update Windows manager')),
-            ),
-          ),
-      ],
     );
   }
 }
@@ -483,24 +332,6 @@ class _DiagnosticsData {
   final List<LogMessage> logs;
 
   const _DiagnosticsData({required this.packageInfo, required this.logs});
-}
-
-class _SectionLabel extends StatelessWidget {
-  final String text;
-  const _SectionLabel(this.text);
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(20, 14, 20, 6),
-    child: Text(
-      text,
-      style: context.textTheme.labelSmall?.copyWith(
-        color: context.colorScheme.primary,
-        fontWeight: FontWeight.w700,
-        letterSpacing: 0.8,
-      ),
-    ),
-  );
 }
 
 class _ValueTile extends StatelessWidget {

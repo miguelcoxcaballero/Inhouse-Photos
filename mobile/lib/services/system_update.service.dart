@@ -27,7 +27,10 @@ class SystemUpdateStatus extends ManagerUpdateStatus {
 
   factory SystemUpdateStatus.fromJson(Object? value) {
     final status = ManagerUpdateStatus.fromJson(value);
-    final json = value as Map;
+    if (value is! Map) {
+      throw const FormatException('Invalid server status');
+    }
+    final json = value;
     return SystemUpdateStatus(
       currentVersion: status.currentVersion,
       latestVersion: status.latestVersion,

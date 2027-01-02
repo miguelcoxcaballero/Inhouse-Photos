@@ -4,18 +4,20 @@ import 'package:async/async.dart';
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:immich_mobile/data/db/main/database.dart';
+import 'package:immich_mobile/data/db/main/table/local/album.drift.dart';
+import 'package:immich_mobile/data/db/main/table/local/album_asset.drift.dart';
+import 'package:immich_mobile/data/db/main/table/local/asset.drift.dart';
+import 'package:immich_mobile/data/db/main/table/remote/asset.drift.dart';
+import 'package:immich_mobile/data/db/main/table/remote/cloud_id.drift.dart';
+import 'package:immich_mobile/data/db/main/table/user/user.drift.dart';
 import 'package:immich_mobile/domain/models/album/local_album.model.dart';
 import 'package:immich_mobile/domain/models/asset/base_asset.model.dart';
 import 'package:immich_mobile/domain/models/timeline.model.dart';
-import 'package:immich_mobile/infrastructure/entities/local_album.entity.drift.dart';
-import 'package:immich_mobile/infrastructure/entities/local_album_asset.entity.drift.dart';
-import 'package:immich_mobile/infrastructure/entities/local_asset.entity.drift.dart';
-import 'package:immich_mobile/infrastructure/entities/remote_asset.entity.drift.dart';
-import 'package:immich_mobile/infrastructure/entities/remote_asset_cloud_id.entity.drift.dart';
-import 'package:immich_mobile/infrastructure/entities/user.entity.drift.dart';
-import 'package:immich_mobile/infrastructure/repositories/db.repository.dart';
 import 'package:immich_mobile/infrastructure/repositories/local_asset.repository.dart';
+import 'package:immich_mobile/infrastructure/repositories/remote_album.repository.dart';
 import 'package:immich_mobile/infrastructure/repositories/remote_asset.repository.dart';
+import 'package:immich_mobile/infrastructure/repositories/trashed_local_asset.repository.dart';
 
 void main() {
   late Drift db;
@@ -199,7 +201,7 @@ void main() {
     // scanned end to end, on every chunk read, behind the one mutex the grid
     // waits on. Adding indexes does not rescue it either - the expression has
     // to go. This asserts the plan itself rather than the shape of the SQL.
-    final sql = File('lib/infrastructure/entities/merged_asset.drift.dart')
+    final sql = File('lib/data/db/main/query/merged_asset.drift.dart')
         .readAsStringSync()
         .split("'")
         .firstWhere((piece) => piece.startsWith('SELECT 1 AS cursor_source'), orElse: () => '');
@@ -364,6 +366,90 @@ void main() {
     await queue.cancel();
   });
 
+  Future<LocalAsset> seedAsset() async {
+    const userId = 'completed-upload-user';
+    const localId = 'completed-upload-local';
+    const checksum = 'completed-upload-checksum';
+    final capturedAt = DateTime.utc(2024, 2, 3, 14);
+
+    await db
+        .into(db.userEntity)
+        .insert(UserEntityCompanion.insert(id: userId, email: 'upload@test.dev', name: 'Upload'));
+    await db
+        .into(db.localAlbumEntity)
+        .insert(
+          LocalAlbumEntityCompanion.insert(
+            id: 'completed-camera',
+            name: 'Camera',
+            backupSelection: BackupSelection.selected,
+          ),
+        );
+    await db
+        .into(db.localAssetEntity)
+        .insert(
+          LocalAssetEntityCompanion.insert(
+            id: localId,
+            name: 'completed.jpg',
+            type: AssetType.image,
+            checksum: const Value(checksum),
+            createdAt: Value(capturedAt),
+            localDateTime: Value(capturedAt),
+          ),
+        );
+    await db
+        .into(db.localAlbumAssetEntity)
+        .insert(LocalAlbumAssetEntityCompanion.insert(albumId: 'completed-camera', assetId: localId));
+
+    return (await LocalAssetRepository(db).getById(localId))!;
+  }
+
+  test('album upload keeps the timeline sort key before the next sync', () async {
+    final asset = await seedAsset();
+    await RemoteAlbumRepository(
+      db,
+    ).upsertRemoteAssetStub(remoteId: 'stub', ownerId: 'completed-upload-user', source: asset);
+    final rows = await db.mergedAssetDrift
+        .mergedAsset(userIds: ['completed-upload-user'], limit: (_) => Limit(10, 0))
+        .get();
+    expect(rows.single.remoteId, 'stub');
+    expect(rows.single.timelineAt, isA<DateTime>());
+    expect(rows.single.timelineAt!.hour, asset.createdAt.toLocal().hour);
+  });
+
+  test('restoring from trash keeps the captured photo in the timeline', () async {
+    final asset = await seedAsset();
+    final trash = TrashedLocalAssetRepository(db);
+    await trash.trashLocalAsset({
+      'completed-camera': [asset],
+    });
+    expect(await db.select(db.localAssetEntity).get(), isEmpty);
+    await trash.applyRestoredAssets([asset.id]);
+    final row = await db.select(db.localAssetEntity).getSingle();
+    expect(row.id, asset.id);
+    expect(row.localDateTime, isA<DateTime>());
+    expect(row.localDateTime!.hour, asset.createdAt.toLocal().hour);
+  });
+
+  test('repairs missing timeline dates without overwriting existing ones', () async {
+    final asset = await seedAsset();
+    await RemoteAlbumRepository(
+      db,
+    ).upsertRemoteAssetStub(remoteId: 'stub', ownerId: 'completed-upload-user', source: asset);
+    await db.customStatement("UPDATE local_asset_entity SET local_date_time=NULL");
+    await db.customStatement("UPDATE remote_asset_entity SET local_date_time='2021-08-03T02:05:00.000Z'");
+    await db.repairTimelineClocks();
+    final r = await db.select(db.remoteAssetEntity).getSingle();
+    expect(r.localDateTime, DateTime.utc(2021, 8, 3, 2, 5));
+    final l = await db.select(db.localAssetEntity).getSingle();
+    expect(l.localDateTime, isA<DateTime>());
+    expect(l.localDateTime!.hour, asset.createdAt.toLocal().hour);
+    await db.customStatement("UPDATE remote_asset_entity SET local_date_time=NULL");
+    await db.repairTimelineClocks();
+    final restored = await db.select(db.remoteAssetEntity).getSingle();
+    expect(restored.localDateTime!.hour, asset.createdAt.toLocal().hour);
+    expect(restored.createdAt, r.createdAt);
+  });
+
   test('completed upload immediately replaces its local tile without a refresh', () async {
     const userId = 'completed-upload-user';
     const localId = 'completed-upload-local';
@@ -404,7 +490,7 @@ void main() {
     );
     expect((await bucketQueue.next).single.remoteAssetCount, 0);
 
-    final source = await DriftLocalAssetRepository(db).getById(localId);
+    final source = await LocalAssetRepository(db).getById(localId);
     await RemoteAssetRepository(db).registerCompletedUpload(remoteId: remoteId, ownerId: userId, source: source!);
 
     final updatedBuckets = await bucketQueue.next.timeout(const Duration(seconds: 2));

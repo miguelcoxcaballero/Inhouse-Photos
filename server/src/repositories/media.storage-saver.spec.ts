@@ -3,9 +3,9 @@ import { mkdtemp, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import sharp from 'sharp';
-import { LoggingRepository } from 'src/repositories/logging.repository';
-import { MediaRepository } from 'src/repositories/media.repository';
-import { automock } from 'test/utils';
+import { LoggingRepository } from 'src/repositories/logging.repository.js';
+import { MediaRepository } from 'src/repositories/media.repository.js';
+import { automock } from 'test/utils.js';
 
 describe('Storage Saver encoders', () => {
   let sut: MediaRepository;

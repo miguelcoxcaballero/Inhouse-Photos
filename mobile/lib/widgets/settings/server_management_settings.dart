@@ -1,15 +1,15 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:http/http.dart' as http;
 import 'package:immich_mobile/domain/models/store.model.dart';
 import 'package:immich_mobile/entities/store.entity.dart';
 import 'package:immich_mobile/extensions/build_context_extensions.dart';
 import 'package:immich_mobile/providers/auth.provider.dart';
-import 'package:immich_mobile/services/server_management.service.dart';
 import 'package:immich_mobile/services/manager_update.service.dart';
 import 'package:immich_mobile/services/runtime_update.service.dart';
+import 'package:immich_mobile/services/server_management.service.dart';
 import 'package:immich_mobile/services/system_update.service.dart';
 import 'package:immich_mobile/utils/bytes_units.dart';
 import 'package:immich_mobile/widgets/settings/server_updates_settings.dart';
@@ -43,6 +43,7 @@ class _ServerManagementSettingsState extends ConsumerState<ServerManagementSetti
   ServerManagementStatus? _status;
   ServerManagementException? _error;
   bool _loading = false;
+  (Uri, String)? _statusSession;
   bool _acting = false;
   bool _updating = false;
   int _refreshGeneration = 0;
@@ -90,6 +91,11 @@ class _ServerManagementSettingsState extends ConsumerState<ServerManagementSetti
 
   Uri? get _url => ServerManagementService.urlForEndpoint(Store.tryGet(StoreKey.serverEndpoint));
   String? get _token => Store.tryGet(StoreKey.accessToken);
+  String _capacity(int bytes) {
+    final value = formatBytes(bytes.clamp(0, 0x7fffffffffffffff)).replaceFirst('.0 ', ' ');
+    return _text(value, value.replaceFirst('.', ','));
+  }
+
   String _text(String en, String es) => Localizations.localeOf(context).languageCode == 'es' ? es : en;
 
   Future<void> _refresh() async {
@@ -99,6 +105,12 @@ class _ServerManagementSettingsState extends ConsumerState<ServerManagementSetti
     _poll?.cancel();
     final url = _url;
     final token = _token;
+    if (_statusSession != null && _statusSession != (url, token)) {
+      _status = null;
+      _statusSession = null;
+      _error = null;
+      _failures = 0;
+    }
     if (url == null || token == null || token.isEmpty) {
       if (mounted && _url == url && _token == token) {
         setState(() {
@@ -118,6 +130,7 @@ class _ServerManagementSettingsState extends ConsumerState<ServerManagementSetti
       final status = await _service.read(url, token);
       if (mounted && _url == url && _token == token) {
         setState(() {
+          _statusSession = (url, token);
           _status = status;
           _error = null;
           _failures = 0;
@@ -142,6 +155,39 @@ class _ServerManagementSettingsState extends ConsumerState<ServerManagementSetti
     }
   }
 
+  String _failure(ServerManagementException error, {bool action = false}) {
+    if (Localizations.localeOf(context).languageCode != 'es') {
+      return error.message;
+    }
+    return switch (error.failure) {
+      ServerManagementFailure.authentication => 'Vuelve a entrar como administrador.',
+      ServerManagementFailure.configuration => 'Abre Fotos en el PC para revisar la conexión.',
+      ServerManagementFailure.invalidResponse => 'Actualiza Fotos en el PC y vuelve a intentarlo.',
+      ServerManagementFailure.rejected => 'El PC rechazó el cambio. Comprueba el estado en Fotos.',
+      _ when action => 'No se pudo confirmar el cambio. Comprueba el PC antes de repetirlo.',
+      _ => 'Abre Fotos en el PC. Volveremos a intentarlo.',
+    };
+  }
+
+  // A confirmation belongs to the account, PC and backup drive that were
+  // on screen when the dialog opened. Polling can change any of them.
+  bool _canApply(Uri url, String token, String? destination, {bool cancel = false}) {
+    final current = _status;
+    return mounted &&
+        _foreground &&
+        !_updating &&
+        !_loading &&
+        !_acting &&
+        _error == null &&
+        current != null &&
+        _statusSession == (url, token) &&
+        _url == url &&
+        _token == token &&
+        ref.read(authProvider).isAdmin &&
+        current.backupDestination == destination &&
+        (cancel ? current.backupRunning : !current.busy && !current.backupRunning);
+  }
+
   Future<bool> _confirm(String title, String detail) async =>
       await showDialog<bool>(
         context: context,
@@ -149,8 +195,8 @@ class _ServerManagementSettingsState extends ConsumerState<ServerManagementSetti
           title: Text(title),
           content: Text(detail),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-            FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Continue')),
+            TextButton(onPressed: () => Navigator.pop(context, false), child: Text(_text('Cancel', 'Cancelar'))),
+            FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(_text('Continue', 'Continuar'))),
           ],
         ),
       ) ??
@@ -159,6 +205,7 @@ class _ServerManagementSettingsState extends ConsumerState<ServerManagementSetti
   Future<void> _act(ServerManagementAction action, String title, String detail) async {
     final url = _url;
     final token = _token;
+    final destination = _status?.backupDestination;
     if (_acting ||
         _updating ||
         _loading ||
@@ -166,7 +213,7 @@ class _ServerManagementSettingsState extends ConsumerState<ServerManagementSetti
         url == null ||
         token == null ||
         !await _confirm(title, detail) ||
-        !mounted) {
+        !_canApply(url, token, destination, cancel: action == ServerManagementAction.cancelBackup)) {
       return;
     }
     setState(() => _acting = true);
@@ -174,8 +221,8 @@ class _ServerManagementSettingsState extends ConsumerState<ServerManagementSetti
       await _service.act(url, token, action);
       await _refresh();
     } on ServerManagementException catch (error) {
-      if (mounted) {
-        context.scaffoldMessenger.showSnackBar(SnackBar(content: Text(error.message)));
+      if (mounted && _url == url && _token == token) {
+        context.scaffoldMessenger.showSnackBar(SnackBar(content: Text(_failure(error, action: true))));
       }
     } finally {
       if (mounted) {
@@ -186,6 +233,11 @@ class _ServerManagementSettingsState extends ConsumerState<ServerManagementSetti
 
   Future<void> _chooseBackupDrive(ServerManagementStatus status) async {
     if (_acting || _updating || _loading || _error != null) {
+      return;
+    }
+    final url = _url;
+    final token = _token;
+    if (url == null || token == null) {
       return;
     }
     final choices = status.disks.where((disk) => disk.canUseForBackup).toList();
@@ -199,15 +251,17 @@ class _ServerManagementSettingsState extends ConsumerState<ServerManagementSetti
         child: ListView(
           shrinkWrap: true,
           children: [
-            const ListTile(
-              title: Text('Backup drive'),
-              subtitle: Text('Choose another drive, not the photo library drive.'),
+            ListTile(
+              title: Text(_text('Backup drive', 'Disco para la copia')),
+              subtitle: Text(
+                _text('Choose another drive, not the photo library drive.', 'Elige un disco distinto al de tus fotos.'),
+              ),
             ),
             for (final disk in choices)
               ListTile(
                 leading: Icon(disk.isBackup ? Icons.check_circle_rounded : Icons.sd_storage_outlined),
                 title: Text('${disk.root} ${disk.name}'),
-                subtitle: Text('${formatHumanReadableBytes(disk.free, 1)} free'),
+                subtitle: Text(_text('${_capacity(disk.free)} free', '${_capacity(disk.free)} libres')),
                 onTap: () => Navigator.pop(context, disk.root),
               ),
           ],
@@ -218,15 +272,14 @@ class _ServerManagementSettingsState extends ConsumerState<ServerManagementSetti
       return;
     }
     if (!await _confirm(
-          'Use $root for backups?',
-          'This changes only the destination for future backups. Existing photos and backups will not be moved or deleted.',
+          _text('Use $root for backups?', '¿Guardar las copias en $root?'),
+          _text(
+            'This changes only the destination for future backups. Existing photos and backups will not be moved or deleted.',
+            'Solo cambia el destino de las próximas copias. Las fotos y las copias anteriores se quedan donde están.',
+          ),
         ) ||
-        !mounted) {
-      return;
-    }
-    final url = _url;
-    final token = _token;
-    if (url == null || token == null) {
+        !_canApply(url, token, status.backupDestination) ||
+        !_status!.disks.any((disk) => disk.root == root && disk.canUseForBackup)) {
       return;
     }
     setState(() => _acting = true);
@@ -234,8 +287,8 @@ class _ServerManagementSettingsState extends ConsumerState<ServerManagementSetti
       await _service.selectBackupDrive(url, token, root);
       await _refresh();
     } on ServerManagementException catch (error) {
-      if (mounted) {
-        context.scaffoldMessenger.showSnackBar(SnackBar(content: Text(error.message)));
+      if (mounted && _url == url && _token == token) {
+        context.scaffoldMessenger.showSnackBar(SnackBar(content: Text(_failure(error, action: true))));
       }
     } finally {
       if (mounted) {
@@ -247,7 +300,7 @@ class _ServerManagementSettingsState extends ConsumerState<ServerManagementSetti
   String _date(String utc) {
     final value = DateTime.tryParse(utc);
     if (value == null) {
-      return 'Not yet';
+      return _text('Not yet', 'Sin fecha');
     }
     final local = value.toLocal();
     return '${local.day}/${local.month}/${local.year} · ${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
@@ -255,16 +308,25 @@ class _ServerManagementSettingsState extends ConsumerState<ServerManagementSetti
 
   @override
   Widget build(BuildContext context) {
-    ref.listen<bool>(authProvider.select((auth) => auth.isAdmin), (_, isAdmin) {
-      if (isAdmin) {
+    ref.listen(authProvider.select((auth) => (auth.userId, auth.isAdmin)), (_, identity) {
+      if (identity.$2) {
         unawaited(_refresh());
       }
     });
     if (!ref.watch(authProvider).isAdmin) {
-      return const Center(child: Text('Administrator access is required to manage the PC.'));
+      return Center(
+        child: Text(
+          _text(
+            'Administrator access is required to manage the PC.',
+            'Necesitas una cuenta de administrador para gestionar el PC.',
+          ),
+        ),
+      );
     }
-    final status = _status;
-    final unavailable = _loading || _error != null;
+    final sameSession = _statusSession == (_url, _token);
+    final status = sameSession ? _status : null;
+    final unavailable = !sameSession || _loading || _error != null;
+    final largeText = MediaQuery.textScalerOf(context).scale(16) > 22;
     final working = _acting || _updating || unavailable || status?.busy == true;
     return RefreshIndicator(
       onRefresh: _refresh,
@@ -289,33 +351,37 @@ class _ServerManagementSettingsState extends ConsumerState<ServerManagementSetti
               _error != null
                   ? _text('PC unavailable', 'PC no disponible')
                   : status == null
-                  ? 'Windows server'
+                  ? _text('Windows server', 'Tu ordenador')
                   : status.serverOnline
-                  ? 'Server online'
-                  : 'Server unavailable',
+                  ? _text('Server online', 'PC conectado')
+                  : _text('Server unavailable', 'Fotos sin conexión'),
             ),
-            subtitle: Text(
-              _loading
-                  ? 'Checking connection…'
-                  : _error != null
-                  ? status == null
-                        ? 'Connection could not be confirmed'
-                        : _text(
-                            'Last known status · Reconnecting to your PC',
-                            'Último estado conocido · Reconectando con el PC',
-                          )
-                  : status == null
-                  ? 'Connection not checked yet'
-                  : _text('Connected to your PC', 'Conectado al PC'),
-            ),
+            subtitle: !_loading && _error == null && status != null
+                ? null
+                : Text(
+                    _loading
+                        ? _text('Checking connection…', 'Conectando…')
+                        : _error != null
+                        ? status == null
+                              ? _text('Connection could not be confirmed', 'Comprueba la conexión del PC.')
+                              : _text(
+                                  'Last known status · Reconnecting to your PC',
+                                  'Último estado conocido · Reconectando con el PC',
+                                )
+                        : _text('Connection not checked yet', 'Esperando al PC…'),
+                  ),
             trailing: _loading
                 ? const SizedBox.square(dimension: 22, child: CircularProgressIndicator(strokeWidth: 2))
-                : IconButton(tooltip: 'Refresh', onPressed: _refresh, icon: const Icon(Icons.refresh_rounded)),
+                : IconButton(
+                    tooltip: _text('Refresh', 'Actualizar'),
+                    onPressed: _refresh,
+                    icon: const Icon(Icons.refresh_rounded),
+                  ),
           ),
           if (_error != null)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
-              child: Text(_error!.message, style: TextStyle(color: context.colorScheme.error)),
+              child: Text(_failure(_error!), style: TextStyle(color: context.colorScheme.error)),
             ),
           ServerUpdatesSettings(
             managerUpdateService: _managerUpdateService,
@@ -336,56 +402,81 @@ class _ServerManagementSettingsState extends ConsumerState<ServerManagementSetti
             if (status.operation.isNotEmpty || status.progress.isNotEmpty)
               ListTile(
                 leading: const Icon(Icons.sync_rounded),
-                title: Text(status.operation == 'backup' ? 'Creating full backup' : 'Working on the PC'),
-                subtitle: Text(status.progress.isEmpty ? 'Please wait…' : status.progress),
+                title: Text(
+                  status.operation == 'backup'
+                      ? _text('Creating full backup', 'Creando la copia…')
+                      : _text('Working on the PC', 'Tarea en curso'),
+                ),
+                subtitle: Text(status.progress.isEmpty ? _text('Please wait…', 'Espera un momento…') : status.progress),
               ),
             if (status.error.isNotEmpty)
               ListTile(
                 leading: const Icon(Icons.error_outline_rounded),
-                title: const Text('Last operation'),
+                title: Text(_text('Last operation', 'Última operación')),
                 subtitle: Text(status.error),
               ),
             const Divider(height: 30),
-            const _SectionTitle('Storage'),
+            _SectionTitle(_text('Storage', 'Almacenamiento')),
             for (final disk in status.disks)
               ListTile(
                 leading: Icon(disk.isLibrary ? Icons.photo_library_outlined : Icons.storage_outlined),
-                title: Text('Drive ${disk.root}${disk.name.isEmpty ? '' : ' · ${disk.name}'}'),
+                title: Text(
+                  [
+                    if (disk.isLibrary)
+                      _text('Photos', 'Fotos')
+                    else if (disk.isBackup)
+                      _text('Backup', 'Copia')
+                    else if (disk.name.trim().isNotEmpty)
+                      disk.name
+                    else
+                      _text('Drive', 'Disco'),
+                    disk.root,
+                  ].join(' · '),
+                ),
                 subtitle: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '${formatHumanReadableBytes(disk.free, 1)} free of ${formatHumanReadableBytes(disk.total, 1)}'
-                      '${disk.isLibrary
-                          ? ' · Photo library'
-                          : disk.isBackup
-                          ? ' · Backup destination'
-                          : ''}',
+                      disk.total <= 0
+                          ? _text('Space unavailable', 'Espacio desconocido')
+                          : '${_capacity(disk.free)} ${_text('free of', 'libres de')} ${_capacity(disk.total)}',
                     ),
                     const SizedBox(height: 6),
-                    LinearProgressIndicator(
-                      value: disk.total <= 0 ? 0 : ((disk.total - disk.free) / disk.total).clamp(0, 1),
-                    ),
+                    if (disk.total > 0)
+                      LinearProgressIndicator(value: ((disk.total - disk.free) / disk.total).clamp(0, 1)),
                   ],
                 ),
               ),
             ListTile(
               leading: const Icon(Icons.drive_file_move_outline),
-              title: const Text('Backup destination'),
-              subtitle: Text(status.backupConfigured ? status.backupDestination : 'Not selected'),
+              title: Text(_text('Backup destination', 'Disco para la copia')),
+              subtitle: Text(
+                status.backupConfigured
+                    ? status.backupDestination
+                    : status.disks.any((disk) => disk.canUseForBackup)
+                    ? _text('Not selected', 'Elige otro disco')
+                    : _text('Connect a second drive', 'Conecta un segundo disco al PC'),
+              ),
               trailing: const Icon(Icons.chevron_right_rounded),
               enabled: !working && status.disks.any((disk) => disk.canUseForBackup),
               onTap: () => _chooseBackupDrive(status),
             ),
             const Divider(height: 30),
-            const _SectionTitle('Protection'),
+            _SectionTitle(_text('Protection', 'Copia en otro disco')),
             ListTile(
               leading: Icon(status.backupPresent ? Icons.verified_outlined : Icons.backup_outlined),
-              title: Text(status.backupPresent ? 'Full backup available' : 'No complete backup available'),
+              title: Text(
+                status.backupPresent
+                    ? _text('Full backup available', 'Copia completa')
+                    : _text('No complete backup available', 'Aún no hay una copia completa'),
+              ),
               subtitle: Text(
                 status.backupPresent
-                    ? 'Last completed ${_date(status.backupCompletedUtc)}'
-                    : 'A database snapshot alone is not a photo backup.',
+                    ? _text('Last completed ${_date(status.backupCompletedUtc)}', _date(status.backupCompletedUtc))
+                    : _text(
+                        'A database snapshot alone is not a photo backup.',
+                        'Guarda una segunda copia de tus fotos y vídeos.',
+                      ),
               ),
             ),
             Padding(
@@ -399,75 +490,124 @@ class _ServerManagementSettingsState extends ConsumerState<ServerManagementSetti
                           : status.backupRunning
                           ? () => _act(
                               ServerManagementAction.cancelBackup,
-                              'Stop backup?',
-                              'Files already copied will be kept, but this backup will not be marked complete.',
+                              _text('Stop backup?', '¿Detener la copia?'),
+                              _text(
+                                'Files already copied will be kept, but this backup will not be marked complete.',
+                                'Se guardan los archivos ya copiados. La copia quedará incompleta.',
+                              ),
                             )
                           : working || !status.backupConfigured
                           ? null
                           : () => _act(
                               ServerManagementAction.startBackup,
-                              'Create full backup?',
-                              'The PC will copy your photos, videos and database to the selected drive. Nothing will be deleted.',
+                              _text('Create full backup?', '¿Hacer una copia ahora?'),
+                              _text(
+                                'The PC will copy your photos, videos and database to the selected drive. Nothing will be deleted.',
+                                'El PC copiará tus fotos, vídeos y álbumes en el disco elegido. Se conservarán los originales.',
+                              ),
                             ),
                       icon: Icon(status.backupRunning ? Icons.stop_rounded : Icons.backup_rounded),
-                      label: Text(status.backupRunning ? 'Stop backup' : 'Back up now'),
+                      label: Text(
+                        status.backupRunning
+                            ? _text('Stop backup', 'Detener copia')
+                            : _text('Back up now', 'Hacer copia'),
+                      ),
                     ),
                   ),
                 ],
               ),
             ),
             SwitchListTile(
-              secondary: const Icon(Icons.event_repeat_rounded),
-              title: const Text('Weekly backup'),
+              secondary: largeText ? null : const Icon(Icons.event_repeat_rounded),
+              title: Text(_text('Weekly backup', 'Copia semanal')),
               subtitle: Text(
                 status.weeklyBackupEnabled
-                    ? 'Next check ${_date(status.nextBackupUtc)}'
-                    : 'Runs when the PC and manager are on.',
+                    ? _text(
+                        'Next check ${_date(status.nextBackupUtc)}',
+                        'Próxima revisión · ${_date(status.nextBackupUtc)}',
+                      )
+                    : _text('Runs when the PC and manager are on.', 'Se hace con el PC y Fotos encendidos.'),
               ),
               value: status.weeklyBackupEnabled,
               onChanged: working || !status.backupConfigured
                   ? null
                   : (enabled) => _act(
                       enabled ? ServerManagementAction.enableWeeklyBackup : ServerManagementAction.disableWeeklyBackup,
-                      enabled ? 'Enable weekly backup?' : 'Disable weekly backup?',
                       enabled
-                          ? 'Windows startup will also be enabled so scheduled backups can run.'
-                          : 'This will not remove any existing backup.',
+                          ? _text('Enable weekly backup?', '¿Activar la copia semanal?')
+                          : _text('Disable weekly backup?', '¿Desactivar la copia semanal?'),
+                      enabled
+                          ? _text(
+                              'Windows startup will also be enabled so scheduled backups can run.',
+                              'Fotos se abrirá al iniciar Windows para hacer las copias.',
+                            )
+                          : _text('This will not remove any existing backup.', 'Las copias anteriores se conservan.'),
                     ),
             ),
-            ListTile(
-              leading: const Icon(Icons.description_outlined),
-              title: const Text('Create database snapshot'),
-              subtitle: const Text('Saves album and account metadata on the PC; it does not copy photos.'),
-              enabled: !working,
-              onTap: () => _act(
-                ServerManagementAction.createSnapshot,
-                'Create a database snapshot?',
-                'This is for recovery of metadata only, not a full photo backup.',
-              ),
-            ),
-            const Divider(height: 30),
-            _SectionTitle(_text('Startup', 'Inicio')),
-            SwitchListTile(
-              secondary: const Icon(Icons.power_settings_new_rounded),
-              title: const Text('Start with Windows'),
-              subtitle: const Text('Keeps the server and scheduled backups supervised after sign-in.'),
-              value: status.startupEnabled,
-              onChanged: working || !status.startupKnown
-                  ? null
-                  : (enabled) => _act(
-                      enabled ? ServerManagementAction.enableStartup : ServerManagementAction.disableStartup,
-                      enabled ? 'Start with Windows?' : 'Stop starting with Windows?',
-                      enabled
-                          ? 'The manager will launch automatically at sign-in.'
-                          : 'The photo server will not be stopped now. Disable weekly backup first if it is active.',
+            ExpansionTile(
+              key: const PageStorageKey('photos.more_pc_settings'),
+              shape: const Border(),
+              collapsedShape: const Border(),
+              leading: const Icon(Icons.more_horiz_rounded),
+              title: Text(_text('More settings', 'Más ajustes')),
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.description_outlined),
+                  title: Text(_text('Create database snapshot', 'Guardar álbumes y cuentas')),
+                  subtitle: Text(
+                    _text(
+                      'Saves album and account metadata on the PC; it does not copy photos.',
+                      'Solo se guardan los datos de organización, sin fotos.',
                     ),
-            ),
-            const Padding(
-              padding: EdgeInsets.fromLTRB(18, 14, 18, 0),
-              child: Text(
-                'Physical disk and RAID changes must be confirmed on the PC. They cannot be applied remotely.',
-              ),
+                  ),
+                  enabled: !working,
+                  onTap: () => _act(
+                    ServerManagementAction.createSnapshot,
+                    _text('Create a database snapshot?', '¿Guardar los datos de la biblioteca?'),
+                    _text(
+                      'This is for recovery of metadata only, not a full photo backup.',
+                      'Podrás recuperar los álbumes y las cuentas. Esta copia no incluye las fotos.',
+                    ),
+                  ),
+                ),
+                SwitchListTile(
+                  secondary: largeText ? null : const Icon(Icons.power_settings_new_rounded),
+                  title: Text(_text('Start with Windows', 'Abrir Fotos con Windows')),
+                  subtitle: Text(
+                    _text(
+                      'Keeps the server and scheduled backups supervised after sign-in.',
+                      'Permite hacer copias al iniciar sesión.',
+                    ),
+                  ),
+                  value: status.startupEnabled,
+                  onChanged: working || !status.startupKnown
+                      ? null
+                      : (enabled) => _act(
+                          enabled ? ServerManagementAction.enableStartup : ServerManagementAction.disableStartup,
+                          enabled
+                              ? _text('Start with Windows?', '¿Abrir Fotos con Windows?')
+                              : _text('Stop starting with Windows?', '¿Dejar de abrir Fotos con Windows?'),
+                          enabled
+                              ? _text(
+                                  'The manager will launch automatically at sign-in.',
+                                  'Fotos se abrirá al iniciar sesión.',
+                                )
+                              : _text(
+                                  'The photo server will not be stopped now. Disable weekly backup first if it is active.',
+                                  'Fotos seguirá funcionando hasta que la cierres. Si usas la copia semanal, desactívala primero.',
+                                ),
+                        ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 14, 18, 0),
+                  child: Text(
+                    _text(
+                      'Physical disk and RAID changes must be confirmed on the PC. They cannot be applied remotely.',
+                      'Para cambiar los discos o configurar RAID, usa el PC.',
+                    ),
+                  ),
+                ),
+              ],
             ),
           ],
         ],
