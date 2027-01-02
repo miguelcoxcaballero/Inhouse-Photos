@@ -68,7 +68,7 @@ jobs:
           df -h "$RUNNER_TEMP"
       - name: Verify foreground, background and activity recreation
         working-directory: mobile/android
-        run: ./gradlew :app:testReleaseUnitTest --tests com.inhousesoftware.photos.PhotoResumeTest -Ptarget-platform=android-x64
+        run: bash ../../.github/scripts/test_android_native.sh :app:testReleaseUnitTest --tests com.inhousesoftware.photos.PhotoResumeTest -Ptarget-platform=android-x64
       - name: Generate video and photo fixtures with the system FFmpeg package
         run: |
           if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
