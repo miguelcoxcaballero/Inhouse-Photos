@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Build a permission-free VideoView for the synthetic clip, in the fresh AVD only.
 set -euo pipefail
-test "$GITHUB_REF" = refs/heads/qa/photos-video-surface
+test "$GITHUB_REF" = refs/heads/qa/photos-video-surface-arm
 test "$ANDROID_SERIAL" = emulator-5554
 test "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" = 1
 tools="$ANDROID_HOME/build-tools/36.0.0"

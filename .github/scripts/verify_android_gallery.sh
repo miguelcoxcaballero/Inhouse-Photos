@@ -48,5 +48,5 @@ echo "Device ABIs: $abis"
 [[ "$abis" == *arm64-v8a* ]]
 expected=$(python3 -c 'import json; print(json.load(open("android-update.json"))["sha256"])')
 echo "$expected  Inhouse-Photos.apk" | sha256sum --check -
-adb install mobile/build/app/outputs/flutter-apk/app-debug.apk
+adb install mobile/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
 python3 .github/scripts/live_import/check.py --batch --device

@@ -10,7 +10,7 @@ import xml.etree.ElementTree as ET
 
 from PIL import Image
 
-APP = 'com.inhousesoftware.photos.debug'
+APP = 'com.inhousesoftware.photos'
 OUT = Path(os.environ['RUNNER_TEMP']) / 'gallery'
 ROOT = Path(__file__).resolve().parents[3]
 ADB = ['adb', '-s', 'emulator-5554']
@@ -239,7 +239,7 @@ def stock_player(directory):
 
 def exercise(port, password, directory):
     assert os.getenv('GITHUB_ACTIONS') == 'true' and os.getenv('ANDROID_SERIAL') == 'emulator-5554'
-    assert os.getenv('GITHUB_REF') == 'refs/heads/qa/photos-video-surface'
+    assert os.getenv('GITHUB_REF') == 'refs/heads/qa/photos-video-surface-arm'
     assert shell('getprop', 'ro.kernel.qemu') == '1' and re.fullmatch(r'\d+', port)
     stock_player(directory)
     files=[Image.open(directory/(str(i)+".jpg")).convert('RGB') for i in range(8)]
@@ -248,7 +248,7 @@ def exercise(port, password, directory):
     try:
         version = json.loads((ROOT/'android-update.json').read_text())['version']
         assert 'versionName='+version in shell('dumpsys','package',APP)
-        record('Temporary x64 test build '+version+' with the Takeout gallery')
+        record('Temporary ARM64 test build '+version+' with the Takeout gallery')
         start('before')
         tap(seek(lambda item: 'password' in label(item) and not edit(item), 'manual sign-in')[0])
         focus_endpoint()

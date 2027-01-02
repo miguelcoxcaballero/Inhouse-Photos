@@ -26,3 +26,5 @@ plugins {
 }
 
 include ":app"
+
+apply from: 'inhouse-video.gradle'

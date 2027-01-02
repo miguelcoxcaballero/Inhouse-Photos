@@ -1,0 +1,26 @@
+// Android's SurfaceView creates a second display surface. A Flutter viewer
+// with an animated poster can cover that surface while playback continues.
+// Keep video in the same texture tree, using the existing ExoPlayer instance,
+// Media3 network stack and aspect-ratio calculation. Never edit the pub cache.
+def module = project(':native_video_player')
+def upstream = module.projectDir
+def controller = 'src/main/kotlin/me/albemala/native_video_player/NativeVideoPlayerViewController.kt'
+def input = new File(upstream, controller)
+def text = input.getText('UTF-8').replace('\r\n', '\n')
+def hash = java.security.MessageDigest.getInstance('SHA-256').digest(text.getBytes('UTF-8')).encodeHex().toString()
+if (hash != 'ed09ec886362a7c29f71a6e8a4c4aae7e5812157ec99ec7862478106a8d3bd23') {
+    throw new GradleException('Review the Android video view adapter for this native_video_player revision.')
+}
+def staging = new File(settingsDir, '.gradle/inhouse/native-video-cdf621b')
+def stage = { File source ->
+    def path = upstream.toPath().relativize(source.toPath()).toString().replace('\\', '/')
+    def target = new File(staging, path)
+    byte[] data = path == controller ? text.replace('SurfaceView', 'TextureView').getBytes('UTF-8') : source.bytes
+    if (!target.isFile() || !java.util.Arrays.equals(target.bytes, data)) {
+        target.parentFile.mkdirs()
+        target.bytes = data
+    }
+}
+stage(new File(upstream, 'build.gradle'))
+new File(upstream, 'src/main').eachFileRecurse(groovy.io.FileType.FILES, stage)
+module.projectDir = staging

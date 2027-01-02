@@ -50,14 +50,15 @@ jobs:
       - name: Compare one isolated player backend without touching any published package
         run: |
           set -euo pipefail
-          test "$GITHUB_REF" = refs/heads/qa/photos-video-surface
+          test "$GITHUB_REF" = refs/heads/qa/photos-video-surface-arm
           test "$PUB_CACHE" = "$RUNNER_TEMP/qa-pub"
           bash .github/scripts/prepare_android_build.sh generate
           source="$PUB_CACHE/git/native_video_player-cdf621bdb7edaf996e118a58a48f6441187d79c6/android/src/main/kotlin/me/albemala/native_video_player/NativeVideoPlayerViewController.kt"
-          test "$(grep -c 'SurfaceView' "$source")" = 4
-          sed -i 's/SurfaceView/TextureView/g' "$source"
-          test "$(grep -c 'TextureView' "$source")" = 4
-          (cd mobile && flutter build apk --debug --target-platform android-x64 --no-pub)
+          test ! -f mobile/android/key.jks
+          sha256sum "$source" > "$RUNNER_TEMP/player.sha256"
+          (cd mobile && flutter build apk --release --split-per-abi --target-platform android-arm64 --no-pub)
+          sha256sum -c "$RUNNER_TEMP/player.sha256"
+          test "$(grep -c 'TextureView' mobile/android/.gradle/inhouse/native-video-cdf621b/src/main/kotlin/me/albemala/native_video_player/NativeVideoPlayerViewController.kt)" = 4
       - name: Check a temporary build with the same Takeout MP4 and an Android VideoView control
         env:
           GH_TOKEN: ${{ github.token }}
