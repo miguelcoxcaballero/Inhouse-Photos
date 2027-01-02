@@ -46,7 +46,7 @@ python3 -m inhouse.review Immich 3.4.3 --branch
 git switch actualizar/immich-3.4.3
 ```
 
-Para cambiar solo el complemento desde una versión anterior, usa `python3 -m inhouse.review Inhouse 1.3.2 --branch`. La herramienta indica qué rama abrir. Si tu copia no reconoce `--branch`, usa las instrucciones de actualización manual de abajo.
+Para cambiar solo el complemento desde una versión anterior, usa `python3 -m inhouse.review Inhouse 1.3.3 --branch`. La herramienta indica qué rama abrir. Si tu copia no reconoce `--branch`, usa las instrucciones de actualización manual de abajo.
 
 El primer comando verifica la combinación y crea una rama local. Tu carpeta y tu rama de trabajo siguen igual hasta ejecutar `git switch`. Si hay conflictos, muestra los archivos afectados y deja la rama sin crear. Puedes repetir el comando. Nunca reemplaza una rama existente ni publica cambios.
 
@@ -59,7 +59,7 @@ Si mantienes una revisión anterior a 1.3.0, actualiza primero la herramienta de
 En estos ejemplos reemplaza la versión por una publicación disponible. Cada comando mantiene el otro componente fijado. La opción `--plugin-ref` admite el commit local de una nueva versión todavía en pruebas.
 
 ```sh
-python3 inhouse/photos.py propose ../cambio-inhouse --plugin 1.3.2
+python3 inhouse/photos.py propose ../cambio-inhouse --plugin 1.3.3
 python3 inhouse/photos.py propose ../cambio-immich --core 3.4.3
 ```
 
@@ -79,7 +79,7 @@ Para repetir las pruebas de compatibilidad con los repositorios 1.0.5 a 1.3.0, e
 
 ## Cambiar de núcleo sin mover el complemento
 
-Inhouse 1.3.2 se compone sobre Immich 3.1.0, 3.2.4, 3.3.6 y 3.4.3. Las descargas de Windows y Android mantienen la primera base. La versión del gestor de Windows y la del paquete del servidor se numeran por separado.
+Inhouse 1.3.3 se compone sobre Immich 3.1.0, 3.2.4, 3.3.6 y 3.4.3. Las descargas de Windows y Android mantienen la primera base. La versión del gestor de Windows y la del paquete del servidor se numeran por separado.
 
 ```sh
 python3 inhouse/tests/check_reviewed_cores.py
@@ -110,7 +110,7 @@ Antes de cambiar el motor, guarda juntos los originales, la configuración, los 
 
 ## Probar solo el motor en una copia de trabajo
 
-Esta prueba reproduce un avance de 14 cambios oficiales después de Immich 3.1.0. Usa una copia local del proyecto que ya tenga fijado el complemento 1.3.2. El ejemplo genera una propuesta de revisión. La revisión intermedia de Immich carece de etiqueta de distribución.
+Esta prueba reproduce un avance de 14 cambios oficiales después de Immich 3.1.0. Usa una copia local del proyecto que ya tenga fijado el complemento 1.3.3. El ejemplo genera una propuesta de revisión. La revisión intermedia de Immich carece de etiqueta de distribución.
 
 ```sh
 python3 inhouse/photos.py verify
@@ -135,7 +135,7 @@ Immich 3.2.0 es una prueba real de este límite. La primera edición del complem
 Después de probar y confirmar los cambios en el producto, exporta un directorio nuevo. `export` compara las fuentes confirmadas con la versión oficial indicada, comprueba los SHA-256 y exige que la reconstrucción sea idéntica al árbol esperado.
 
 ```sh
-python3 inhouse/photos.py export ../paquete-inhouse --version 1.3.2 \
+python3 inhouse/photos.py export ../paquete-inhouse --version 1.3.3 \
   --adapter 3.2.4 "$BASE_324" --adapter 3.3.6 "$BASE_336" --adapter 3.4.3 "$BASE_343"
 python3 inhouse/photos.py verify --package ../paquete-inhouse
 python3 inhouse/photos.py verify --package ../paquete-inhouse --core 3.2.4 --source "$BASE_324"
@@ -148,7 +148,7 @@ Asigna a `BASE_324`, `BASE_336` y `BASE_343` los commits probados con los cambio
 Prueba el commit recién creado con `--plugin-ref`, crea una nueva etiqueta inmutable, publica primero la rama y la etiqueta, y fija esa revisión en el producto. Para un complemento ya publicado usa lo siguiente.
 
 ```sh
-python3 inhouse/photos.py pin --plugin 1.3.2
+python3 inhouse/photos.py pin --plugin 1.3.3
 python3 inhouse/photos.py verify
 ```
 
