@@ -2,15 +2,24 @@
   "schemaVersion": 1,
   "channel": "A",
   "latest": {
-    "version": "3.1.115",
-    "versionCode": 7173,
-    "apkUrl": "https://github.com/miguelcoxcaballero/Inhouse-Photos/releases/download/v3.1.115-a/Inhouse-Photos.apk",
-    "apkSha256": "380976717508c4d2d1f6f5f2441ba3857f59225faaf2d8503a61fad26ba94342",
-    "apkSizeBytes": 75931975,
-    "changelog": "Abre fotos sin esperar a las miniaturas.",
-    "releasedAt": "2027-01-02T03:59:51+00:00"
+    "version": "3.1.116",
+    "versionCode": 7174,
+    "apkUrl": "https://github.com/miguelcoxcaballero/Inhouse-Photos/releases/download/v3.1.116-a/Inhouse-Photos.apk",
+    "apkSha256": "a3064e3ab385a3b4f0812e5e5eaac14f7171da4c7d90cdaad52956e96b143f0e",
+    "apkSizeBytes": 75931971,
+    "changelog": "Los favoritos siguen visibles al cerrar una foto.",
+    "releasedAt": "2027-01-02T05:01:58+00:00"
   },
   "releases": [
+    {
+      "version": "3.1.116",
+      "versionCode": 7174,
+      "apkUrl": "https://github.com/miguelcoxcaballero/Inhouse-Photos/releases/download/v3.1.116-a/Inhouse-Photos.apk",
+      "apkSha256": "a3064e3ab385a3b4f0812e5e5eaac14f7171da4c7d90cdaad52956e96b143f0e",
+      "apkSizeBytes": 75931971,
+      "changelog": "Los favoritos siguen visibles al cerrar una foto.",
+      "releasedAt": "2027-01-02T05:01:58+00:00"
+    },
     {
       "version": "3.1.115",
       "versionCode": 7173,

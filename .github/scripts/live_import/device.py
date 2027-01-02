@@ -208,8 +208,11 @@ def exercise(port, password, directory):
     adb('reverse', 'tcp:2283', 'tcp:' + port)
     try:
         version = json.loads((ROOT/'android-update.json').read_text())['version']
-        assert 'versionName='+version in shell('dumpsys','package',APP)
-        record('Public signed ARM64 APK '+version+' with the Takeout gallery')
+        assert version=='3.1.116'
+        assert 'versionName=3.1.115' in shell('dumpsys','package',APP)
+        previous=shell('cmd','package','list','packages','-U',APP)
+        assert APP+' uid:' in previous
+        record('Initial public signed APK 3.1.115 with the Takeout gallery')
         start('before')
         tap(seek(lambda item: 'password' in label(item) and not edit(item), 'manual sign-in')[0])
         focus_endpoint()
@@ -224,6 +227,11 @@ def exercise(port, password, directory):
         time.sleep(3)
         picture("gallery-first")
         shell("am","force-stop",APP)
+        assert b'Success' in adb('install','-r',str(ROOT/'Inhouse-Photos.apk'),timeout=120)
+        assert shell('cmd','package','list','packages','-U',APP)==previous
+        package=shell('dumpsys','package',APP)
+        assert 'versionName='+version in package and 'versionCode=7174 ' in package
+        record('Public signed ARM64 APK '+version+' retained the UID and upgraded in place')
         shell("cmd","locale","set-app-locales",APP,"--user","0","--locales","es-ES")
         record("Spanish requested for the test application only")
         start("locale")
@@ -266,7 +274,8 @@ def exercise(port, password, directory):
         time.sleep(8)
         later=favorite("settled",picture("favorite-settled"),first)
         record("favorite assignment after returning immediately="+str(initial)+" settled="+str(later))
-        # Open another asset and return without touching the star.
+        assert initial and later, "Favorite disappeared on returning to the gallery"
+        # Open a different asset and return without touching the heart.
         shell("input","tap","135",str(first+135))
         for _ in range(14):
             screen=picture("other-es")
@@ -278,7 +287,7 @@ def exercise(port, password, directory):
         shell("input","keyevent","4")
         time.sleep(3)
         first=grid("after-other-es",files)
-        favorite("after other photo",picture("favorite-after"),first)
+        assert favorite("after other photo",picture("favorite-after"),first)
         assert shell('pidof', APP) and ('Process: ' + APP + ',') not in shell('logcat', '-b', 'crash', '-d')
         shell("am","force-stop",APP)
     finally:
