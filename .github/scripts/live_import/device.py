@@ -221,10 +221,36 @@ def observe(condition, tag, timeout=32):
     raise AssertionError("Expected "+tag)
 
 
+def network_status(tag):
+    status=shell("dumpsys","connectivity")
+    default=re.search(r"Active default network: (\d+)",status)
+    all_networks=[l for l in status.splitlines() if "Transports:" in l and "Capabilities:" in l and "NetworkAgentInfo" in l]
+    net=[l for l in all_networks if default and re.search(r"\b"+default[1]+r"\b",l)]
+    line=net[0] if net else ""
+    record(tag+" default network="+str(bool(default))+" WIFI="+str("WIFI" in line)+" cellular="+str("CELLULAR" in line)+" unmetered="+str("NOT_METERED" in line)+" count="+str(len(all_networks)))
+    return "NOT_METERED" in line
+
+
+def diagnostics():
+    log=shell("logcat","-d","-t","4500")
+    record("Backup events "+str({key:log.lower().count(key.lower()) for key in
+            ("Preparing backup","hashing","hashmedia","WIFI","MediaStore","MEDIA_LOCATION","permission denial","unauthorized","403","upload","WorkManager","No route","skipping upload","isUnmetered","SocketException","HandshakeException","E/flutter","IllegalStateException","FATAL EXCEPTION")}))
+    record("Error types "+repr(sorted(set(re.findall(r"[a-zA-Z0-9]+(?:Exception|Error)(?=:|\s)",log)))[:16]))
+    package=shell("dumpsys","package",APP)
+    granted=sorted(set(re.findall(r"android.permission.(READ_MEDIA_[A-Z_]+|ACCESS_MEDIA_LOCATION|POST_NOTIFICATIONS): granted=true",package)))
+    record("Visual, location and notification grants "+str(granted))
+    return network_status("Backup")
+
+
 def exercise(port, password, directory, rows):
     assert os.getenv('GITHUB_ACTIONS') == 'true' and os.getenv('ANDROID_SERIAL') == 'emulator-5554'
     assert os.getenv('GITHUB_REF') == 'refs/heads/qa/photos-backup-device'
     assert shell('getprop', 'ro.kernel.qemu') == '1' and re.fullmatch(r'\d+', port)
+    network_status("Initial")
+    shell("svc","wifi","enable")
+    shell("svc","data","disable")
+    time.sleep(2)
+    network_status("WiFi only")
     expected=dict(add_photo(directory,index,"Verano") for index in (0,1))
     add_photo(directory,2,"Personal")
     assert rows()==([],[])
@@ -261,6 +287,7 @@ def exercise(port, password, directory, rows):
         cloud=next((n for n in buttons if "copia desactivada" in label(n) or "esperando para subir" in label(n)),None)
         if cloud: tap(cloud)
         else: shell("input","tap","862","215")
+        shell("logcat","-c")
         albums=observe(lambda n: label(n).startswith("álbumes"),"backup-albums")
         tap(albums)
         selected=observe(lambda n:"verano" in label(n),"backup-choose")
@@ -279,8 +306,32 @@ def exercise(port, password, directory, rows):
                 if len(names)>=number:return
                 if _ in (4,20):
                     labels_for("backup-wait-"+str(number))
+                    unmetered=diagnostics()
+                    if _==4 and not unmetered and number==2:
+                        shell("svc","data","enable")
+                        time.sleep(3)
+                        nodes=labels_for("settings-before")
+                        settings=next((x for x in nodes if "opciones de copia" in label(x)),None)
+                        if settings:
+                            tap(settings)
+                            for page in range(4):
+                                nodes=labels_for("settings-"+str(page))
+                                mobile=next((x for x in nodes if "datos móviles" in label(x) and "fotos" in label(x)),None)
+                                if mobile:
+                                    tap(mobile)
+                                    record("Allowed backing up photos over the emulated mobile network")
+                                    break
+                                shell("input","swipe","500","1732","500","558","580")
+                            shell("input","keyevent","4")
+                            time.sleep(3)
+                if _==22:
+                    record("Retrying after restart")
+                    start("retry")
+                    time.sleep(5)
+                    labels_for("retry-status")
                 time.sleep(1)
             labels_for("backup-timeout")
+            diagnostics()
             raise AssertionError("Timed out after "+str(len(names))+" files")
         wait_for_photos(2)
         time.sleep(4)
