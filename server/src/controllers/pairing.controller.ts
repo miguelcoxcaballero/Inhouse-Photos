@@ -58,7 +58,9 @@ export class PairingController {
     return this.service.startBrowser(auth, details);
   }
 
+  // The target has no session yet. Origin and one-time challenge checks are enforced below.
   @Post('browser/claim')
+  @Authenticated({ public: true })
   @ApiExcludeEndpoint()
   @Header('Cache-Control', 'no-store')
   @HttpCode(HttpStatus.OK)
@@ -77,6 +79,7 @@ export class PairingController {
   }
 
   @Post('browser/confirm')
+  @Authenticated({ public: true })
   @ApiExcludeEndpoint()
   @Header('Cache-Control', 'no-store')
   @HttpCode(HttpStatus.NO_CONTENT)
@@ -86,6 +89,7 @@ export class PairingController {
   }
 
   @Post('browser/finish')
+  @Authenticated({ public: true })
   @ApiExcludeEndpoint()
   @Header('Cache-Control', 'no-store')
   @HttpCode(HttpStatus.OK)
@@ -126,7 +130,9 @@ export class PairingController {
     return this.service.start(auth, details);
   }
 
+  // Phones authenticate with the short-lived invitation and their own claim token until redemption.
   @Post('claim')
+  @Authenticated({ public: true })
   @Header('Cache-Control', 'no-store')
   @HttpCode(HttpStatus.OK)
   @Endpoint({ summary: 'Claim phone pairing invite', history: new HistoryBuilder().added('v3.1.0').alpha('v3.1.0') })
@@ -144,6 +150,7 @@ export class PairingController {
   }
 
   @Post('phone-status')
+  @Authenticated({ public: true })
   @Header('Cache-Control', 'no-store')
   @HttpCode(HttpStatus.OK)
   @Endpoint({ summary: 'Get phone pairing status', history: new HistoryBuilder().added('v3.1.0').alpha('v3.1.0') })
@@ -152,6 +159,7 @@ export class PairingController {
   }
 
   @Post('phone-confirm')
+  @Authenticated({ public: true })
   @Header('Cache-Control', 'no-store')
   @HttpCode(HttpStatus.OK)
   @Endpoint({ summary: 'Confirm pairing on phone', history: new HistoryBuilder().added('v3.1.0').alpha('v3.1.0') })
@@ -169,6 +177,7 @@ export class PairingController {
   }
 
   @Post('redeem')
+  @Authenticated({ public: true })
   @Header('Cache-Control', 'no-store')
   @HttpCode(HttpStatus.OK)
   @Endpoint({ summary: 'Redeem phone pairing invite', history: new HistoryBuilder().added('v3.1.0').alpha('v3.1.0') })

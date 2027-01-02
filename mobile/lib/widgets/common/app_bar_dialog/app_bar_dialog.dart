@@ -9,7 +9,7 @@ import 'package:immich_mobile/extensions/build_context_extensions.dart';
 import 'package:immich_mobile/models/server_info/server_disk_info.model.dart';
 import 'package:immich_mobile/pages/common/settings.page.dart';
 import 'package:immich_mobile/providers/auth.provider.dart';
-import 'package:immich_mobile/providers/backup/backup.provider.dart';
+import 'package:immich_mobile/providers/backup/backup_server.provider.dart';
 import 'package:immich_mobile/providers/infrastructure/readonly_mode.provider.dart';
 import 'package:immich_mobile/providers/locale_provider.dart';
 import 'package:immich_mobile/providers/user.provider.dart';
@@ -30,21 +30,21 @@ class ImmichAppBarDialog extends HookConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     ref.watch(localeProvider);
-    ServerDiskInfo backupState = ref.watch(backupProvider);
+    final ServerDiskInfo backupState = ref.watch(backupServerProvider);
     final theme = context.themeData;
-    bool isHorizontal = !context.isMobile;
+    final bool isHorizontal = !context.isMobile;
     final horizontalPadding = isHorizontal ? 100.0 : 20.0;
     final user = ref.watch(currentUserProvider);
     final isLoggingOut = useState(false);
     final isReadonlyModeEnabled = ref.watch(readonlyModeProvider);
 
     useEffect(() {
-      ref.read(backupProvider.notifier).updateDiskInfo();
-      ref.read(currentUserProvider.notifier).refresh();
+      unawaited(ref.read(backupServerProvider.notifier).updateDiskInfo());
+      unawaited(ref.read(currentUserProvider.notifier).refresh());
       return null;
     }, []);
 
-    buildTopRow() {
+    SizedBox buildTopRow() {
       return SizedBox(
         height: 56,
         child: Stack(
@@ -63,7 +63,7 @@ class ImmichAppBarDialog extends HookConsumerWidget {
       );
     }
 
-    buildActionButton(IconData icon, String text, Function() onTap, {Widget? trailing}) {
+    ListTile buildActionButton(IconData icon, String text, Function() onTap, {Widget? trailing}) {
       return ListTile(
         dense: true,
         visualDensity: VisualDensity.standard,
@@ -79,11 +79,11 @@ class ImmichAppBarDialog extends HookConsumerWidget {
       );
     }
 
-    buildSettingButton() {
+    ListTile buildSettingButton() {
       return buildActionButton(Icons.settings_outlined, "settings", () => context.pushRoute(const SettingsRoute()));
     }
 
-    buildFreeUpSpaceButton() {
+    ListTile buildFreeUpSpaceButton() {
       return buildActionButton(
         Icons.cleaning_services_outlined,
         "free_up_space",
@@ -91,7 +91,7 @@ class ImmichAppBarDialog extends HookConsumerWidget {
       );
     }
 
-    buildAppLogButton() {
+    ListTile buildAppLogButton() {
       return buildActionButton(
         Icons.assignment_outlined,
         "profile_drawer_app_logs",
@@ -99,7 +99,7 @@ class ImmichAppBarDialog extends HookConsumerWidget {
       );
     }
 
-    buildSignOutButton() {
+    ListTile buildSignOutButton() {
       return buildActionButton(
         Icons.logout_rounded,
         "sign_out",
@@ -118,7 +118,16 @@ class ImmichAppBarDialog extends HookConsumerWidget {
                   ok: "yes",
                   onOk: () async {
                     isLoggingOut.value = true;
-                    await ref.read(authProvider.notifier).logout().whenComplete(() => isLoggingOut.value = false);
+                    try {
+                      await ref.read(authProvider.notifier).logout();
+                    } finally {
+                      if (context.mounted) {
+                        isLoggingOut.value = false;
+                      }
+                    }
+                    if (!context.mounted) {
+                      return;
+                    }
 
                     ref.read(websocketProvider.notifier).disconnect();
                     unawaited(context.replaceRoute(const LoginRoute()));
@@ -166,7 +175,7 @@ class ImmichAppBarDialog extends HookConsumerWidget {
       );
     }
 
-    buildFooter() {
+    Padding buildFooter() {
       return Padding(
         padding: const EdgeInsets.only(top: 10, bottom: 20),
         child: Row(
@@ -175,9 +184,11 @@ class ImmichAppBarDialog extends HookConsumerWidget {
             InkWell(
               onTap: () {
                 ContextHelper(context).pop();
-                launchUrl(
-                  Uri.parse('https://github.com/miguelcoxcaballero/Inhouse-Photos#readme'),
-                  mode: LaunchMode.externalApplication,
+                unawaited(
+                  launchUrl(
+                    Uri.parse('https://github.com/miguelcoxcaballero/Inhouse-Photos#readme'),
+                    mode: LaunchMode.externalApplication,
+                  ),
                 );
               },
               child: Text("documentation", style: context.textTheme.bodySmall).tr(),
@@ -186,9 +197,11 @@ class ImmichAppBarDialog extends HookConsumerWidget {
             InkWell(
               onTap: () {
                 ContextHelper(context).pop();
-                launchUrl(
-                  Uri.parse('https://github.com/miguelcoxcaballero/Inhouse-Photos'),
-                  mode: LaunchMode.externalApplication,
+                unawaited(
+                  launchUrl(
+                    Uri.parse('https://github.com/miguelcoxcaballero/Inhouse-Photos'),
+                    mode: LaunchMode.externalApplication,
+                  ),
                 );
               },
               child: Text("profile_drawer_github", style: context.textTheme.bodySmall).tr(),
@@ -196,8 +209,11 @@ class ImmichAppBarDialog extends HookConsumerWidget {
             const SizedBox(width: 20, child: Text("•", textAlign: TextAlign.center)),
             InkWell(
               onTap: () async {
-                ContextHelper(context).pop();
                 final version = await InhouseAppVersion.read();
+                if (!context.mounted) {
+                  return;
+                }
+                ContextHelper(context).pop();
                 showLicensePage(
                   context: context,
                   applicationIcon: const Padding(
@@ -214,7 +230,7 @@ class ImmichAppBarDialog extends HookConsumerWidget {
       );
     }
 
-    buildReadonlyMessage() {
+    Padding buildReadonlyMessage() {
       return Padding(
         padding: const EdgeInsets.only(left: 10.0, right: 10.0),
         child: ListTile(

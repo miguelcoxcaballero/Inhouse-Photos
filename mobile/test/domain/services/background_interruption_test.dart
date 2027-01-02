@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:drift/drift.dart' as drift;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:immich_mobile/data/db/logger/database.dart';
+import 'package:immich_mobile/data/db/main/database.dart';
 import 'package:immich_mobile/domain/models/settings_key.dart';
 import 'package:immich_mobile/domain/services/background_worker.service.dart';
 import 'package:immich_mobile/domain/services/hash.service.dart';
@@ -10,9 +12,7 @@ import 'package:immich_mobile/domain/services/local_sync.service.dart';
 import 'package:immich_mobile/domain/services/log.service.dart';
 import 'package:immich_mobile/domain/services/store.service.dart';
 import 'package:immich_mobile/domain/services/sync_stream.service.dart';
-import 'package:immich_mobile/infrastructure/repositories/db.repository.dart';
 import 'package:immich_mobile/infrastructure/repositories/log.repository.dart';
-import 'package:immich_mobile/infrastructure/repositories/logger_db.repository.dart';
 import 'package:immich_mobile/infrastructure/repositories/settings.repository.dart';
 import 'package:immich_mobile/infrastructure/repositories/store.repository.dart';
 import 'package:immich_mobile/providers/infrastructure/platform.provider.dart';
@@ -57,7 +57,7 @@ void main() {
     final logs = _Logs();
     final settings = await SettingsRepository.ensureInitialized(library);
     await settings.write(SettingsKey.backupEnabled, true);
-    await StoreService.init(storeRepository: DriftStoreRepository(library), listenUpdates: false);
+    await StoreService.init(storeRepository: StoreRepository(library), listenUpdates: false);
     await LogService.init(logRepository: LogRepository(logs), settingsRepository: settings, shouldBuffer: false);
 
     final local = _LocalSync();

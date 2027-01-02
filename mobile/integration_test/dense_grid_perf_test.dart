@@ -94,7 +94,7 @@ List<({Object key, ui.Image? atlas, int loose})> _panels(WidgetTester tester) =>
       final keys = p.assetKeys as List<Object?>;
       final images = p.images as List<Object?>;
       return (
-        key: keys.isEmpty ? painter as Object : keys.first as Object,
+        key: keys.isEmpty ? painter! : keys.first!,
         atlas: p.atlas as ui.Image?,
         // Thumbnails resolved but not yet folded into the atlas. Each one is a
         // separate texture the raster thread draws on every single frame.
@@ -190,7 +190,8 @@ void main() {
       final work = frames
           .map((f) => (f.buildDuration.inMicroseconds + f.rasterDuration.inMicroseconds) / 1000)
           .toList();
-      double pct(List<double> values, double p) => values.isEmpty ? 0 : values[(values.length * p).clamp(0, values.length - 1).floor()];
+      double pct(List<double> values, double p) =>
+          values.isEmpty ? 0 : values[(values.length * p).clamp(0, values.length - 1).floor()];
       // Taken from the display rather than assumed. A 120Hz panel gives 8.3ms
       // per frame, not 16.7 - measuring against the wrong one calls a frame
       // comfortable when it has already missed.
@@ -202,15 +203,27 @@ void main() {
       print('GRIDPERF ===== $columnCount columns =====');
       print('GRIDPERF first full screen of atlases : ${settledAt.inMilliseconds} ms');
       print('GRIDPERF frames measured              : ${frames.length}');
-      print('GRIDPERF build  p50/p95/p99 ms        : ${pct(build, .5).toStringAsFixed(1)} / ${pct(build, .95).toStringAsFixed(1)} / ${pct(build, .99).toStringAsFixed(1)}');
-      print('GRIDPERF raster p50/p95/p99 ms        : ${pct(raster, .5).toStringAsFixed(1)} / ${pct(raster, .95).toStringAsFixed(1)} / ${pct(raster, .99).toStringAsFixed(1)}');
+      print(
+        'GRIDPERF build  p50/p95/p99 ms        : ${pct(build, .5).toStringAsFixed(1)} / ${pct(build, .95).toStringAsFixed(1)} / ${pct(build, .99).toStringAsFixed(1)}',
+      );
+      print(
+        'GRIDPERF raster p50/p95/p99 ms        : ${pct(raster, .5).toStringAsFixed(1)} / ${pct(raster, .95).toStringAsFixed(1)} / ${pct(raster, .99).toStringAsFixed(1)}',
+      );
       final sortedWork = [...work]..sort();
-      print('GRIDPERF build+raster p50/p95/p99 ms  : ${pct(sortedWork, .5).toStringAsFixed(1)} / ${pct(sortedWork, .95).toStringAsFixed(1)} / ${pct(sortedWork, .99).toStringAsFixed(1)}');
-      print('GRIDPERF display                      : ${refreshRate.toStringAsFixed(0)} Hz, ${budgetMs.toStringAsFixed(1)} ms per frame');
-      print('GRIDPERF frames over budget           : $janky (${frames.isEmpty ? 0 : (janky * 100 / frames.length).round()}%)');
+      print(
+        'GRIDPERF build+raster p50/p95/p99 ms  : ${pct(sortedWork, .5).toStringAsFixed(1)} / ${pct(sortedWork, .95).toStringAsFixed(1)} / ${pct(sortedWork, .99).toStringAsFixed(1)}',
+      );
+      print(
+        'GRIDPERF display                      : ${refreshRate.toStringAsFixed(0)} Hz, ${budgetMs.toStringAsFixed(1)} ms per frame',
+      );
+      print(
+        'GRIDPERF frames over budget           : $janky (${frames.isEmpty ? 0 : (janky * 100 / frames.length).round()}%)',
+      );
       looseSamples.sort();
       print('GRIDPERF atlas swaps during scroll    : $swaps across ${swapsByPanel.length} panels');
-      print('GRIDPERF loose images/frame p50/max   : ${pct(looseSamples.map((v) => v.toDouble()).toList(), .5).toStringAsFixed(0)} / ${looseSamples.isEmpty ? 0 : looseSamples.last}');
+      print(
+        'GRIDPERF loose images/frame p50/max   : ${pct(looseSamples.map((v) => v.toDouble()).toList(), .5).toStringAsFixed(0)} / ${looseSamples.isEmpty ? 0 : looseSamples.last}',
+      );
       print('GRIDPERF panels mounted at end        : ${_panels(tester).length}');
       print('GRIDPERF ===== end $columnCount =====');
 
@@ -283,9 +296,7 @@ void main() {
       await _realDelay(tester, const Duration(milliseconds: 300));
       sweepRaster.add(median(frames.map((f) => f.rasterDuration.inMicroseconds / 1000).toList()));
       sweepWork.add(
-        median(
-          frames.map((f) => (f.buildDuration.inMicroseconds + f.rasterDuration.inMicroseconds) / 1000).toList(),
-        ),
+        median(frames.map((f) => (f.buildDuration.inMicroseconds + f.rasterDuration.inMicroseconds) / 1000).toList()),
       );
     }
 

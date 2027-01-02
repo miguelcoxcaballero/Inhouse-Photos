@@ -2,12 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:immich_mobile/domain/models/user.model.dart';
-import 'package:immich_mobile/providers/backup/drift_backup.provider.dart';
+import 'package:immich_mobile/providers/backup/backup.provider.dart';
 import 'package:immich_mobile/widgets/backup/backup_status.dart';
 import 'package:immich_mobile/widgets/common/user_circle_avatar.dart';
 
 void main() {
-  const copied = DriftBackupState(
+  const copied = BackupState(
     totalCount: 25,
     backupCount: 25,
     remainderCount: 0,
@@ -15,7 +15,7 @@ void main() {
     isSyncing: false,
     uploadItems: {},
   );
-  const file = DriftUploadStatus(
+  const file = UploadStatus(
     taskId: '1',
     filename: 'photo.jpg',
     preparationProgress: 0,

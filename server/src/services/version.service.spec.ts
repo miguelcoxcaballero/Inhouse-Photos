@@ -1,5 +1,5 @@
 import { SemVer } from 'semver';
-import { defaults } from 'src/config';
+import { defaults } from 'src/dtos/config.dto';
 import { DatabaseLock, JobStatus } from 'src/enum';
 import { VersionService } from 'src/services/version.service';
 import { factory } from 'test/small.factory';

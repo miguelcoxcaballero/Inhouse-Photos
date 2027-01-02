@@ -18,6 +18,7 @@ import 'package:drift/drift.dart' show DatabaseConnection;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:immich_mobile/data/db/main/database.dart';
 import 'package:immich_mobile/domain/models/asset/base_asset.model.dart';
 import 'package:immich_mobile/domain/models/config/app_config.dart';
 import 'package:immich_mobile/domain/models/config/timeline_config.dart';
@@ -26,7 +27,6 @@ import 'package:immich_mobile/domain/models/timeline.model.dart';
 import 'package:immich_mobile/domain/services/store.service.dart';
 import 'package:immich_mobile/domain/services/timeline.service.dart';
 import 'package:immich_mobile/entities/store.entity.dart';
-import 'package:immich_mobile/infrastructure/repositories/db.repository.dart';
 import 'package:immich_mobile/infrastructure/repositories/store.repository.dart';
 import 'package:immich_mobile/presentation/widgets/timeline/fixed/segment.model.dart';
 import 'package:immich_mobile/presentation/widgets/timeline/timeline.widget.dart';
@@ -132,10 +132,11 @@ Future<void> _realDelay(WidgetTester tester, Duration duration) async {
 ({int merged, int wanted}) _cellProgress(WidgetTester tester) {
   var merged = 0;
   var wanted = 0;
-  for (final painter in tester
-      .widgetList<CustomPaint>(find.byType(CustomPaint))
-      .map((paint) => paint.painter)
-      .where((painter) => painter.runtimeType.toString() == '_DenseAssetRowPainter')) {
+  for (final painter
+      in tester
+          .widgetList<CustomPaint>(find.byType(CustomPaint))
+          .map((paint) => paint.painter)
+          .where((painter) => painter.runtimeType.toString() == '_DenseAssetRowPainter')) {
     final dynamic p = painter;
     merged += p.mergedCells as int;
     wanted += p.upgradeCells as int;
@@ -151,7 +152,7 @@ List<({Object key, bool hasAtlas, bool sharp})> _panelStates(WidgetTester tester
       final dynamic p = painter;
       final keys = p.assetKeys as List<Object?>;
       return (
-        key: keys.isEmpty ? painter as Object : keys.first as Object,
+        key: keys.isEmpty ? painter! : keys.first!,
         hasAtlas: p.atlas != null,
         sharp: p.atlasHidesPlaceholder as bool,
       );
@@ -202,7 +203,7 @@ void main() {
       await request.response.close().catchError((_) {});
     });
     db = Drift(DatabaseConnection(NativeDatabase.memory()));
-    await StoreService.init(storeRepository: DriftStoreRepository(db));
+    await StoreService.init(storeRepository: StoreRepository(db));
     await Store.put(StoreKey.serverEndpoint, 'http://127.0.0.1:${server.port}/api');
     await Store.put(StoreKey.accessToken, 'integration-test');
   });
@@ -487,9 +488,13 @@ void main() {
 
     print('GRIDBLUR reopen                       : ${DenseGridStats.summary()}');
     print('GRIDBLUR panels that showed a texture : ${firstTexture.length}');
-    print('GRIDBLUR first texture at             : ${firstTexture.values.isEmpty ? -1 : firstTexture.values.reduce(math.min)} ms');
-    print('GRIDBLUR blurry-to-sharp median/worst : '
-        '${gaps.isEmpty ? -1 : gaps[gaps.length ~/ 2]} / ${gaps.isEmpty ? -1 : gaps.last} ms');
+    print(
+      'GRIDBLUR first texture at             : ${firstTexture.values.isEmpty ? -1 : firstTexture.values.reduce(math.min)} ms',
+    );
+    print(
+      'GRIDBLUR blurry-to-sharp median/worst : '
+      '${gaps.isEmpty ? -1 : gaps[gaps.length ~/ 2]} / ${gaps.isEmpty ? -1 : gaps.last} ms',
+    );
     print('GRIDBLUR panels still not sharp       : $neverSharp');
 
     expect(tester.takeException(), isNull);
@@ -653,8 +658,7 @@ void main() {
     }
 
     void printReport(String label, ({List<int> blank, List<int> gap, int stuck, int scrolledPast}) r) {
-      String stat(List<int> values) =>
-          values.isEmpty ? 'n/a' : '${values[values.length ~/ 2]} / ${values.last} ms';
+      String stat(List<int> values) => values.isEmpty ? 'n/a' : '${values[values.length ~/ 2]} / ${values.last} ms';
       print('GRIDSCROLL $label panels                 : ${mountedAt.length}');
       print('GRIDSCROLL $label blank-to-texture med/max: ${stat(r.blank)}');
       print('GRIDSCROLL $label blurry-to-sharp med/max : ${stat(r.gap)}');

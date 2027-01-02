@@ -3,6 +3,26 @@ import 'dart:convert';
 import 'package:collection/collection.dart';
 import 'package:drift/drift.dart';
 import 'package:immich_mobile/constants/constants.dart';
+import 'package:immich_mobile/data/db/main/database.dart';
+import 'package:immich_mobile/data/db/main/table/asset/edit.drift.dart';
+import 'package:immich_mobile/data/db/main/table/asset/ocr.drift.dart';
+import 'package:immich_mobile/data/db/main/table/local/album.drift.dart';
+import 'package:immich_mobile/data/db/main/table/local/asset.dart';
+import 'package:immich_mobile/data/db/main/table/memory/asset.drift.dart';
+import 'package:immich_mobile/data/db/main/table/memory/memory.drift.dart';
+import 'package:immich_mobile/data/db/main/table/people/asset_face.drift.dart';
+import 'package:immich_mobile/data/db/main/table/people/person.drift.dart';
+import 'package:immich_mobile/data/db/main/table/remote/album.drift.dart';
+import 'package:immich_mobile/data/db/main/table/remote/album_asset.drift.dart';
+import 'package:immich_mobile/data/db/main/table/remote/album_user.drift.dart';
+import 'package:immich_mobile/data/db/main/table/remote/asset.drift.dart';
+import 'package:immich_mobile/data/db/main/table/remote/cloud_id.drift.dart';
+import 'package:immich_mobile/data/db/main/table/remote/exif.drift.dart';
+import 'package:immich_mobile/data/db/main/table/remote/stack.drift.dart';
+import 'package:immich_mobile/data/db/main/table/user/auth_user.drift.dart';
+import 'package:immich_mobile/data/db/main/table/user/metadata.drift.dart';
+import 'package:immich_mobile/data/db/main/table/user/partner.drift.dart';
+import 'package:immich_mobile/data/db/main/table/user/user.drift.dart';
 import 'package:immich_mobile/domain/models/album/album.model.dart';
 import 'package:immich_mobile/domain/models/asset/base_asset.model.dart';
 import 'package:immich_mobile/domain/models/asset_edit.model.dart';
@@ -10,41 +30,31 @@ import 'package:immich_mobile/domain/models/memory.model.dart';
 import 'package:immich_mobile/domain/models/user.model.dart';
 import 'package:immich_mobile/domain/models/user_metadata.model.dart';
 import 'package:immich_mobile/extensions/string_extensions.dart';
-import 'package:immich_mobile/infrastructure/entities/asset_edit.entity.drift.dart';
-import 'package:immich_mobile/infrastructure/entities/asset_face.entity.drift.dart';
-import 'package:immich_mobile/infrastructure/entities/asset_ocr.entity.drift.dart';
-import 'package:immich_mobile/infrastructure/entities/auth_user.entity.drift.dart';
-import 'package:immich_mobile/infrastructure/entities/exif.entity.drift.dart';
-import 'package:immich_mobile/infrastructure/entities/local_album.entity.drift.dart';
-import 'package:immich_mobile/infrastructure/entities/local_asset.entity.dart';
-import 'package:immich_mobile/infrastructure/entities/memory.entity.drift.dart';
-import 'package:immich_mobile/infrastructure/entities/memory_asset.entity.drift.dart';
-import 'package:immich_mobile/infrastructure/entities/partner.entity.drift.dart';
-import 'package:immich_mobile/infrastructure/entities/person.entity.drift.dart';
-import 'package:immich_mobile/infrastructure/entities/remote_album.entity.drift.dart';
-import 'package:immich_mobile/infrastructure/entities/remote_album_asset.entity.drift.dart';
-import 'package:immich_mobile/infrastructure/entities/remote_album_user.entity.drift.dart';
-import 'package:immich_mobile/infrastructure/entities/remote_asset.entity.drift.dart';
-import 'package:immich_mobile/infrastructure/entities/remote_asset_cloud_id.entity.drift.dart';
-import 'package:immich_mobile/infrastructure/entities/stack.entity.drift.dart';
-import 'package:immich_mobile/infrastructure/entities/user.entity.drift.dart';
-import 'package:immich_mobile/infrastructure/entities/user_metadata.entity.drift.dart';
-import 'package:immich_mobile/infrastructure/repositories/db.repository.dart';
+import 'package:immich_mobile/infrastructure/repositories/sync_stream.repository.drift.dart';
 import 'package:immich_mobile/infrastructure/utils/exif.converter.dart';
 import 'package:logging/logging.dart';
+import 'package:openapi/api.dart' as api show AlbumUserRole, AssetEditAction, AssetVisibility, UserMetadataKey;
+import 'package:openapi/api.dart' hide AlbumUserRole, AssetEditAction, AssetVisibility, UserMetadataKey;
 import 'package:sqlite3/common.dart' show SqliteException;
-import 'package:openapi/api.dart' as api show AssetVisibility, AlbumUserRole, UserMetadataKey, AssetEditAction;
-import 'package:openapi/api.dart' hide UserMetadataKey, AssetEditAction, AssetVisibility, AlbumUserRole;
 
 /// The wall-clock form of a capture instant, or null when there is no instant
 /// to derive it from.
 DateTime? _wallClockOf(DateTime? instant) => instant == null ? null : timelineLocalDateTime(instant);
 
-class SyncStreamRepository extends DriftDatabaseRepository {
-  final Logger _logger = Logger('DriftSyncStreamRepository');
-  final Drift _db;
+@DriftAccessor()
+class SyncStreamRepository extends DatabaseAccessor<Drift> with $SyncStreamRepositoryMixin {
+  final Logger _logger = Logger('SyncStreamRepository');
 
-  SyncStreamRepository(super.db) : _db = db;
+  SyncStreamRepository(super.attachedDatabase) : _retainUploadLinks = false;
+
+  /// Storage Saver can report a new ID with the checksum of a previous
+  /// original before sending its final compressed checksum. A replacement
+  /// would cascade to that original's album memberships and descriptions.
+  SyncStreamRepository.inhouse(super.attachedDatabase) : _retainUploadLinks = true;
+
+  final bool _retainUploadLinks;
+
+  Drift get _db => attachedDatabase;
 
   Future<void> reset() async {
     _logger.fine("SyncResetV1 received. Resetting remote entities");
@@ -284,6 +294,7 @@ class SyncStreamRepository extends DriftDatabaseRepository {
     void insert(Batch batch, RemoteAssetEntityCompanion asset) => batch.insert(
       _db.remoteAssetEntity,
       asset,
+      mode: _retainUploadLinks ? InsertMode.insert : InsertMode.insertOrReplace,
       onConflict: DoUpdate((_) => asset.copyWith(id: const Value.absent())),
     );
 
@@ -295,7 +306,8 @@ class SyncStreamRepository extends DriftDatabaseRepository {
         }
       });
     } on SqliteException catch (error) {
-      if (error.extendedResultCode != 2067 ||
+      if (!_retainUploadLinks ||
+          error.extendedResultCode != 2067 ||
           !error.message.contains('remote_asset_entity.owner_id') ||
           !error.message.contains('remote_asset_entity.checksum')) {
         rethrow;
@@ -310,12 +322,7 @@ class SyncStreamRepository extends DriftDatabaseRepository {
           final libraryId = asset.libraryId.value;
           final where =
               'owner_id = ? AND checksum = ? AND id <> ? AND ${libraryId == null ? 'library_id IS NULL' : 'library_id = ?'}';
-          final arguments = <Object?>[
-            asset.ownerId.value,
-            asset.checksum.value,
-            asset.id.value,
-            if (libraryId != null) libraryId,
-          ];
+          final arguments = <Object?>[asset.ownerId.value, asset.checksum.value, asset.id.value, ?libraryId];
           batch.customStatement(
             'INSERT INTO remote_asset_cloud_id_entity (asset_id, cloud_id) '
             'SELECT id, checksum FROM remote_asset_entity WHERE $where '
@@ -349,8 +356,8 @@ class SyncStreamRepository extends DriftDatabaseRepository {
             fNumber: Value(exif.fNumber),
             fileSize: Value(exif.fileSizeInByte),
             focalLength: Value(exif.focalLength),
-            latitude: Value(exif.latitude?.toDouble()),
-            longitude: Value(exif.longitude?.toDouble()),
+            latitude: Value(exif.latitude),
+            longitude: Value(exif.longitude),
             iso: Value(exif.iso),
             make: Value(exif.make),
             model: Value(exif.model),
@@ -420,12 +427,12 @@ class SyncStreamRepository extends DriftDatabaseRepository {
             final map = metadata.value as Map<String, Object?>;
             final companion = RemoteAssetCloudIdEntityCompanion(
               cloudId: Value(map['iCloudId']?.toString()),
-              createdAt: Value(map['createdAt'] != null ? DateTime.parse(map['createdAt'] as String) : null),
+              createdAt: Value(map['createdAt'] != null ? DateTime.parse(map['createdAt']! as String) : null),
               adjustmentTime: Value(
-                map['adjustmentTime'] != null ? DateTime.parse(map['adjustmentTime'] as String) : null,
+                map['adjustmentTime'] != null ? DateTime.parse(map['adjustmentTime']! as String) : null,
               ),
-              latitude: Value(map['latitude'] != null ? (double.tryParse(map['latitude'] as String)) : null),
-              longitude: Value(map['longitude'] != null ? (double.tryParse(map['longitude'] as String)) : null),
+              latitude: Value(map['latitude'] != null ? (double.tryParse(map['latitude']! as String)) : null),
+              longitude: Value(map['longitude'] != null ? (double.tryParse(map['longitude']! as String)) : null),
             );
             batch.insert(
               _db.remoteAssetCloudIdEntity,

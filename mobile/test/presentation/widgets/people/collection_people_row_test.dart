@@ -29,7 +29,7 @@ void main() {
           child: const Scaffold(body: CollectionPeopleRow(showNames: true)),
         ),
       ),
-      overrides: [driftGetAllPeopleProvider.overrideWith((ref) async => [])],
+      overrides: [getAllPeopleProvider.overrideWith((ref) => Stream.value([]))],
     );
     expect(tester.getSize(find.byType(CollectionPeopleRow)).height, greaterThan(96));
     expect(tester.takeException(), isNull);

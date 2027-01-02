@@ -20,7 +20,7 @@ class CollectionPeopleRow extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final people =
-        ref.watch(driftGetAllPeopleProvider).valueOrNull?.where((person) => !person.isHidden).take(12).toList() ?? [];
+        ref.watch(getAllPeopleProvider).valueOrNull?.take(12).toList() ?? [];
     final diameter = showNames ? 64.0 : 44.0;
     final labelStyle = context.textTheme.labelMedium;
     final labelHeight =
@@ -49,8 +49,8 @@ class CollectionPeopleRow extends ConsumerWidget {
               child: InkWell(
                 borderRadius: BorderRadius.circular(32),
                 onTap: () => person == null
-                    ? context.pushRoute(const DriftPeopleCollectionRoute())
-                    : context.pushRoute(DriftPersonRoute(person: person)),
+                    ? context.pushRoute(const PeopleCollectionRoute())
+                    : context.pushRoute(PersonRoute(person: person)),
                 child: SizedBox(
                   width: showNames ? 72 : 48,
                   child: Column(

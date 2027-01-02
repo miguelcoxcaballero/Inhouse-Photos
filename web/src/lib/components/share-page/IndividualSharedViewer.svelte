@@ -44,7 +44,7 @@
   });
 
   const downloadAssets = async () => {
-    await downloadArchive(`inhouse-photos-shared.zip`, { assetIds: assets.map((asset) => asset.id) });
+    await downloadArchive(`inhouse-photos-shared`, { assetIds: assets.map((asset) => asset.id) });
   };
 
   const handleUploadAssets = async (files: File[] = []) => {
@@ -93,7 +93,7 @@
           onclick={handleSelectAll}
         />
         {#if sharedLink?.allowDownload}
-          <DownloadAction filename="inhouse-photos-shared.zip" />
+          <DownloadAction filename="inhouse-photos-shared" />
         {/if}
         {#if isOwned}
           <RemoveFromSharedLink bind:sharedLink />

@@ -266,7 +266,7 @@ class LanUploadRouteResolver {
   Future<List<LanUploadRoute>> _readCache(Uri origin) async {
     try {
       final file = await _cacheFile(origin);
-      final stat = await file.stat();
+      final stat = await FileStat.stat(file.path);
       if (stat.size > maximumHintBytes || DateTime.now().difference(stat.modified) > cacheMaximumAge) {
         return [];
       }

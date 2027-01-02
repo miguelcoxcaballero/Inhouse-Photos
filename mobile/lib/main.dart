@@ -14,8 +14,9 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:immich_mobile/constants/constants.dart';
 import 'package:immich_mobile/constants/locales.dart';
-import 'package:immich_mobile/domain/services/background_worker.service.dart';
 import 'package:immich_mobile/domain/models/store.model.dart';
+import 'package:immich_mobile/domain/services/background_worker.service.dart';
+import 'package:immich_mobile/domain/services/local_thumbhash.service.dart';
 import 'package:immich_mobile/entities/store.entity.dart';
 import 'package:immich_mobile/extensions/build_context_extensions.dart';
 import 'package:immich_mobile/extensions/translate_extensions.dart';
@@ -25,28 +26,27 @@ import 'package:immich_mobile/infrastructure/repositories/network.repository.dar
 import 'package:immich_mobile/infrastructure/repositories/settings.repository.dart';
 import 'package:immich_mobile/pages/common/splash_screen.page.dart';
 import 'package:immich_mobile/platform/background_worker_lock_api.g.dart';
+import 'package:immich_mobile/presentation/widgets/timeline/fixed/segment.model.dart';
+import 'package:immich_mobile/presentation/widgets/timeline/timeline_placeholder.dart';
 import 'package:immich_mobile/providers/app_life_cycle.provider.dart';
 import 'package:immich_mobile/providers/asset_viewer/share_intent_upload.provider.dart';
-import 'package:immich_mobile/providers/view_intent/view_intent_handler.provider.dart';
+import 'package:immich_mobile/providers/infrastructure/asset.provider.dart';
 import 'package:immich_mobile/providers/infrastructure/db.provider.dart';
-import 'package:immich_mobile/providers/infrastructure/settings.provider.dart';
 import 'package:immich_mobile/providers/infrastructure/platform.provider.dart';
+import 'package:immich_mobile/providers/infrastructure/settings.provider.dart';
 import 'package:immich_mobile/providers/locale_provider.dart';
 import 'package:immich_mobile/providers/routes.provider.dart';
 import 'package:immich_mobile/providers/theme.provider.dart';
+import 'package:immich_mobile/providers/view_intent/view_intent_handler.provider.dart';
 import 'package:immich_mobile/routing/app_navigation_observer.dart';
 import 'package:immich_mobile/routing/router.dart';
-import 'package:immich_mobile/domain/services/local_thumbhash.service.dart';
-import 'package:immich_mobile/presentation/widgets/timeline/fixed/segment.model.dart';
-import 'package:immich_mobile/presentation/widgets/timeline/timeline_placeholder.dart';
-import 'package:immich_mobile/providers/infrastructure/asset.provider.dart';
 import 'package:immich_mobile/services/deep_link.service.dart';
 import 'package:immich_mobile/services/pairing.service.dart';
 import 'package:immich_mobile/theme/dynamic_theme.dart';
 import 'package:immich_mobile/theme/theme_data.dart';
 import 'package:immich_mobile/utils/bootstrap.dart';
-import 'package:immich_mobile/utils/cache/widgets_binding.dart';
 import 'package:immich_mobile/utils/cache/custom_image_cache.dart';
+import 'package:immich_mobile/utils/cache/widgets_binding.dart';
 import 'package:immich_mobile/utils/debug_print.dart';
 import 'package:immich_mobile/utils/licenses.dart';
 import 'package:immich_mobile/utils/migration.dart';
@@ -132,7 +132,7 @@ Future<void> initApp() async {
     FlutterError.presentError(details);
     log.severe(
       'FlutterError - Catch all',
-      "${details.toString()}\nException: ${details.exception}\nLibrary: ${details.library}\nContext: ${details.context}",
+      "$details\nException: ${details.exception}\nLibrary: ${details.library}\nContext: ${details.context}",
       details.stack,
     );
   };
@@ -181,28 +181,23 @@ class ImmichAppState extends ConsumerState<ImmichApp> with WidgetsBindingObserve
     switch (state) {
       case AppLifecycleState.resumed:
         dPrint(() => "[APP STATE] resumed");
-        ref.read(appStateProvider.notifier).handleAppResume();
+        unawaited(ref.read(appStateProvider.notifier).handleAppResume());
         unawaited(ref.read(viewIntentHandlerProvider).onAppResumed());
         unawaited(ref.read(localThumbHashServiceProvider).start());
-        break;
       case AppLifecycleState.inactive:
         dPrint(() => "[APP STATE] inactive");
         ref.read(appStateProvider.notifier).handleAppInactivity();
-        break;
       case AppLifecycleState.paused:
         dPrint(() => "[APP STATE] paused");
-        ref.read(appStateProvider.notifier).handleAppPause();
+        unawaited(ref.read(appStateProvider.notifier).handleAppPause());
         ref.read(localThumbHashServiceProvider).stop();
-        break;
       case AppLifecycleState.detached:
         dPrint(() => "[APP STATE] detached");
-        ref.read(appStateProvider.notifier).handleAppDetached();
+        unawaited(ref.read(appStateProvider.notifier).handleAppDetached());
         ref.read(localThumbHashServiceProvider).stop();
-        break;
       case AppLifecycleState.hidden:
         dPrint(() => "[APP STATE] hidden");
         ref.read(appStateProvider.notifier).handleAppHidden();
-        break;
     }
   }
 
@@ -217,6 +212,9 @@ class ImmichAppState extends ConsumerState<ImmichApp> with WidgetsBindingObserve
     if (Platform.isAndroid) {
       // Android 8 does not support transparent app bars
       final info = await DeviceInfoPlugin().androidInfo;
+      if (!mounted) {
+        return;
+      }
       if (info.version.sdkInt <= 26) {
         overlayStyle = context.isDarkTheme ? SystemUiOverlayStyle.dark : SystemUiOverlayStyle.light;
       }
@@ -230,6 +228,9 @@ class ImmichAppState extends ConsumerState<ImmichApp> with WidgetsBindingObserve
       ),
     );
 
+    if (!mounted) {
+      return;
+    }
     // Photos waiting to be backed up have no preview from a server, so one is
     // generated here. It stands aside whenever the grid is fetching thumbnails
     // somebody is looking at, and stops while the app is not in front.
@@ -300,19 +301,24 @@ class ImmichAppState extends ConsumerState<ImmichApp> with WidgetsBindingObserve
   }
 
   @override
-  initState() {
+  void initState() {
     super.initState();
-    initApp().then((_) => dPrint(() => "App Init Completed"));
+    unawaited(initApp().then((_) => dPrint(() => "App Init Completed")));
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) {
+        return;
+      }
       // needs to be delayed so that EasyLocalization is working
-      ref.read(backgroundWorkerFgServiceProvider).enable();
+      unawaited(ref.read(backgroundWorkerFgServiceProvider).enable());
       if (Platform.isAndroid) {
-        ref
-            .read(backgroundWorkerFgServiceProvider)
-            .saveNotificationMessage(
-              StaticTranslations.instance.uploading_media,
-              StaticTranslations.instance.backup_background_service_default_notification,
-            );
+        unawaited(
+          ref
+              .read(backgroundWorkerFgServiceProvider)
+              .saveNotificationMessage(
+                StaticTranslations.instance.uploading_media,
+                StaticTranslations.instance.backup_background_service_default_notification,
+              ),
+        );
       }
     });
 
@@ -329,7 +335,7 @@ class ImmichAppState extends ConsumerState<ImmichApp> with WidgetsBindingObserve
   @override
   void reassemble() {
     if (kDebugMode) {
-      NetworkRepository.init();
+      unawaited(NetworkRepository.init());
     }
     super.reassemble();
   }
@@ -370,7 +376,7 @@ class ImmichAppState extends ConsumerState<ImmichApp> with WidgetsBindingObserve
           routerConfig: photoRouterConfig(
             router,
             deepLinkBuilder: _deepLinkBuilder,
-            navigatorObservers: () => [AppNavigationObserver(ref: ref)],
+            navigatorObservers: () => [AppNavigationObserver(ref: ref), TransitioningRouteObserver()],
           ),
         ),
       ),

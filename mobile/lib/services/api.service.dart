@@ -56,7 +56,7 @@ class ApiService {
     _apiClient.client = NetworkRepository.client;
   }
 
-  setEndpoint(String endpoint) {
+  void setEndpoint(String endpoint) {
     _apiClient.basePath = endpoint;
     _apiClient.client = NetworkRepository.client;
     usersApi = UsersApi(_apiClient);
@@ -116,19 +116,18 @@ class ApiService {
       throw ApiException(503, "Server is not reachable");
     }
 
-    // Otherwise, assume the URL provided is the api endpoint
-    return url;
+    // Use the same origin and path that answered the ping, including when a
+    // reverse proxy doesn't expose the discovery document.
+    return url.endsWith('/api') ? url : '$url/api';
   }
 
   Future<bool> _isEndpointAvailable(String serverUrl) async {
-    if (!serverUrl.endsWith('/api')) {
-      serverUrl += '/api';
-    }
+    final endpoint = serverUrl.endsWith('/api') ? serverUrl : '$serverUrl/api';
 
     try {
       // The gallery can already be reading from the last confirmed server.
       // A candidate must never replace that server during a reachability check.
-      final probe = ApiClient(basePath: serverUrl)..client = NetworkRepository.client;
+      final probe = ApiClient(basePath: endpoint)..client = NetworkRepository.client;
       await ServerApi(probe).pingServer().timeout(const Duration(seconds: 5));
     } on TimeoutException catch (_) {
       return false;
@@ -165,7 +164,7 @@ class ApiService {
   }
 
   Future<void> setDeviceInfoHeader() async {
-    DeviceInfoPlugin deviceInfoPlugin = DeviceInfoPlugin();
+    final DeviceInfoPlugin deviceInfoPlugin = DeviceInfoPlugin();
 
     if (Platform.isIOS) {
       final iosInfo = await deviceInfoPlugin.iosInfo;

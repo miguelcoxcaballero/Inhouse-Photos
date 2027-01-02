@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:immich_mobile/domain/models/search_result.model.dart';
 import 'package:immich_mobile/domain/services/search.service.dart';
 import 'package:immich_mobile/models/search/search_filter.model.dart';
-import 'package:immich_mobile/presentation/pages/search/drift_search.page.dart';
+import 'package:immich_mobile/presentation/pages/search/search.page.dart';
 import 'package:immich_mobile/providers/infrastructure/people.provider.dart';
 import 'package:immich_mobile/providers/infrastructure/search.provider.dart';
 import 'package:immich_mobile/providers/infrastructure/user_metadata.provider.dart';
@@ -43,11 +43,11 @@ void main() {
     tester.view.physicalSize = const Size(412, 915);
     addTearDown(tester.view.reset);
     await tester.pumpConsumerWidget(
-      const DriftSearchPage(),
+      const SearchPage(),
       overrides: [
         serverInfoProvider.overrideWith((ref) => ServerInfoNotifier(_ServerService())),
         userMetadataPreferencesProvider.overrideWith((ref) async => null),
-        driftGetAllPeopleProvider.overrideWith((ref) async => []),
+        getAllPeopleProvider.overrideWith((ref) => Stream.value([])),
         searchServiceProvider.overrideWithValue(service),
       ],
     );

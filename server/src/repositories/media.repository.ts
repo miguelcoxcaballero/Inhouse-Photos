@@ -283,7 +283,7 @@ export class MediaRepository {
         .output(output)
         .on('start', (command: string) => this.logger.debug(command))
         .on('progress', (progress: ProgressEvent) => {
-          if (progress.percent != null && Number.isFinite(progress.percent)) {
+          if (typeof progress.percent === 'number' && Number.isFinite(progress.percent)) {
             onProgress?.(Math.min(0.97, Math.max(0.01, progress.percent / 100)));
           }
         })
@@ -297,6 +297,7 @@ export class MediaRepository {
     let pipeline = sharp(input, {
       // some invalid images can still be processed by sharp, but we want to fail on them by default to avoid crashes
       failOn: options.processInvalidImages ? 'none' : 'error',
+      limitInputChannels: false,
       limitInputPixels: false,
       raw: options.raw,
       unlimited: true,

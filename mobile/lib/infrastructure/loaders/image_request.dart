@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:ffi';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:ffi/ffi.dart';
@@ -39,7 +40,7 @@ abstract class ImageRequest {
   Future<ui.Codec?> _codecFromPlatformImage(
     int address,
     int length, {
-
+    ui.Size? decodeSize,
     ({int width, int height, int rowBytes})? raw,
   }) async {
     final pointer = Pointer<Uint8>.fromAddress(address);
@@ -76,8 +77,8 @@ abstract class ImageRequest {
       if (_isCancelled) {
         return null;
       }
-
-      codec = await descriptor.instantiateCodec();
+      final target = _targetSize(descriptor.width, descriptor.height, decodeSize);
+      codec = await descriptor.instantiateCodec(targetWidth: target?.$1, targetHeight: target?.$2);
       if (_isCancelled) {
         codec.dispose();
         codec = null;
@@ -111,8 +112,21 @@ abstract class ImageRequest {
     return frame;
   }
 
-  Future<ui.FrameInfo?> _fromEncodedPlatformImage(int address, int length) async {
-    return _firstFrame(await _codecFromPlatformImage(address, length));
+  Future<ui.FrameInfo?> _fromEncodedPlatformImage(int address, int length, {ui.Size? decodeSize}) async {
+    return _firstFrame(await _codecFromPlatformImage(address, length, decodeSize: decodeSize));
+  }
+
+  (int, int)? _targetSize(int width, int height, ui.Size? decodeSize) {
+    if (width <= 0 || height <= 0 || decodeSize == null || decodeSize.width <= 0 || decodeSize.height <= 0) {
+      return null;
+    }
+
+    final scale = math.max(decodeSize.width / width, decodeSize.height / height);
+    if (scale >= 1) {
+      return null;
+    }
+
+    return ((width * scale).ceil(), (height * scale).ceil());
   }
 
   Future<ui.FrameInfo?> _fromDecodedPlatformImage(int address, int width, int height, int rowBytes) async {

@@ -6,17 +6,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:immich_mobile/constants/locales.dart';
+import 'package:immich_mobile/data/db/main/database.dart';
 import 'package:immich_mobile/domain/models/config/app_config.dart';
 import 'package:immich_mobile/domain/models/store.model.dart';
 import 'package:immich_mobile/entities/store.entity.dart';
 import 'package:immich_mobile/generated/codegen_loader.g.dart';
 import 'package:immich_mobile/generated/translations.g.dart';
-import 'package:immich_mobile/infrastructure/repositories/db.repository.dart';
 import 'package:immich_mobile/infrastructure/repositories/settings.repository.dart';
 import 'package:immich_mobile/presentation/widgets/timeline/timeline_placeholder.dart';
 import 'package:immich_mobile/providers/auth.provider.dart';
 import 'package:immich_mobile/providers/background_sync.provider.dart';
-import 'package:immich_mobile/providers/backup/drift_backup.provider.dart';
+import 'package:immich_mobile/providers/backup/backup.provider.dart';
 import 'package:immich_mobile/providers/server_info.provider.dart';
 import 'package:immich_mobile/providers/view_intent/view_intent_handler.provider.dart';
 import 'package:immich_mobile/providers/websocket.provider.dart';
@@ -26,7 +26,7 @@ import 'package:immich_mobile/theme/theme_data.dart';
 import 'package:immich_mobile/widgets/common/immich_logo.dart';
 import 'package:immich_mobile/widgets/common/immich_title_text.dart';
 import 'package:logging/logging.dart';
-import 'package:url_launcher/url_launcher.dart' show launchUrl, LaunchMode;
+import 'package:url_launcher/url_launcher.dart' show LaunchMode, launchUrl;
 
 class BootstrapErrorWidget extends StatelessWidget {
   final String error;
@@ -330,7 +330,7 @@ class SplashScreenPageState extends ConsumerState<SplashScreenPage> {
     final infoProvider = ref.read(serverInfoProvider.notifier);
     final wsProvider = ref.read(websocketProvider.notifier);
     final backgroundManager = ref.read(backgroundSyncProvider);
-    final backupProvider = ref.read(driftBackupProvider.notifier);
+    final backup = ref.read(backupProvider.notifier);
     final viewIntentHandler = ref.read(viewIntentHandlerProvider);
     bool current() =>
         Store.tryGet(StoreKey.accessToken) == accessToken && Store.tryGet(StoreKey.serverUrl) == serverUrl;
@@ -389,14 +389,14 @@ class SplashScreenPageState extends ConsumerState<SplashScreenPage> {
         return;
       }
       if (syncSuccess) {
-        await _resumeBackup(backupProvider);
+        await _resumeBackup(backup);
       }
       await backgroundManager.hashAssets();
       if (!current()) {
         return;
       }
       if (syncSuccess) {
-        await _resumeBackup(backupProvider);
+        await _resumeBackup(backup);
       }
       if (SettingsRepository.instance.appConfig.backup.syncAlbums) {
         await backgroundManager.syncLinkedAlbum();
@@ -406,7 +406,7 @@ class SplashScreenPageState extends ConsumerState<SplashScreenPage> {
     }
   }
 
-  Future<void> _resumeBackup(DriftBackupNotifier notifier) async {
+  Future<void> _resumeBackup(BackupNotifier notifier) async {
     final isEnableBackup = SettingsRepository.instance.appConfig.backup.enabled;
 
     if (isEnableBackup) {

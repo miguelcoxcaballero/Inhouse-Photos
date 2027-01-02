@@ -8,10 +8,10 @@ import 'package:immich_mobile/domain/models/config/app_config.dart';
 import 'package:immich_mobile/domain/models/config/backup_config.dart';
 import 'package:immich_mobile/domain/models/user.model.dart';
 import 'package:immich_mobile/domain/utils/background_sync.dart';
-import 'package:immich_mobile/pages/backup/drift_backup.page.dart';
+import 'package:immich_mobile/pages/backup/backup.page.dart';
 import 'package:immich_mobile/providers/background_sync.provider.dart';
+import 'package:immich_mobile/providers/backup/backup.provider.dart';
 import 'package:immich_mobile/providers/backup/backup_album.provider.dart';
-import 'package:immich_mobile/providers/backup/drift_backup.provider.dart';
 import 'package:immich_mobile/providers/infrastructure/settings.provider.dart';
 import 'package:immich_mobile/providers/permission.provider.dart';
 import 'package:immich_mobile/providers/sync_status.provider.dart';
@@ -34,11 +34,11 @@ class _Albums extends StateNotifier<List<LocalAlbum>> implements BackupAlbumNoti
   dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError();
 }
 
-class _Backup extends StateNotifier<DriftBackupState> implements DriftBackupNotifier {
+class _Backup extends StateNotifier<BackupState> implements BackupNotifier {
   int starts = 0;
   _Backup()
     : super(
-        const DriftBackupState(
+        const BackupState(
           totalCount: 87204,
           backupCount: 41415,
           remainderCount: 45789,
@@ -102,7 +102,7 @@ void main() {
       overrides: [
         currentUserProvider.overrideWith((_) => _User()),
         backupAlbumProvider.overrideWith((_) => _Albums()),
-        driftBackupProvider.overrideWith((_) => backup),
+        backupProvider.overrideWith((_) => backup),
         appConfigProvider.overrideWithValue(const AppConfig(backup: BackupConfig(enabled: true))),
         notificationPermissionProvider.overrideWith((_) => _Permission()),
         batteryOptimizationProvider.overrideWith(_Battery.new),
@@ -136,7 +136,7 @@ void main() {
               locale: context.locale,
               supportedLocales: context.supportedLocales,
               localizationsDelegates: context.localizationDelegates,
-              home: const DriftBackupPage(),
+              home: const BackupPage(),
             ),
           ),
         ),
