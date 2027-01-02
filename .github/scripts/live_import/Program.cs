@@ -123,7 +123,11 @@ try
   var album = await http.GetFromJsonAsync<JsonElement>("api/albums/" + albums[0].GetProperty("id").GetString());
   Check(album.GetProperty("assetCount").GetInt32()==9,"All nine in the private album");
   var observed = new HashSet<string>();
-  foreach(var item in album.GetProperty("assets").EnumerateArray())
+  using var search = await http.PostAsJsonAsync("api/search/metadata", new {size=20,withExif=true});
+  search.EnsureSuccessStatusCode();
+  var assets = (await search.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("assets").GetProperty("items");
+  Check(assets.GetArrayLength()==9,"No additional media in the account");
+  foreach (var item in assets.EnumerateArray())
   {
     var id = item.GetProperty("id").GetString();
     var copy=await http.GetByteArrayAsync("api/assets/"+id+"/original");
