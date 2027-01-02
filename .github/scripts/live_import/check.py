@@ -213,7 +213,7 @@ def main():
             expected = re.findall(r"^TAKEOUT_DIGEST ([0-9A-F]{64})$", result.stdout, re.MULTILINE)
             verify_sidecars(compose, directory, environment, expected, 9)
             if options.device:
-                assert os.getenv("GITHUB_REF")=="refs/heads/qa/photos-takeout-video-os15"
+                assert os.getenv("GITHUB_REF")=="refs/heads/qa/photos-takeout-video-os15-cpu"
                 assert environment["INHOUSE_ISOLATED_IMPORT"]=="1"
                 from device import exercise
                 query = "select count(*), count(thumbhash) from asset"

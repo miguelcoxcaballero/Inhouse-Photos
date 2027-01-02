@@ -6,7 +6,7 @@ export ANDROID_SERIAL=emulator-5554
 output="$RUNNER_TEMP/gallery"
 mkdir -p "$output"
 "$ANDROID_HOME/emulator/emulator" -avd photos-test -no-snapshot -no-audio -no-window -no-boot-anim \
-  -port 5554 -cores 2 -memory 3072 -gpu swiftshader -camera-back none -camera-front none \
+  -port 5554 -cores 2 -memory 3072 -gpu swangle -feature -HardwareVideoDecoder -feature -Vulkan -camera-back none -camera-front none \
   >"$RUNNER_TEMP/device-boot.log" 2>&1 &
 device_pid=$!
 trap 'adb -s "$ANDROID_SERIAL" emu kill >/dev/null 2>&1 || true' EXIT
