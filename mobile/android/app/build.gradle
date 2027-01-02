@@ -40,6 +40,7 @@ android {
     applicationId "com.inhousesoftware.photos"
     minSdk = 26
     targetSdk = flutter.targetSdkVersion
+    buildConfigField "boolean", "QA_BASELINE", project.findProperty("qaBaseline") ?: "false"
     versionCode flutter.versionCode
     versionName flutter.versionName
   }

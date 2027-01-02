@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:drift/drift.dart';
+import 'package:drift/isolate.dart' show DriftRemoteException;
 // ignore: implementation_imports, invalid_use_of_internal_member
 import 'package:drift/src/runtime/executor/stream_queries.dart' show StreamQueryStore;
 import 'package:drift_sqlite_async/drift_sqlite_async.dart';
@@ -183,16 +184,67 @@ class Drift extends $Drift {
   @override
   int get schemaVersion => 34;
 
+  // SQLite can refuse a contended BEGIN or WAL setup immediately even with
+  // a busy timeout. Retry only while waiting for the writer, never after a
+  // migration has started or for a different error.
+  Future<void> _waitForWriter(Future<void> Function() acquire, {bool Function()? started}) async {
+    final elapsed = Stopwatch()..start();
+    for (var attempt = 0; ; attempt++) {
+      try {
+        await acquire();
+        return;
+      } catch (error) {
+        final cause = error is DriftRemoteException ? error.remoteCause : error;
+        if (cause is! SqliteException ||
+            cause.resultCode != SqlError.SQLITE_BUSY ||
+            started?.call() == true ||
+            attempt >= 7 ||
+            elapsed.elapsed.inSeconds >= 30) {
+          rethrow;
+        }
+        await Future<void>.delayed(Duration(milliseconds: 25 << attempt));
+      }
+    }
+  }
+
+  // A background backup and the gallery can read the old version together.
+  // Read it again after acquiring the write lock and publish the version in
+  // the same transaction as the schema. Drift also sets it after onUpgrade.
+  Future<void> _migrateOnce(int to, Future<void> Function(int current) apply) async {
+    var entered = false;
+    await _waitForWriter(
+      () => transaction(() async {
+        entered = true;
+        final current = (await customSelect('PRAGMA user_version').getSingle()).read<int>('user_version');
+        if (current == to) {
+          return;
+        }
+        if (current > to) {
+          throw StateError('Cannot downgrade the library from $current to $to');
+        }
+        await apply(current);
+        await customStatement('PRAGMA user_version = $to');
+      }),
+      started: () => entered,
+    );
+  }
+
   @override
   MigrationStrategy get migration => MigrationStrategy(
+    onCreate: (m) => _migrateOnce(schemaVersion, (current) async {
+      if (current != 0) {
+        throw StateError('Unexpected initialized library at version $current');
+      }
+      await m.createAll();
+    }),
     onUpgrade: (m, from, to) async {
       // Run migration steps without foreign keys and re-enable them later
       await customStatement('PRAGMA foreign_keys = OFF');
 
       try {
-        await transaction(
-          () => m.runMigrationSteps(
-            from: from,
+        await _migrateOnce(to, (current) async {
+          await m.runMigrationSteps(
+            from: current,
             to: to,
             steps: migrationSteps(
               from1To2: (m, v2) async {
@@ -408,8 +460,8 @@ class Drift extends $Drift {
                 await m.createIndex(v34.idxLocalAssetMissingThumbHash);
               },
             ),
-          ),
-        );
+          );
+        });
 
         if (kDebugMode) {
           // Fail if the migration broke foreign keys
@@ -425,8 +477,8 @@ class Drift extends $Drift {
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');
       await customStatement('PRAGMA synchronous = NORMAL');
-      await customStatement('PRAGMA journal_mode = WAL');
       await customStatement('PRAGMA busy_timeout = 30000'); // 30s
+      await _waitForWriter(() => customStatement('PRAGMA journal_mode = WAL'));
       await customStatement('PRAGMA cache_size = -32000'); // 32MB
       await customStatement('PRAGMA temp_store = MEMORY');
     },

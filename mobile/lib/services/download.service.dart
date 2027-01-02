@@ -31,15 +31,22 @@ class DownloadService {
     _downloadRepository.onTaskProgress = _onTaskProgressCallback;
     _downloadRepository.onLivePhotoRecordComplete = _onLivePhotoRecordComplete;
 
-    unawaited(_savePreviouslyCompletedLivePhotos());
+    // Looking up a group reads the entire task history. Only platforms
+    // downloading image/video pairs can have unfinished pairs to recover.
+    if (_downloadRepository.usesPairedLivePhotos) {
+      unawaited(_savePreviouslyCompletedLivePhotos());
+    }
   }
 
   Future<void> _savePreviouslyCompletedLivePhotos() async {
-    // Specifically fetch Live Photo video components only, as to not double fetch assets
-    final records = await _downloadRepository.getLiveVideoTasks();
-    final completedIds = records.map((record) => LivePhotosMetadata.fromJson(record.task.metaData).id).toSet();
-    for (final id in completedIds) {
-      await _saveLivePhotos(id);
+    try {
+      final records = await _downloadRepository.getLiveVideoTasks();
+      final completedIds = records.map((record) => LivePhotosMetadata.fromJson(record.task.metaData).id).toSet();
+      for (final id in completedIds) {
+        await _saveLivePhotos(id);
+      }
+    } catch (error, stack) {
+      _log.warning('Could not restore completed Live Photo downloads', error, stack);
     }
   }
 
