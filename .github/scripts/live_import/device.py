@@ -239,7 +239,7 @@ def stock_player(directory):
 
 def exercise(port, password, directory):
     assert os.getenv('GITHUB_ACTIONS') == 'true' and os.getenv('ANDROID_SERIAL') == 'emulator-5554'
-    assert os.getenv('GITHUB_REF') == 'refs/heads/qa/photos-takeout-video'
+    assert os.getenv('GITHUB_REF') == 'refs/heads/qa/photos-takeout-video-os15'
     assert shell('getprop', 'ro.kernel.qemu') == '1' and re.fullmatch(r'\d+', port)
     samples=subprocess.check_output(["ffmpeg","-v","error","-nostdin","-i",str(directory/"playback.mp4"),
                                      "-vf","fps=1/6,scale=1:1","-pix_fmt","rgb24","-f","rawvideo","-"],timeout=30)
