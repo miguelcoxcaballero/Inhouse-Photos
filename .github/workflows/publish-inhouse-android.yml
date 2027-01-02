@@ -60,20 +60,13 @@ jobs:
           packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
 
       - name: Install pinned Flutter
-        run: |
-          git clone --depth 1 --branch 3.44.8 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
-          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
-          "$RUNNER_TEMP/flutter/bin/flutter" --version
+        run: bash .github/scripts/prepare_android_build.sh install
 
       - name: Clean build inputs and generate Dart code
-        working-directory: mobile
         run: |
           git diff --exit-code
-          flutter clean
-          flutter pub get --enforce-lockfile
-          dart run build_runner build --delete-conflicting-outputs
-          dart run easy_localization:generate -S ../i18n
-          dart run bin/generate_keys.dart
+          (cd mobile && flutter clean)
+          bash .github/scripts/prepare_android_build.sh generate
 
       - name: Test Android publication and upload/authentication regressions
         run: |
