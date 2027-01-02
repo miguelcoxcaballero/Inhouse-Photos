@@ -193,14 +193,12 @@ class _PeopleCollection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        _CollectionHeading(
-          title: 'people'.t(context: context),
-          onViewAll: () => context.pushRoute(const PeopleCollectionRoute()),
-        ),
-        const CollectionPeopleRow(showNames: true),
-      ],
+    return CollectionPeopleRow(
+      showNames: true,
+      header: _CollectionHeading(
+        title: 'people'.t(context: context),
+        onViewAll: () => context.pushRoute(const PeopleCollectionRoute()),
+      ),
     );
   }
 }
@@ -221,11 +219,7 @@ class _CollectionShortcuts extends ConsumerWidget {
         label: 'recently_added',
         onTap: () => context.pushRoute(const RecentlyAddedRoute()),
       ),
-      (
-        icon: Icons.play_circle_outline_rounded,
-        label: 'videos',
-        onTap: () => context.pushRoute(const VideoRoute()),
-      ),
+      (icon: Icons.play_circle_outline_rounded, label: 'videos', onTap: () => context.pushRoute(const VideoRoute())),
       (icon: Icons.inventory_2_outlined, label: 'archived', onTap: () => context.pushRoute(const ArchiveRoute())),
       (
         icon: Icons.lock_outline_rounded,

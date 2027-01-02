@@ -15,7 +15,10 @@ import 'package:immich_mobile/domain/models/album/local_album.model.dart';
 import 'package:immich_mobile/domain/models/asset/base_asset.model.dart';
 import 'package:immich_mobile/domain/models/timeline.model.dart';
 import 'package:immich_mobile/infrastructure/repositories/local_asset.repository.dart';
+import 'package:immich_mobile/infrastructure/repositories/remote_album.repository.dart';
 import 'package:immich_mobile/infrastructure/repositories/remote_asset.repository.dart';
+import 'package:immich_mobile/infrastructure/repositories/trashed_local_asset.repository.dart';
+import 'package:immich_mobile/utils/option.dart';
 
 void main() {
   late Drift db;
@@ -362,6 +365,129 @@ void main() {
     expect(remoteBuckets.single.assetCount, 1);
     expect(remoteBuckets.single.remoteAssetCount, 1);
     await queue.cancel();
+  });
+
+  Future<LocalAsset> seedAsset() async {
+    const userId = 'completed-upload-user';
+    const localId = 'completed-upload-local';
+    const checksum = 'completed-upload-checksum';
+    final capturedAt = DateTime.utc(2024, 2, 3, 14);
+
+    await db
+        .into(db.userEntity)
+        .insert(UserEntityCompanion.insert(id: userId, email: 'upload@test.dev', name: 'Upload'));
+    await db
+        .into(db.localAlbumEntity)
+        .insert(
+          LocalAlbumEntityCompanion.insert(
+            id: 'completed-camera',
+            name: 'Camera',
+            backupSelection: BackupSelection.selected,
+          ),
+        );
+    await db
+        .into(db.localAssetEntity)
+        .insert(
+          LocalAssetEntityCompanion.insert(
+            id: localId,
+            name: 'completed.jpg',
+            type: AssetType.image,
+            checksum: const Value(checksum),
+            createdAt: Value(capturedAt),
+            localDateTime: Value(capturedAt),
+          ),
+        );
+    await db
+        .into(db.localAlbumAssetEntity)
+        .insert(LocalAlbumAssetEntityCompanion.insert(albumId: 'completed-camera', assetId: localId));
+
+    return (await LocalAssetRepository(db).getById(localId))!;
+  }
+
+  test('album upload keeps the timeline sort key before the next sync', () async {
+    final asset = await seedAsset();
+    await RemoteAlbumRepository(
+      db,
+    ).upsertRemoteAssetStub(remoteId: 'stub', ownerId: 'completed-upload-user', source: asset);
+    final rows = await db.mergedAssetDrift
+        .mergedAsset(userIds: ['completed-upload-user'], limit: (_) => Limit(10, 0))
+        .get();
+    expect(rows.single.remoteId, 'stub');
+    expect(rows.single.timelineAt, isA<DateTime>());
+    expect(rows.single.timelineAt!.hour, asset.createdAt.toLocal().hour);
+  });
+
+  test('restoring from trash keeps the captured photo in the timeline', () async {
+    final asset = await seedAsset();
+    final trash = TrashedLocalAssetRepository(db);
+    await trash.trashLocalAsset({
+      'completed-camera': [asset],
+    });
+    expect(await db.select(db.localAssetEntity).get(), isEmpty);
+    await trash.applyRestoredAssets([asset.id]);
+    final row = await db.select(db.localAssetEntity).getSingle();
+    expect(row.id, asset.id);
+    expect(row.localDateTime, isA<DateTime>());
+    expect(row.localDateTime!.hour, asset.createdAt.toLocal().hour);
+  });
+
+  test('an edited timestamp crosses day boundaries using the chosen offset', () async {
+    final asset = await seedAsset();
+    await RemoteAlbumRepository(
+      db,
+    ).upsertRemoteAssetStub(remoteId: 'stub', ownerId: 'completed-upload-user', source: asset);
+    final repo = RemoteAssetRepository(db);
+    final stamp = DateTime.utc(2024, 2, 29, 19, 30);
+    await repo.updateDateTime(['stub'], stamp, timeZone: 'UTC+05:30');
+    final items = await db.select(db.remoteAssetEntity).getSingle();
+    expect(items.createdAt, stamp);
+    expect(items.localDateTime, DateTime.utc(2024, 3, 1, 1));
+    await repo.updateDateTime(['stub'], DateTime.utc(2024, 3, 1, 2), timeZone: 'UTC-05:30');
+    final buckets = await db.mergedAssetDrift
+        .mergedBucket(groupBy: GroupAssetsBy.day.index, userIds: ['completed-upload-user'])
+        .get();
+    expect(buckets.single.bucketDate, '2024-02-29');
+  });
+
+  test('editing in the asset menu moves both the photo and the day header', () async {
+    final asset = await seedAsset();
+    await RemoteAlbumRepository(
+      db,
+    ).upsertRemoteAssetStub(remoteId: 'stub', ownerId: 'completed-upload-user', source: asset);
+    final repo = RemoteAssetRepository(db);
+    final stamp = DateTime.utc(2024, 2, 29, 19, 30);
+    await repo.updateAssets(['stub'], createdAt: Some(stamp), timeZone: 'UTC+05:30');
+    await repo.updateAssets(['stub'], isFavorite: const Some(true));
+    final row = await db.select(db.remoteAssetEntity).getSingle();
+    expect(row.createdAt, stamp);
+    expect(row.isFavorite, isTrue);
+    expect(row.localDateTime, DateTime.utc(2024, 3, 1, 1));
+
+    await repo.updateAssets(['stub'], createdAt: Some(DateTime.utc(2024, 3, 1, 2)), timeZone: 'UTC-05:30');
+    final buckets = await db.mergedAssetDrift
+        .mergedBucket(groupBy: GroupAssetsBy.day.index, userIds: ['completed-upload-user'])
+        .get();
+    expect(buckets.single.bucketDate, '2024-02-29');
+  });
+
+  test('repairs missing timeline dates without overwriting existing ones', () async {
+    final asset = await seedAsset();
+    await RemoteAlbumRepository(
+      db,
+    ).upsertRemoteAssetStub(remoteId: 'stub', ownerId: 'completed-upload-user', source: asset);
+    await db.customStatement("UPDATE local_asset_entity SET local_date_time=NULL");
+    await db.customStatement("UPDATE remote_asset_entity SET local_date_time='2021-08-03T02:05:00.000Z'");
+    await db.repairTimelineClocks();
+    final r = await db.select(db.remoteAssetEntity).getSingle();
+    expect(r.localDateTime, DateTime.utc(2021, 8, 3, 2, 5));
+    final l = await db.select(db.localAssetEntity).getSingle();
+    expect(l.localDateTime, isA<DateTime>());
+    expect(l.localDateTime!.hour, asset.createdAt.toLocal().hour);
+    await db.customStatement("UPDATE remote_asset_entity SET local_date_time=NULL");
+    await db.repairTimelineClocks();
+    final restored = await db.select(db.remoteAssetEntity).getSingle();
+    expect(restored.localDateTime!.hour, asset.createdAt.toLocal().hour);
+    expect(restored.createdAt, r.createdAt);
   });
 
   test('completed upload immediately replaces its local tile without a refresh', () async {

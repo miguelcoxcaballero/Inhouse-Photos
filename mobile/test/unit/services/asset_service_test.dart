@@ -108,7 +108,9 @@ void main() {
       await sut.update(ids, dateTime: const .some(picked));
 
       verify(() => apiRepository.update(ids, dateTimeOriginal: const .some(picked))).called(1);
-      verify(() => remoteRepository.updateAssets(ids, createdAt: .some(DateTime.parse(picked)))).called(1);
+      verify(
+        () => remoteRepository.updateAssets(ids, createdAt: .some(DateTime.parse(picked)), timeZone: 'UTC+06:00'),
+      ).called(1);
       verify(
         () => exifRepository.updateExif(
           ids,
@@ -122,7 +124,9 @@ void main() {
       const picked = '2026-01-05T08:00:00.000-05:30';
       await sut.update(ids, dateTime: const .some(picked));
 
-      verify(() => remoteRepository.updateAssets(ids, createdAt: .some(DateTime.parse(picked)))).called(1);
+      verify(
+        () => remoteRepository.updateAssets(ids, createdAt: .some(DateTime.parse(picked)), timeZone: 'UTC-05:30'),
+      ).called(1);
       verify(
         () => exifRepository.updateExif(
           ids,

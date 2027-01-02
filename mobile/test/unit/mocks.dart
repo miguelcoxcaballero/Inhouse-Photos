@@ -255,8 +255,7 @@ extension type const LocalAlbumRepositoryStub(MockLocalAlbumRepository repo) imp
       () => repo.getAssetsToHash(any());
 }
 
-extension type const LocalAssetRepositoryStub(MockLocalAssetRepository repo)
-    implements Stub<MockLocalAssetRepository> {
+extension type const LocalAssetRepositoryStub(MockLocalAssetRepository repo) implements Stub<MockLocalAssetRepository> {
   Future<void> Function() get reconcileHashesFromCloudId =>
       () => repo.reconcileHashesFromCloudId();
 
@@ -281,6 +280,7 @@ extension type const RemoteAssetRepositoryStub(MockRemoteAssetRepository repo)
         isFavorite: any(named: 'isFavorite'),
         visibility: any(named: 'visibility'),
         createdAt: any(named: 'createdAt'),
+        timeZone: any(named: 'timeZone'),
       );
 }
 
