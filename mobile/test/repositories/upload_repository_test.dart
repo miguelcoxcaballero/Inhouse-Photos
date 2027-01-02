@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:immich_mobile/repositories/lan_upload_route.dart';
 import 'package:immich_mobile/repositories/upload.repository.dart';
+import 'package:logging/logging.dart';
 
 class _Resolver extends LanUploadRouteResolver {
   List<LanUploadRoute> routes = [];
@@ -72,6 +73,8 @@ void main() {
   late _Client lanClient;
   late _Client usbClient;
   late UploadRepository repository;
+  late String endpoint;
+  late String token;
   final changes = <LanUploadRoute?>[];
   final lan = LanUploadRoute(origin: origin, address: InternetAddress('192.168.1.3'), port: 443);
   final usb = LanUploadRoute(
@@ -96,6 +99,8 @@ void main() {
     temp = await Directory.systemTemp.createTemp('inhouse-upload-test-');
     photo = await File('${temp.path}/photo.jpg').writeAsBytes(List.filled(4096, 1));
     resolver = _Resolver();
+    endpoint = '${origin}api';
+    token = 'test-token';
     publicClient = _Client((_) async => _success());
     lanClient = _Client((_) async => _success());
     usbClient = _Client((_) async => _success());
@@ -104,8 +109,8 @@ void main() {
       routeResolver: resolver,
       publicClient: publicClient,
       localClientFactory: (route) => route.isUsb ? usbClient : lanClient,
-      endpoint: () => '${origin}api',
-      accessToken: () => 'test-token',
+      endpoint: () => endpoint,
+      accessToken: () => token,
       onRouteChanged: changes.add,
       registerBackgroundCallbacks: false,
       routeProbeInterval: const Duration(milliseconds: 30),
@@ -302,5 +307,82 @@ void main() {
     expect((await result).isCancelled, isTrue);
     expect(lanClient.sends, 0);
     expect(publicClient.sends, 0);
+  });
+  test('an account change while checking network policy stops the upload', () async {
+    final result = await upload(
+      allowPublic: () async {
+        token = 'another-user';
+        return true;
+      },
+    );
+    expect(result.isCancelled, isTrue);
+    expect(publicClient.sends, 0);
+  });
+
+  test('an old PC route is never reused for a different endpoint', () async {
+    resolver.routes = [usb];
+    await repository.prepareLocalRoute(isUnmetered: false);
+    endpoint = 'https://other.example.com/api';
+    await upload(allowPublic: () async => false);
+    expect(usbClient.sends, 0);
+    expect(publicClient.sends, 0);
+  });
+
+  test('switching servers after USB failure prevents a LAN or public resend', () async {
+    resolver.routes = [usb, lan];
+    usbClient = _Client((request) async {
+      endpoint = 'https://other.example.com/api';
+      throw http.ClientException('cable disconnected');
+    });
+    await repository.prepareLocalRoute(isUnmetered: false);
+    final result = await upload();
+    expect(result.isCancelled, isTrue);
+    expect(usbClient.sends, 1);
+    expect(lanClient.sends, 0);
+    expect(publicClient.sends, 0);
+  });
+
+  test('a cancelled request during a policy check is never sent', () async {
+    final cancellation = Completer<void>();
+    final result = await upload(
+      cancelToken: cancellation,
+      allowPublic: () async {
+        cancellation.complete();
+        return true;
+      },
+    );
+    expect(result.isCancelled, isTrue);
+    expect(publicClient.sends, 0);
+  });
+
+  test('a late successful receipt is ignored after an account switch', () async {
+    resolver.routes = [usb];
+    usbClient = _Client((request) async {
+      token = 'another-user';
+      return _success();
+    });
+    await repository.prepareLocalRoute(isUnmetered: false);
+    final result = await upload();
+    expect(result.isCancelled, isTrue);
+    expect(result.remoteAssetId, isNull);
+    expect(publicClient.sends, 0);
+  });
+
+  test('transport errors stay out of public log messages', () async {
+    resolver.routes = [usb, lan];
+    final error = http.ClientException('Failed to connect to /203.0.113.9:2283');
+    final level = Logger.root.level;
+    addTearDown(() => Logger.root.level = level);
+    Logger.root.level = Level.ALL;
+    final records = <LogRecord>[];
+    final listener = repository.logger.onRecord.listen(records.add);
+    addTearDown(listener.cancel);
+    usbClient = _Client((request) async => throw error);
+    await repository.prepareLocalRoute(isUnmetered: false);
+    expect((await upload()).isSuccess, isTrue);
+    expect(records.any((record) => identical(record.error, error)), isTrue);
+    expect(records.any((record) => record.message.contains('203.0.113.9')), isFalse);
+    expect(usbClient.sends, 1);
+    expect(lanClient.sends, 1);
   });
 }
