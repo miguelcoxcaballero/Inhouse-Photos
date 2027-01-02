@@ -244,13 +244,30 @@ def diagnostics():
 
 def exercise(port, password, directory, rows):
     assert os.getenv('GITHUB_ACTIONS') == 'true' and os.getenv('ANDROID_SERIAL') == 'emulator-5554'
-    assert os.getenv('GITHUB_REF') == 'refs/heads/qa/photos-backup-device'
+    assert os.getenv('GITHUB_REF') == 'refs/heads/qa/photos-backup-wifi'
     assert shell('getprop', 'ro.kernel.qemu') == '1' and re.fullmatch(r'\d+', port)
     network_status("Initial")
     shell("svc","wifi","enable")
     shell("svc","data","disable")
-    time.sleep(2)
-    network_status("WiFi only")
+    # Only use the default network inside the newly created virtual device.
+    try:
+        shell("cmd","wifi","start-scan")
+        time.sleep(3)
+        seen = "AndroidWifi" in shell("cmd","wifi","list-scan-results")
+        record("Virtual AndroidWifi in scan="+str(seen))
+        if seen:
+            shell("cmd","wifi","connect-network","AndroidWifi","open")
+    except subprocess.SubprocessError:
+        record("AndroidWifi manual connection unavailable")
+    for _ in range(6):
+        time.sleep(2)
+        wifi=shell("cmd","wifi","status")
+        if "AndroidWifi" in wifi:break
+    record("AndroidWifi connected="+str("AndroidWifi" in wifi))
+    if not network_status("WiFi only"):
+        shell("svc","data","enable")
+        time.sleep(3)
+        network_status("Emulated cellular reopened")
     expected=dict(add_photo(directory,index,"Verano") for index in (0,1))
     add_photo(directory,2,"Personal")
     assert rows()==([],[])
@@ -307,9 +324,7 @@ def exercise(port, password, directory, rows):
                 if _ in (4,20):
                     labels_for("backup-wait-"+str(number))
                     unmetered=diagnostics()
-                    if _==4 and not unmetered and number==2:
-                        shell("svc","data","enable")
-                        time.sleep(3)
+                    if _==4 and number==2 and not unmetered:
                         nodes=labels_for("settings-before")
                         settings=next((x for x in nodes if "opciones de copia" in label(x)),None)
                         if settings:
@@ -318,10 +333,22 @@ def exercise(port, password, directory, rows):
                                 nodes=labels_for("settings-"+str(page))
                                 mobile=next((x for x in nodes if "datos móviles" in label(x) and "fotos" in label(x)),None)
                                 if mobile:
-                                    tap(mobile)
-                                    record("Allowed backing up photos over the emulated mobile network")
+                                    def center(item):
+                                        x1,y1,x2,y2=map(int,re.findall(r"\d+",item["bounds"]))
+                                        return ((x1+x2)//2,(y1+y2)//2)
+                                    mx,my=center(mobile)
+                                    switches=[item for item in nodes if item.get("checkable")=="true"
+                                            and abs(center(item)[1]-my)<145]
+                                    if switches:
+                                        switch=min(switches,key=lambda n:abs(center(n)[1]-my))
+                                        if switch.get("checked")=="false":
+                                            tap(switch)
+                                    else:
+                                        shell("input","tap","954",str(my))
+                                    labels_for("settings-photo-enabled")
+                                    record("Selected the photo-only mobile data switch on the virtual device")
                                     break
-                                shell("input","swipe","500","1732","500","558","580")
+                                shell("input","swipe","500","1732","500","658","580")
                             shell("input","keyevent","4")
                             time.sleep(3)
                 if _==22:
