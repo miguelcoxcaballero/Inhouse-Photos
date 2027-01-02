@@ -128,6 +128,59 @@ void main() {
     await db.close();
   });
 
+  for (final api in [1, 2]) {
+    test('V$api missing capture times never replace an existing day with the upload date', () async {
+      await sut.updateUsersV1([_createUser()]);
+      final captured = DateTime(2020, 3, 5, 23, 12, 49, 321);
+      final uploaded = DateTime(2026, 9, 2, 14, 30);
+      Future<void> syncRow(String id, DateTime? taken) async {
+        if (api == 1) {
+          await sut.updateAssetsV1([
+            _createAsset(id: id, checksum: id, fileName: '$id.jpg')
+              ..fileCreatedAt = taken
+              ..localDateTime = null
+              ..createdAt = id == 'unknown' ? null : uploaded,
+          ]);
+        } else {
+          await sut.updateAssetsV2([
+            _createAssetV2(id: id, checksum: id, fileName: '$id.jpg')
+              ..fileCreatedAt = taken
+              ..localDateTime = null
+              ..createdAt = id == 'unknown' ? null : uploaded,
+          ]);
+        }
+      }
+
+      await syncRow('kept', captured);
+      await syncRow('kept', null);
+      await syncRow('new', null);
+      await syncRow('unknown', null);
+      final all = await db.remoteAssetEntity.select().get();
+      expect(all, hasLength(3));
+      final kept = all.singleWhere((value) => value.id == 'kept');
+      expect(kept.createdAt.toLocal(), captured);
+      expect(kept.localDateTime, DateTime.utc(2020, 3, 5, 23, 12, 49, 321));
+      final fresh = all.singleWhere((value) => value.id == 'new');
+      expect(fresh.createdAt.toLocal(), uploaded);
+      final unknown = all.singleWhere((value) => value.id == 'unknown');
+      final fallback = unknown.createdAt.toLocal();
+      expect(
+        unknown.localDateTime,
+        DateTime.utc(fallback.year, fallback.month, fallback.day, fallback.hour, fallback.minute, fallback.second),
+      );
+      final local = fresh.createdAt.toLocal();
+      expect(
+        fresh.localDateTime,
+        DateTime.utc(local.year, local.month, local.day, local.hour, local.minute, local.second, local.millisecond),
+      );
+      // The ordering key must keep the same UTC representation as the normal write path.
+      final raw = await db
+          .customSelect("SELECT local_date_time AS value FROM remote_asset_entity WHERE id = 'kept'")
+          .getSingle();
+      expect(raw.read<String>('value'), '2020-03-05T23:12:49.321Z');
+    });
+  }
+
   group('SyncStreamRepository - Dimension swapping based on orientation', () {
     test('swaps dimensions for asset with rotated orientation', () async {
       final flippedOrientations = ['5', '6', '7', '8', '90', '-90'];

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:drift/drift.dart';
+import 'package:drift/isolate.dart' show DriftRemoteException;
 // ignore: implementation_imports, invalid_use_of_internal_member
 import 'package:drift/src/runtime/executor/stream_queries.dart' show StreamQueryStore;
 import 'package:drift_sqlite_async/drift_sqlite_async.dart';
@@ -159,6 +160,14 @@ class Drift extends $Drift {
     }
   }
 
+  /// Pre-existing album placeholders and items restored from the trash can
+  /// lack a sort key even though they have a capture time. Repair only gaps,
+  /// keeping any local time that a sync has already supplied.
+  Future<void> repairTimelineClocks() async {
+    await _backfillLocalDateTimes(this);
+    await _backfillLocalDateTimes(this, table: 'remote_asset_entity');
+  }
+
   /// Fills `local_date_time` for rows that predate it.
   ///
   /// The timeline orders on this column directly so that its indexes apply, so
@@ -213,7 +222,7 @@ class Drift extends $Drift {
       }
 
       await database.customStatement(
-        'UPDATE $table SET local_date_time = CASE id$cases END WHERE id IN ($ids)',
+        'UPDATE $table SET local_date_time = CASE id$cases END WHERE id IN ($ids) AND local_date_time IS NULL',
         arguments,
       );
       lastId = rows.last.read<String>('id');
@@ -223,20 +232,65 @@ class Drift extends $Drift {
   @override
   int get schemaVersion => 35;
 
+  // SQLite can refuse a contended BEGIN or WAL setup immediately even with
+  // a busy timeout. Retry only while waiting for the writer, never after a
+  // migration has started or for a different error.
+  Future<void> _waitForWriter(Future<void> Function() acquire, {bool Function()? started}) async {
+    final elapsed = Stopwatch()..start();
+    for (var attempt = 0; ; attempt++) {
+      try {
+        await acquire();
+        return;
+      } catch (error) {
+        final cause = error is DriftRemoteException ? error.remoteCause : error;
+        if (cause is! SqliteException ||
+            cause.resultCode != SqlError.SQLITE_BUSY ||
+            started?.call() == true ||
+            attempt >= 7 ||
+            elapsed.elapsed.inSeconds >= 30) {
+          rethrow;
+        }
+        await Future<void>.delayed(Duration(milliseconds: 25 << attempt));
+      }
+    }
+  }
+
+  // A background backup and the gallery can read the old version together.
+  // Read it again after acquiring the write lock and publish the version in
+  // the same transaction as the schema. Drift also sets it after onUpgrade.
+  Future<void> _migrateOnce(int to, Future<void> Function(int current) apply) async {
+    var entered = false;
+    await _waitForWriter(
+      () => transaction(() async {
+        entered = true;
+        final current = (await customSelect('PRAGMA user_version').getSingle()).read<int>('user_version');
+        if (current == to) {
+          return;
+        }
+        if (current > to) {
+          throw StateError('Cannot downgrade the library from $current to $to');
+        }
+        await apply(current);
+        await customStatement('PRAGMA user_version = $to');
+      }),
+      started: () => entered,
+    );
+  }
+
   @override
   MigrationStrategy get migration => MigrationStrategy(
+    onCreate: (m) => _migrateOnce(schemaVersion, (current) async {
+      if (current != 0) {
+        throw StateError('Unexpected initialized library at version $current');
+      }
+      await m.createAll();
+    }),
     onUpgrade: (m, from, to) async {
       // Run migration steps without foreign keys and re-enable them later
       await customStatement('PRAGMA foreign_keys = OFF');
 
       try {
-        await transaction(() async {
-          // Re-read the current version inside the transaction to avoid race between different connections.
-          final current = (await customSelect('PRAGMA user_version').getSingle()).read<int>('user_version');
-          if (current >= to) {
-            return;
-          }
-
+        await _migrateOnce(to, (current) async {
           // Immich and Inhouse both shipped schemas 32–34. Only upstream
           // has previous_checksum, and only Inhouse has local_date_time.
           // Replay the three additive Inhouse steps over an upstream database.
@@ -476,11 +530,6 @@ class Drift extends $Drift {
               },
             ),
           );
-
-          // This prevents a drift between the current connection and other connections in the pool,
-          // which is waiting for the transaction to finish. Drift updates this outside of the transaction,
-          // so doing it inside the transaction ensures that all connections are in sync.
-          await customStatement('PRAGMA user_version = $to');
         });
 
         if (kDebugMode) {
@@ -497,8 +546,8 @@ class Drift extends $Drift {
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');
       await customStatement('PRAGMA synchronous = NORMAL');
-      await customStatement('PRAGMA journal_mode = WAL');
       await customStatement('PRAGMA busy_timeout = 30000'); // 30s
+      await _waitForWriter(() => customStatement('PRAGMA journal_mode = WAL'));
       await customStatement('PRAGMA cache_size = -32000'); // 32MB
       await customStatement('PRAGMA temp_store = MEMORY');
     },

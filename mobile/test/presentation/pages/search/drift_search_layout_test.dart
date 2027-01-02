@@ -16,6 +16,11 @@ import '../../../widget_tester_extensions.dart';
 
 class _ServerService extends Mock implements ServerInfoService {}
 
+class _DelayedFeatures extends ServerInfoNotifier {
+  _DelayedFeatures() : super(_ServerService());
+  void connected() => state = state.copyWith(serverFeatures: state.serverFeatures.copyWith(smartSearch: true));
+}
+
 class _SearchService extends Mock implements SearchService {
   final requests = <SearchFilter>[];
 
@@ -37,20 +42,29 @@ void main() {
     await EasyLocalization.ensureInitialized();
   });
 
-  Future<void> pumpSearch(WidgetTester tester, _SearchService service) async {
+  Future<void> pumpSearch(WidgetTester tester, _SearchService service, {_DelayedFeatures? features}) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(412, 915);
     addTearDown(tester.view.reset);
     await tester.pumpConsumerWidget(
       const SearchPage(),
       overrides: [
-        serverInfoProvider.overrideWith((ref) => ServerInfoNotifier(_ServerService())),
+        serverInfoProvider.overrideWith((ref) => features ?? ServerInfoNotifier(_ServerService())),
         app.Store.userMetadata.preferences().overrideWith((ref) => Stream.value(null)),
         app.Store.people.all().overrideWith((ref) => Stream.value([])),
         searchServiceProvider.overrideWithValue(service),
       ],
     );
   }
+
+  testWidgets('empty people list has one shortcut and no placeholder portrait', (tester) async {
+    await pumpSearch(tester, _SearchService());
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.people_outline_rounded), findsOneWidget);
+    expect(find.byKey(const ValueKey('all-people')), findsNothing);
+    expect(find.byType(CircleAvatar), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('bottom search field remains above the keyboard on a phone', (tester) async {
     await pumpSearch(tester, _SearchService());
@@ -64,6 +78,31 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.byType(BackButton), findsOneWidget);
   });
+
+  for (final manual in [false, true]) {
+    testWidgets('late PC features respect the active search mode (manual: $manual)', (tester) async {
+      final service = _SearchService();
+      final features = _DelayedFeatures();
+      await pumpSearch(tester, service, features: features);
+      if (manual) {
+        await tester.tap(find.byIcon(Icons.more_vert_rounded));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byIcon(Icons.text_snippet_outlined));
+        await tester.pumpAndSettle();
+      }
+      features.connected();
+      await tester.pumpAndSettle();
+      final field = find.byKey(const Key('search_text_field'));
+      await tester.enterText(field, '  atardecer  ');
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+      final sent = service.requests.single;
+      expect(sent.filename, isEmpty);
+      expect(sent.description, manual ? 'atardecer' : '');
+      expect(sent.context, manual ? '' : 'atardecer');
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('filename search, clearing and real recent-query replay remain functional', (tester) async {
     final service = _SearchService();

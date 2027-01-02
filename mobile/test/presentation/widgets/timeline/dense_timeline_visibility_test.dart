@@ -16,6 +16,7 @@ import 'package:immich_mobile/providers/infrastructure/settings.provider.dart';
 import 'package:immich_mobile/providers/infrastructure/timeline.provider.dart';
 import 'package:thumbhash/thumbhash.dart' as thumbhash;
 
+import '../../../test_utils/gallery_downloads.dart';
 import '../../../widget_tester_extensions.dart';
 
 String _testThumbHash() {
@@ -89,6 +90,7 @@ void main() {
           bottomSheet: null,
         ),
         overrides: [
+          emptyDownloads(),
           timelineServiceProvider.overrideWithValue(service),
           appConfigProvider.overrideWithValue(const AppConfig(timeline: TimelineConfig(tilesPerRow: 48))),
         ],
@@ -129,6 +131,7 @@ void main() {
           bottomSheet: null,
         ),
         overrides: [
+          emptyDownloads(),
           timelineServiceProvider.overrideWithValue(service),
           appConfigProvider.overrideWithValue(const AppConfig(timeline: TimelineConfig(tilesPerRow: 48))),
         ],
@@ -172,6 +175,7 @@ void main() {
             bottomSheet: null,
           ),
           overrides: [
+            emptyDownloads(),
             timelineServiceProvider.overrideWithValue(service),
             appConfigProvider.overrideWithValue(AppConfig(timeline: TimelineConfig(tilesPerRow: columnCount))),
           ],

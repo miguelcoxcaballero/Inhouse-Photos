@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:drift/drift.dart';
 import 'package:immich_mobile/constants/enums.dart';
 import 'package:immich_mobile/data/db/main/database.dart';
+import 'package:immich_mobile/data/db/main/table/local/asset.dart';
 import 'package:immich_mobile/data/db/main/table/remote/album.drift.dart';
 import 'package:immich_mobile/data/db/main/table/remote/album_asset.drift.dart';
 import 'package:immich_mobile/data/db/main/table/remote/album_user.drift.dart';
@@ -323,6 +324,7 @@ class RemoteAlbumRepository extends DatabaseAccessor<Drift> with $RemoteAlbumRep
             name: Value(source.name),
             type: Value(source.type),
             createdAt: Value(source.createdAt),
+            localDateTime: Value(timelineLocalDateTime(source.createdAt)),
             updatedAt: Value(source.updatedAt),
             width: Value(source.width),
             height: Value(source.height),
