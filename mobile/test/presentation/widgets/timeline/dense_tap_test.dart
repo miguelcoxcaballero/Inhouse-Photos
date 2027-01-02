@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:immich_mobile/domain/models/asset/base_asset.model.dart';
@@ -11,6 +12,7 @@ import 'package:immich_mobile/domain/models/config/timeline_config.dart';
 import 'package:immich_mobile/domain/models/timeline.model.dart';
 import 'package:immich_mobile/domain/services/asset.service.dart';
 import 'package:immich_mobile/domain/services/timeline.service.dart';
+import 'package:immich_mobile/platform/local_image_api.g.dart';
 import 'package:immich_mobile/presentation/widgets/asset_viewer/viewer_asset_slot.dart';
 import 'package:immich_mobile/presentation/widgets/timeline/timeline.widget.dart';
 import 'package:immich_mobile/presentation/widgets/timeline/timeline_layout_transition.dart';
@@ -29,7 +31,7 @@ class _Assets extends Fake implements AssetService {
   Stream<BaseAsset?> watchAsset(BaseAsset asset) => const Stream.empty();
 }
 
-enum _Tap { firstPaint, buffered, duringLoad, retargeted, scrolled, dismissed }
+enum _Tap { firstPaint, buffered, duringLoad, retargeted, scrolled, dismissed, obstructed }
 
 void main() {
   for (final tap in _Tap.values) {
@@ -38,10 +40,29 @@ void main() {
       tester.view.physicalSize = const Size(1080, 2400);
       addTearDown(tester.view.reset);
 
+      final waiting = <int, Completer<Object?>>{};
+      final requested = <String>[];
+      if (tap == _Tap.obstructed) {
+        final messenger = tester.binding.defaultBinaryMessenger;
+        BasicMessageChannel<Object?> channel(String method) => BasicMessageChannel<Object?>(
+          'dev.flutter.pigeon.immich_mobile.LocalImageApi.$method',
+          LocalImageApi.pigeonChannelCodec,
+        );
+        messenger.setMockDecodedMessageHandler(channel('requestImage'), (message) {
+          final values = message! as List;
+          requested.add(values.first as String);
+          return (waiting[values[1] as int] = Completer<Object?>()).future;
+        });
+        messenger.setMockDecodedMessageHandler(channel('cancelRequest'), (message) async {
+          final id = (message! as List).first as int;
+          waiting.remove(id)?.complete([null]);
+          return [null];
+        });
+      }
       final photos = List<BaseAsset>.generate(12000, (i) => LocalAssetStub.image1.copyWith(id: 'photo-$i'));
       var reads = 0;
       final delayed = switch (tap) {
-        _Tap.firstPaint || _Tap.buffered => null,
+        _Tap.firstPaint || _Tap.buffered || _Tap.obstructed => null,
         _ => Completer<void>(),
       };
       final service = TimelineService((
@@ -112,6 +133,15 @@ void main() {
           break;
         }
       }
+      if (tap == _Tap.obstructed) {
+        for (var i = 0; i < 50 && waiting.isEmpty; i++) {
+          if (i % 5 == 4) {
+            await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+          }
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+        expect(waiting, isNotEmpty);
+      }
       final panel = find.byType(TimelineDenseAssetLayoutMarker).first;
       final row = tester.widget<TimelineDenseAssetLayoutMarker>(panel);
       expect(row.columnCount, 48);
@@ -126,6 +156,7 @@ void main() {
       }
       expect(service.getAssetSafe(index), isNull);
       final beforeTap = reads;
+      final blocked = requested.toSet();
       await tester.tapAt(hit);
       if (delayed != null) {
         await tester.pump();
@@ -163,9 +194,29 @@ void main() {
       if (delayed == null) {
         expect(reads, beforeTap);
       }
+      if (tap == _Tap.obstructed) {
+        // The viewer is still on top. Neither a lost reply nor an upgrade
+        // retry may keep the underlying sheet using the phone's connections.
+        expect(waiting, isEmpty);
+        final before = requested.length;
+        await tester.pump(const Duration(seconds: 3));
+        expect(requested, hasLength(before));
+        expect(await router.maybePop(), isTrue);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+        for (var i = 0; i < 50 && waiting.isEmpty; i++) {
+          if (i % 5 == 4) {
+            await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+          }
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+        expect(waiting, isNotEmpty);
+        expect(requested.skip(before).toSet().intersection(blocked), isNotEmpty);
+      }
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
       expect(tester.binding.transientCallbackCount, 0);
+      expect(waiting, isEmpty);
     });
   }
 }

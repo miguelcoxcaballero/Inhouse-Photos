@@ -686,6 +686,10 @@ final _lastDenseTap = Expando<Object>();
 
 @visibleForTesting
 class DenseAssetChunkStore {
+  // A viewer covers only the timeline it came from. A new album on the
+  // navigation stack must still be able to fetch its own pictures.
+  final _viewerOpen = ValueNotifier(false);
+
   // Both are derived from the live viewport by [configure] rather than being
   // guessed, because the right values differ by an order of magnitude between
   // three columns and forty-eight. Holding too few chunks meant one was evicted
@@ -1243,7 +1247,8 @@ class _FixedSegmentRow extends ConsumerWidget {
         tileExtent: tileHeight,
         columnCount: columnCount,
         cacheSlot: cacheSlot,
-        onAssetTap: (index, asset) => _openAsset(context, ref, index, asset),
+        viewerOpen: denseStore._viewerOpen,
+        onAssetTap: (index, asset) => unawaited(_openAsset(context, ref, index, asset, denseStore)),
       ),
     );
   }
@@ -1307,25 +1312,39 @@ class _FixedSegmentRow extends ConsumerWidget {
     );
   }
 
-  void _openAsset(BuildContext context, WidgetRef ref, int index, BaseAsset asset) {
+  Future<void> _openAsset(
+    BuildContext context,
+    WidgetRef ref,
+    int index,
+    BaseAsset asset,
+    DenseAssetChunkStore store,
+  ) async {
     final multiSelectState = ref.read(multiSelectProvider);
     if (multiSelectState.forceEnable || multiSelectState.isEnabled) {
       ref.read(multiSelectProvider.notifier).toggleAssetSelection(asset);
       return;
     }
 
+    if (store._viewerOpen.value) {
+      return;
+    }
     ref.read(isPlayingMotionVideoProvider.notifier).playing = false;
     AssetViewer.setAsset(ref, asset);
-    unawaited(
-      context.pushRoute(
+    // A server using HTTP/1.1 may already have every connection waiting
+    // on a grid cell. Release those requests before opening the full photo.
+    store._viewerOpen.value = true;
+    try {
+      await context.pushRoute(
         AssetViewerRoute(
           initialIndex: index,
           timelineService: ref.read(timelineServiceProvider),
           heroOffset: TabsRouterScope.of(context)?.controller.activeIndex ?? 0,
           currentAlbum: ref.read(currentRemoteAlbumProvider),
         ),
-      ),
-    );
+      );
+    } finally {
+      store._viewerOpen.value = false;
+    }
   }
 }
 
@@ -1863,6 +1882,7 @@ class _DenseAssetRow extends ConsumerStatefulWidget {
   final double tileExtent;
   final int columnCount;
   final String cacheSlot;
+  final ValueNotifier<bool> viewerOpen;
   final _DenseAssetTap onAssetTap;
 
   const _DenseAssetRow({
@@ -1873,6 +1893,7 @@ class _DenseAssetRow extends ConsumerStatefulWidget {
     required this.tileExtent,
     required this.columnCount,
     required this.cacheSlot,
+    required this.viewerOpen,
     required this.onAssetTap,
   });
 
@@ -1975,7 +1996,8 @@ class _DenseAssetRowState extends ConsumerState<_DenseAssetRow> {
   int get _upgradeCount => _assets?.length ?? 0;
   bool get _allMerged => _mergedIndexes.length == _upgradeCount;
   final _window = ThumbnailWindow();
-  late bool _deferHighResolution;
+  late bool _interacting;
+  bool get _deferHighResolution => _interacting || widget.viewerOpen.value;
   int _readyCount = 0;
   final Set<int> _pendingIndexes = {};
   final Set<int> _mergedIndexes = {};
@@ -1991,9 +2013,10 @@ class _DenseAssetRowState extends ConsumerState<_DenseAssetRow> {
     // Scrolling changes the work we admit, not any pixel of this panel. A
     // subscription avoids rebuilding every FutureBuilder and painter on the
     // starts and stops of a fling.
-    _deferHighResolution = ref.read(timelineStateProvider).isInteracting;
+    widget.viewerOpen.addListener(_viewerChanged);
+    _interacting = ref.read(timelineStateProvider).isInteracting;
     ref.listenManual(timelineStateProvider.select((state) => state.isInteracting), (_, moving) {
-      _deferHighResolution = moving;
+      _interacting = moving;
       if (moving) {
         _thumbnailFrames.cancel(this);
       } else if (mounted && !_persistentExact && _assets != null) {
@@ -2024,6 +2047,11 @@ class _DenseAssetRowState extends ConsumerState<_DenseAssetRow> {
   @override
   void didUpdateWidget(covariant _DenseAssetRow oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.viewerOpen != widget.viewerOpen) {
+      oldWidget.viewerOpen.removeListener(_viewerChanged);
+      widget.viewerOpen.addListener(_viewerChanged);
+      _viewerChanged();
+    }
     if (oldWidget.firstAssetIndex != widget.firstAssetIndex || oldWidget.itemCount != widget.itemCount) {
       _updateAssetKeys();
     }
@@ -3085,7 +3113,20 @@ class _DenseAssetRowState extends ConsumerState<_DenseAssetRow> {
     });
   }
 
-  void _cancelActualThumbnailWork() {
+  void _viewerChanged() {
+    if (!mounted || _persistentExact) {
+      return;
+    }
+    if (widget.viewerOpen.value) {
+      // Retain every decoded cell and the atlas. Removing only our pending
+      // listeners lets the provider cancel a transfer if nobody else needs it.
+      _cancelActualThumbnailWork(keepImages: true);
+    } else if (!_interacting && _assets != null) {
+      _queueVisibleOverviewWork();
+    }
+  }
+
+  void _cancelActualThumbnailWork({bool keepImages = false}) {
     _compositeTimer?.cancel();
     _compositeTimer = null;
     _compositeTier = 0;
@@ -3102,7 +3143,16 @@ class _DenseAssetRowState extends ConsumerState<_DenseAssetRow> {
       if (completer != null && !completer.isCompleted) {
         completer.completeError(const _DenseLoadCancelled());
       }
-      _images[index]?.dispose();
+      if (keepImages) {
+        _streams[index] = null;
+        _listeners[index] = null;
+        _completers[index] = null;
+      } else {
+        _images[index]?.dispose();
+      }
+    }
+    if (keepImages) {
+      return;
     }
     _readyCount = 0;
     _images = const [];
@@ -3273,6 +3323,7 @@ class _DenseAssetRowState extends ConsumerState<_DenseAssetRow> {
 
   @override
   void dispose() {
+    widget.viewerOpen.removeListener(_viewerChanged);
     _unsubscribeFromImages();
     _repaint.dispose();
     super.dispose();

@@ -165,7 +165,12 @@ def verify_sidecars(compose, directory, environment, expected, count):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--batch", action="store_true", help="Exercise multiple album batches and video metadata")
-    batch = parser.parse_args().batch
+    parser.add_argument("--device", action="store_true")
+    options = parser.parse_args()
+    batch = options.batch
+    if options.device and (not batch or os.getenv("GITHUB_ACTIONS") != "true" or os.getenv("ANDROID_SERIAL") != "emulator-5554"):
+        parser.error("Use only the CI batch emulator")
+
     with tempfile.TemporaryDirectory(prefix="inhouse-import-") as folder:
         directory = Path(folder)
         image = runtime(directory)
@@ -176,6 +181,9 @@ def main():
         environment = {k: v for k, v in os.environ.items() if not k.startswith("COMPOSE_") and k != "GH_TOKEN"}
         environment["DB_PASSWORD"] = secrets.token_hex(32)
         environment.pop("INHOUSE_BATCH_FIXTURES", None)
+        environment.pop("INHOUSE_DEMO_PASSWORD", None)
+        if options.device:
+            environment["INHOUSE_DEMO_PASSWORD"] = secrets.token_hex(16)
         if batch:
             environment["INHOUSE_BATCH_FIXTURES"] = str(batch_files(directory))
         pull_dependencies(compose, directory, environment)
@@ -196,6 +204,23 @@ def main():
             result.check_returncode()
             expected = re.findall(r"^TAKEOUT_DIGEST ([0-9A-F]{64})$", result.stdout, re.MULTILINE)
             verify_sidecars(compose, directory, environment, expected, 211 if batch else 1)
+            if options.device:
+                from device import exercise
+                ready = directory / "stats-port.txt"
+                with subprocess.Popen(["node", str(HERE / "metrics.cjs"), match[1], str(ready)],
+                                      cwd=directory, env={"GITHUB_ACTIONS":"true","PATH":os.environ["PATH"]}) as stats:
+                    try:
+                        for _ in range(50):
+                            if ready.is_file() and ready.read_text().isdigit():
+                                break
+                            time.sleep(.1)
+                        exercise(ready, environment["INHOUSE_DEMO_PASSWORD"])
+                    finally:
+                        stats.terminate()
+                        query = "select count(*), count(thumbhash) from asset"
+                        counts = subprocess.check_output([*compose, "exec", "-T", "database", "psql", "-U",
+                            "postgres","-d", "immich", "-At", "-c",query], cwd=directory, env=environment, text=True)
+                        print("LIBRARY Assets|ThumbHashes",counts.strip(),flush=True)
         finally:
             # Only the project just created above. No external volumes or mounts.
             subprocess.run([*compose, "down", "--volumes", "--timeout", "15"],
