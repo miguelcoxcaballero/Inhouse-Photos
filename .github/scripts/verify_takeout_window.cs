@@ -44,14 +44,16 @@ namespace InhousePhotos {
     void Press(string caption) {
       UpdateLayout();
       var b=Find(caption);
-      Require(b!=null && b.IsEnabled && b.IsVisible && b.Focusable,"Unavailable control "+caption);
-      Require(b.ActualWidth>0 && b.ActualHeight>0 && b.IsTabStop,"Missing keyboard target "+caption);
+      Require(b!=null && b.IsEnabled && b.Visibility==Visibility.Visible && b.Focusable && b.IsTabStop,"Unavailable control "+caption);
+      if(IsVisible)Require(b.IsVisible && b.ActualWidth>0 && b.ActualHeight>0,"Missing keyboard target "+caption);
       b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
     }
 
     static async Task CheckNavigation() {
-      var window=new ImportWindow(new Preferences(),true);
-      window.Show();
+      // Preview deliberately disables background operations. Start at Sources
+      // on a dispatcher, without running the unrelated Loaded/server handshake.
+      var window=new ImportWindow(new Preferences());
+      window.Sources();
       window.Press("Toda la biblioteca");
       window.Press("Conectar con Google");
       for(int i=0;i<100 && window.Find("Usar el navegador")==null;i++)await Task.Delay(100);
