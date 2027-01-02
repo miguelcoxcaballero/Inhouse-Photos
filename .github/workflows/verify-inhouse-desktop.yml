@@ -14,6 +14,8 @@ jobs:
             digest: '2f390cfdb1ccff98d99f3cfa3f149de7b209d301ab549d36b4787f4e518bea71'
           - prior: '3.1.117'
             digest: 'd3d475fbb2ad82eb8b5dbfc42ee5acd8d045f2b1be7fbb57535cb118288ef979'
+          - prior: '3.1.118'
+            digest: 'd30834743ecd16ea887dccd2c2eb0ecd01839114948bd68fed7b9aa7d29dc0d1'
     runs-on: windows-latest
     timeout-minutes: 7
     steps:
