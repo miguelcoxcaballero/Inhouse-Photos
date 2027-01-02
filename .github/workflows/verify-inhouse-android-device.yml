@@ -35,6 +35,8 @@ jobs:
           if [[ ! -w /dev/kvm ]]; then
             sudo setfacl -m "u:$(id -un):rw" /dev/kvm
           fi
+          echo "PUB_CACHE=$RUNNER_TEMP/qa-pub" >> "$GITHUB_ENV"
+          bash .github/scripts/prepare_android_build.sh install
           command -v avdmanager
           mkdir -p "$ANDROID_AVD_HOME" "$RUNNER_TEMP/gallery"
           echo no | avdmanager create avd -n photos-test --device pixel_6 -k "system-images;android-35;google_apis;x86_64"
@@ -45,7 +47,18 @@ jobs:
             sudo apt-get -o Acquire::Retries=3 update -qq
             sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends ffmpeg
           fi
-      - name: Play an MP4 imported from an isolated Google Takeout fixture on Android 15
+      - name: Compare one isolated player backend without touching any published package
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = refs/heads/qa/photos-video-surface
+          test "$PUB_CACHE" = "$RUNNER_TEMP/qa-pub"
+          bash .github/scripts/prepare_android_build.sh generate
+          source="$PUB_CACHE/git/native_video_player-cdf621bdb7edaf996e118a58a48f6441187d79c6/android/src/main/kotlin/me/albemala/native_video_player/NativeVideoPlayerViewController.kt"
+          test "$(grep -c 'SurfaceView' "$source")" = 4
+          sed -i 's/SurfaceView/TextureView/g' "$source"
+          test "$(grep -c 'TextureView' "$source")" = 4
+          (cd mobile && flutter build apk --debug --target-platform android-x64 --no-pub)
+      - name: Check a temporary build with the same Takeout MP4 and an Android VideoView control
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

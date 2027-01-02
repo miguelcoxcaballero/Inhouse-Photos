@@ -1,4 +1,4 @@
-"""Verify nine Google Takeout fixtures in the signed release in the new empty CI emulator."""
+"""Verify nine Google Takeout fixtures in the test build in the new empty CI emulator."""
 from io import BytesIO
 import json
 import os
@@ -10,7 +10,7 @@ import xml.etree.ElementTree as ET
 
 from PIL import Image
 
-APP = 'com.inhousesoftware.photos'
+APP = 'com.inhousesoftware.photos.debug'
 OUT = Path(os.environ['RUNNER_TEMP']) / 'gallery'
 ROOT = Path(__file__).resolve().parents[3]
 ADB = ['adb', '-s', 'emulator-5554']
@@ -130,7 +130,7 @@ def focus_endpoint():
 
 def start(tag):
     started = time.monotonic()
-    result = shell('am', 'start', '-S', '-W', '-n', APP + '/' + APP + '.MainActivity', timeout=50)
+    result = shell('am', 'start', '-S', '-W', '-n', APP + '/com.inhousesoftware.photos.MainActivity', timeout=50)
     status = re.search(r'Status: (\w+)', result)
     total = re.search(r'TotalTime: (\d+)', result)
     record(f'{tag} am start status={status[1] if status else "unknown"} total={total[1] if total else "n/a"}ms')
@@ -239,7 +239,7 @@ def stock_player(directory):
 
 def exercise(port, password, directory):
     assert os.getenv('GITHUB_ACTIONS') == 'true' and os.getenv('ANDROID_SERIAL') == 'emulator-5554'
-    assert os.getenv('GITHUB_REF') == 'refs/heads/qa/photos-takeout-video'
+    assert os.getenv('GITHUB_REF') == 'refs/heads/qa/photos-video-surface'
     assert shell('getprop', 'ro.kernel.qemu') == '1' and re.fullmatch(r'\d+', port)
     stock_player(directory)
     files=[Image.open(directory/(str(i)+".jpg")).convert('RGB') for i in range(8)]
@@ -248,7 +248,7 @@ def exercise(port, password, directory):
     try:
         version = json.loads((ROOT/'android-update.json').read_text())['version']
         assert 'versionName='+version in shell('dumpsys','package',APP)
-        record('Public signed ARM64 APK '+version+' with the Takeout gallery')
+        record('Temporary x64 test build '+version+' with the Takeout gallery')
         start('before')
         tap(seek(lambda item: 'password' in label(item) and not edit(item), 'manual sign-in')[0])
         focus_endpoint()
@@ -331,7 +331,7 @@ def exercise(port, password, directory):
                 record("Frames "+str(re.findall(r"(?:frames|frame-count|framesRendered|framesDropped|framesdropped|frames-output|frames-encoded|frames-total|frames-rendered)=[0-9]+",metrics,re.I)[:15]))
                 record("App running="+str(bool(shell("pidof",APP))))
             assert len(seen)==3,"Only a static poster or incomplete video playback"
-            record("Three distinct MP4 frames confirmed in the signed app")
+            record("Three distinct MP4 frames confirmed in the TextureView test build")
         y=video_tile("gallery-video")
         shell("logcat","-c")
         shell("input","tap","133",str(y))
