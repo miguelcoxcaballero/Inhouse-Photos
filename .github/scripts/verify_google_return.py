@@ -70,11 +70,16 @@ def exercise(start, mode):
         tab.set_default_timeout(9500)
         tab.on("pageerror", lambda _: errors.append("JavaScript exception"))
         tab.route("**/*", handle)
-        tab.goto(start, wait_until="commit")
+        # The cancellation message is rendered before the local POST. Keep the
+        # tab open until the desktop has actually acknowledged either result.
+        endpoint = "/cancel" if mode == "cancel" else "/exchange"
+        with tab.expect_response(origin + endpoint) as receipt:
+            tab.goto(start, wait_until="commit")
+        assert receipt.value.status == 200 and receipt.value.request.method == "POST"
         label = {"drive": "Ya puedes volver a la aplicación de Fotos.", "success": "Demo picker",
                  "cancel": "No se ha completado la conexión."}[mode]
         tab.get_by_text(label, exact=mode != "cancel").wait_for()
-        expected = ["consent", "callback", "/cancel" if mode == "cancel" else "/exchange"]
+        expected = ["consent", "callback", endpoint]
         if mode == "success":
             expected.append("picker")
         else:
@@ -102,6 +107,8 @@ def run(project):
             "const {spawnSync}=require('node:child_process');\n"
             "const result=spawnSync(process.env.FIXTURE_PYTHON,"
             "[process.env.FIXTURE_FILE, ...process.argv.slice(2)], {stdio:'inherit', timeout:18000});\n"
+            "if(result.error) console.error('Browser fixture process:', result.error.code);\n"
+            "if(result.signal) console.error('Browser fixture signal:', result.signal);\n"
             "process.exitCode=result.status ?? 1;\n"
         )
         env = dict(os.environ, FIXTURE_PYTHON=sys.executable, FIXTURE_FILE=str(Path(__file__).resolve()))
