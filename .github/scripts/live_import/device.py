@@ -161,7 +161,20 @@ def proof(screen, source, x, width, lo, hi):
             cr,cg,cb=pixels[x+dx,y+dy]
             error+=abs(r-cr)+abs(g-cg)+abs(b-cb)
         return error/(3*len(template))
-    return min((round(distance(y),1),y) for y in range(lo,hi,2))
+    candidate=min((round(distance(y),1),y) for y in range(lo,hi,2))
+    if width!=270: return candidate
+    # The four columns divide 1080 pixels, but their gutters and pixel
+    # rounding depend on the emulator's density. Resolve the 2–6 px gap
+    # using the same sample lattice and the original error threshold.
+    center=candidate[1]
+    x0=x
+    for size in (264,266,268,270):
+        template=[(round((i+.5)*size/8),round((j+.5)*size/8),sample(source,418,i,j))
+                  for i in range(1,7) for j in range(1,7)]
+        for x in range(x0, x0+271-size):
+            candidate=min(candidate, min((round(distance(y),1),y) for y in
+                range(max(lo,center-5),min(hi,center+8))))
+    return candidate
 
 
 def grid(name, files):
