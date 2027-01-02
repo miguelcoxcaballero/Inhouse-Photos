@@ -1,12 +1,15 @@
 #!/usr/bin/env bash
-# Generate the clients and schemas that Immich 3.2.4 no longer checks into Git.
-# Invoke from the application root with Flutter 3.47.1 and JDK 21 on PATH.
+# Run in a new 3.2.4 or 3.3.6 assembly with the matching Flutter SDK and JDK 21.
 set -euo pipefail
 
 test -f mobile/pubspec.yaml
 test -f open-api/bin/generate-dart-sdk.sh
-grep -Eq '^  flutter: 3\.47\.1$' mobile/pubspec.yaml
-flutter --version | grep -F 'Flutter 3.47.1 '
+sdk=$(sed -nE 's/^  flutter: (3\.47\.[12])$/\1/p' mobile/pubspec.yaml)
+case "$sdk" in
+  3.47.1|3.47.2) ;;
+  *) echo "Unsupported Flutter constraint in mobile/pubspec.yaml" >&2; exit 1 ;;
+esac
+flutter --version | grep -F "Flutter $sdk "
 work=$(mktemp -d)
 trap 'rm -f -- "$work/openapi.jar"; rmdir -- "$work"' EXIT
 jar="$work/openapi.jar"

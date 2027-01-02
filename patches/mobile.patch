@@ -11,7 +11,7 @@ index 04eb74fdddb6f5337a294d724421797fca129d52..d62272ad72d2097e94b6faeae355ffab
  # Fastlane
  ios/fastlane/report.xml
 diff --git a/mobile/android/app/build.gradle b/mobile/android/app/build.gradle
-index 7e3d67fa813e85fa294a9c017b020616a05817d0..191c0661f59950ed069be803f78ba4184d8a77bf 100644
+index 7e3d67fa813e85fa294a9c017b020616a05817d0..1f9c9a570fbae78ec52fe7eaa826123f8af929ce 100644
 --- a/mobile/android/app/build.gradle
 +++ b/mobile/android/app/build.gradle
 @@ -37,7 +37,7 @@ android {
@@ -32,7 +32,7 @@ index 7e3d67fa813e85fa294a9c017b020616a05817d0..191c0661f59950ed069be803f78ba418
  
    externalNativeBuild {
      cmake {
-@@ -88,11 +88,35 @@ flutter {
+@@ -88,11 +88,36 @@ flutter {
    source '../..'
  }
  
@@ -58,6 +58,7 @@ index 7e3d67fa813e85fa294a9c017b020616a05817d0..191c0661f59950ed069be803f78ba418
  dependencies {
 +  testImplementation "junit:junit:4.13.2"
 +  testImplementation "org.robolectric:robolectric:4.14.1"
++  implementation libs.webkit
    implementation libs.okhttp
    implementation libs.cronet.embedded
    implementation libs.media3.datasource.okhttp
@@ -338,10 +339,10 @@ index 79d1148acbb45ec04dc3a3d0e8d46069913b0d3d..d78693fce520529dd4ebe2697f5b4278
  class ImmichApp : Application() {
    override fun onCreate() {
 diff --git a/mobile/android/app/src/main/kotlin/app/alextran/immich/MainActivity.kt b/mobile/android/app/src/main/kotlin/app/alextran/immich/MainActivity.kt
-index fc9ab28fa279468b75d968536d5ae6971e0dfc3c..c1d7848da6b873db00d8c313613378f22babba2d 100644
+index fc9ab28fa279468b75d968536d5ae6971e0dfc3c..973b3868c3cb72c12363ae5e29ff0c3d302150d8 100644
 --- a/mobile/android/app/src/main/kotlin/app/alextran/immich/MainActivity.kt
 +++ b/mobile/android/app/src/main/kotlin/app/alextran/immich/MainActivity.kt
-@@ -1,80 +1,97 @@
+@@ -1,80 +1,122 @@
 -package app.alextran.immich
 -
 -import android.content.Context
@@ -453,9 +454,33 @@ index fc9ab28fa279468b75d968536d5ae6971e0dfc3c..c1d7848da6b873db00d8c313613378f2
 +
 +class MainActivity : FlutterFragmentActivity() {
 +  private var updateInstaller: UpdateInstaller? = null
-+  private val servicesUpdates by lazy { com.inhouse.services.updater.NativeUpdates(applicationContext) }
-+  override fun onResume() { super.onResume(); servicesUpdates.onResumed(this) }
-+  override fun onPause() { servicesUpdates.onPaused(this); super.onPause() }
++  // Debug and PR builds have their own package name, key and version
++  // sequence. A signed Photos update can only replace the installed app.
++  private val servicesUpdates by lazy {
++    if (packageName == "com.inhousesoftware.photos") {
++      com.inhouse.services.updater.NativeUpdates(applicationContext)
++    } else {
++      null
++    }
++  }
++
++  private val browserStartup = PhotoResume(
++    { action -> window.decorView.postDelayed(action, 3_800L) },
++    { action -> window.decorView.removeCallbacks(action) },
++    { ready -> preparePhotoWebView(applicationContext, ready) },
++    { servicesUpdates?.onResumed(this) },
++  )
++
++  override fun onResume() {
++    super.onResume()
++    if (servicesUpdates != null) browserStartup.resume()
++  }
++
++  override fun onPause() {
++    browserStartup.pause()
++    servicesUpdates?.onPaused(this)
++    super.onPause()
++  }
 +
 +  override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
 +    super.configureFlutterEngine(flutterEngine)
@@ -469,7 +494,8 @@ index fc9ab28fa279468b75d968536d5ae6971e0dfc3c..c1d7848da6b873db00d8c313613378f2
 +  }
 +
 +  override fun onDestroy() {
-+    servicesUpdates.onDestroyed(this)
++    browserStartup.destroy()
++    servicesUpdates?.onDestroyed(this)
 +    updateInstaller?.dispose()
 +    updateInstaller = null
 +    super.onDestroy()
@@ -1481,7 +1507,7 @@ index 99f62dc8c2bc73d47cced2f31fda21a2c8a8a901..3f2bedad19d536f5f32f0da876957c80
  android.builtInKotlin=false
  # This newDsl flag was added automatically by Flutter migrator
 diff --git a/mobile/android/gradle/libs.versions.toml b/mobile/android/gradle/libs.versions.toml
-index fa4ba34a2d44cf358b6b9cbdf4f62d1e34a1dd92..e037fc1bf02cfcbc1916890658cfbf15d286dbd1 100644
+index fa4ba34a2d44cf358b6b9cbdf4f62d1e34a1dd92..b28b5caa9e10c1b42c9826ba19b338419d4ea707 100644
 --- a/mobile/android/gradle/libs.versions.toml
 +++ b/mobile/android/gradle/libs.versions.toml
 @@ -13,6 +13,7 @@ gson = "2.10.1"
@@ -1492,7 +1518,15 @@ index fa4ba34a2d44cf358b6b9cbdf4f62d1e34a1dd92..e037fc1bf02cfcbc1916890658cfbf15
  desugar = "2.1.2"
  activity-compose = "1.8.2"
  compose-ui = "1.1.1"
-@@ -25,6 +26,9 @@ okhttp = { module = "com.squareup.okhttp3:okhttp", version.ref = "okhttp" }
+@@ -20,11 +21,17 @@ material3 = "1.2.1"
+ lifecycle = "2.6.2"
+ material = "1.12.0"
+ 
++webkit = "1.18.0"
++
+ [libraries]
++webkit = { module = "androidx.webkit:webkit", version.ref = "webkit" }
+ okhttp = { module = "com.squareup.okhttp3:okhttp", version.ref = "okhttp" }
  cronet-embedded = { module = "org.chromium.net:cronet-embedded", version.ref = "cronet" }
  media3-datasource-okhttp = { module = "androidx.media3:media3-datasource-okhttp", version.ref = "media3" }
  media3-datasource-cronet = { module = "androidx.media3:media3-datasource-cronet", version.ref = "media3" }
@@ -3073,6 +3107,18 @@ index 85e58ffcf1eb354f9ca5fd621d2ed6f32a191bf4..9286babd9404f7c15bcd51f971f91b65
  
    // Timeline
    timelineTilesPerRow<int>(),
+diff --git a/mobile/lib/domain/models/store.model.dart b/mobile/lib/domain/models/store.model.dart
+index be1b0c5fb8434698d7407e0432c283dcea5d9004..9122ec69a6c96f6bbf4885869a0c05ad864f280f 100644
+--- a/mobile/lib/domain/models/store.model.dart
++++ b/mobile/lib/domain/models/store.model.dart
+@@ -17,6 +17,7 @@ enum StoreKey<T> {
+   readonlyModeEnabled<bool>._(138),
+ 
+   syncMigrationStatus<String>._(1013),
++  timelineClocksRepaired<bool>._(40114),
+ 
+   // Legacy keys that have been migrated to the new metadata store
+   legacyBackupRequireCharging<bool>._(7),
 diff --git a/mobile/lib/domain/models/timeline.model.dart b/mobile/lib/domain/models/timeline.model.dart
 index 86f6f112fb90f4a9df99e7a127bbb4bc83293a55..eb0bca96a57179042b66f7e2883c6d97e24b1421 100644
 --- a/mobile/lib/domain/models/timeline.model.dart
@@ -3086,7 +3132,7 @@ index 86f6f112fb90f4a9df99e7a127bbb4bc83293a55..eb0bca96a57179042b66f7e2883c6d97
  enum SortAssetsBy { taken, uploaded }
  
 diff --git a/mobile/lib/domain/services/asset.service.dart b/mobile/lib/domain/services/asset.service.dart
-index f4c4a519d3461882a715b096da64973fb5f5d030..89e3dd32912ecb75a5f504bcb043ce4f274e919e 100644
+index f4c4a519d3461882a715b096da64973fb5f5d030..112931501e214e2de28c077531363e4417035741 100644
 --- a/mobile/lib/domain/services/asset.service.dart
 +++ b/mobile/lib/domain/services/asset.service.dart
 @@ -14,12 +14,14 @@ class AssetService {
@@ -3121,11 +3167,88 @@ index f4c4a519d3461882a715b096da64973fb5f5d030..89e3dd32912ecb75a5f504bcb043ce4f
        return null;
      }
  
+@@ -132,6 +144,7 @@ class AssetService {
+       isFavorite: isFavorite,
+       visibility: visibility,
+       createdAt: parsedDateTime,
++      timeZone: offset == null ? null : 'UTC$offset',
+     );
+     await _exifRepository.update(
+       remoteIds,
 diff --git a/mobile/lib/domain/services/background_worker.service.dart b/mobile/lib/domain/services/background_worker.service.dart
-index 8161df5c519dc9543f838668b5593cbfc19ef96e..6a14cea2b099ee0533edf9c9b70bab775f0f206a 100644
+index 8161df5c519dc9543f838668b5593cbfc19ef96e..cac8f750b253bfa2ef6c5b6acde9a69607120f2a 100644
 --- a/mobile/lib/domain/services/background_worker.service.dart
 +++ b/mobile/lib/domain/services/background_worker.service.dart
-@@ -110,6 +110,15 @@ class BackgroundWorkerBgService extends BackgroundWorkerFlutterApi {
+@@ -17,16 +17,12 @@ import 'package:immich_mobile/infrastructure/repositories/logger_db.repository.d
+ import 'package:immich_mobile/infrastructure/repositories/settings.repository.dart';
+ import 'package:immich_mobile/platform/background_worker_api.g.dart';
+ import 'package:immich_mobile/platform/background_worker_lock_api.g.dart';
+-import 'package:immich_mobile/providers/api.provider.dart';
+ import 'package:immich_mobile/providers/backup/drift_backup.provider.dart';
+-import 'package:immich_mobile/providers/infrastructure/album.provider.dart';
+-import 'package:immich_mobile/providers/infrastructure/asset.provider.dart';
++import 'package:immich_mobile/providers/infrastructure/cancel.provider.dart';
+ import 'package:immich_mobile/providers/infrastructure/db.provider.dart';
+ import 'package:immich_mobile/providers/infrastructure/platform.provider.dart';
+ import 'package:immich_mobile/providers/infrastructure/sync.provider.dart';
+ import 'package:immich_mobile/providers/user.provider.dart';
+-import 'package:immich_mobile/repositories/asset_media.repository.dart';
+-import 'package:immich_mobile/repositories/permission.repository.dart';
+ import 'package:immich_mobile/services/auth.service.dart';
+ import 'package:immich_mobile/services/foreground_upload.service.dart';
+ import 'package:immich_mobile/services/localization.service.dart';
+@@ -72,37 +68,21 @@ class BackgroundWorkerBgService extends BackgroundWorkerFlutterApi {
+ 
+   bool _isCleanedUp = false;
+ 
+-  BackgroundWorkerBgService({required this._drift, required this._driftLogger})
++  BackgroundWorkerBgService({required this._drift, required this._driftLogger, List<Override> overrides = const []})
+     : _backgroundHostApi = BackgroundWorkerBgHostApi() {
+-    final ref = ProviderContainer(overrides: [driftProvider.overrideWith(driftOverride(_drift))]);
+-    _ref = ref;
+-    _localSyncService = LocalSyncService(
+-      localAlbumRepository: ref.read(localAlbumRepository),
+-      localAssetRepository: ref.read(localAssetRepository),
+-      nativeSyncApi: ref.read(nativeSyncApiProvider),
+-      trashedLocalAssetRepository: ref.read(trashedLocalAssetRepository),
+-      assetMediaRepository: ref.read(assetMediaRepositoryProvider),
+-      permissionRepository: ref.read(permissionRepositoryProvider),
+-      cancellation: _cancellationToken,
+-    );
+-    _remoteSyncService = SyncStreamService(
+-      syncApiRepository: ref.read(syncApiRepositoryProvider),
+-      syncStreamRepository: ref.read(syncStreamRepositoryProvider),
+-      localAssetRepository: ref.read(localAssetRepository),
+-      trashedLocalAssetRepository: ref.read(trashedLocalAssetRepository),
+-      assetMediaRepository: ref.read(assetMediaRepositoryProvider),
+-      permissionRepository: ref.read(permissionRepositoryProvider),
+-      syncMigrationRepository: ref.read(syncMigrationRepositoryProvider),
+-      api: ref.read(apiServiceProvider),
+-      cancellation: _cancellationToken,
+-    );
+-    _hashService = HashService(
+-      localAlbumRepository: ref.read(localAlbumRepository),
+-      localAssetRepository: ref.read(localAssetRepository),
+-      nativeSyncApi: ref.read(nativeSyncApiProvider),
+-      trashedLocalAssetRepository: ref.read(trashedLocalAssetRepository),
+-      cancellation: _cancellationToken,
++    // This isolate owns and explicitly closes both databases. A provider
++    // disposal hook must not close the same connection a second time.
++    final ref = ProviderContainer(
++      overrides: [
++        driftProvider.overrideWithValue(_drift),
++        cancellationProvider.overrideWithValue(_cancellationToken),
++        ...overrides,
++      ],
+     );
++    _ref = ref;
++    _localSyncService = ref.read(localSyncServiceProvider);
++    _remoteSyncService = ref.read(syncStreamServiceProvider);
++    _hashService = ref.read(hashServiceProvider);
+     BackgroundWorkerFlutterApi.setUp(this);
+   }
+ 
+@@ -110,6 +90,15 @@ class BackgroundWorkerBgService extends BackgroundWorkerFlutterApi {
  
    Future<void> init() async {
      try {
@@ -3141,7 +3264,7 @@ index 8161df5c519dc9543f838668b5593cbfc19ef96e..6a14cea2b099ee0533edf9c9b70bab77
        await Future.wait(
          [
            loadTranslations(),
-@@ -118,8 +127,7 @@ class BackgroundWorkerBgService extends BackgroundWorkerFlutterApi {
+@@ -118,8 +107,7 @@ class BackgroundWorkerBgService extends BackgroundWorkerFlutterApi {
            // Initialize the file downloader
            FileDownloader().configure(
              globalConfig: [
@@ -3151,21 +3274,142 @@ index 8161df5c519dc9543f838668b5593cbfc19ef96e..6a14cea2b099ee0533edf9c9b70bab77
                // On Android, if files are larger than 256MB, run in foreground service
                (Config.runInForegroundIfFileLargerThan, 256),
              ],
-@@ -312,9 +320,11 @@ class BackgroundWorkerBgService extends BackgroundWorkerFlutterApi {
-           return _ref?.read(driftBackupProvider.notifier).startBackupWithURLSession(currentUser.id);
-         }
+@@ -255,71 +243,64 @@ class BackgroundWorkerBgService extends BackgroundWorkerFlutterApi {
+     }
+   }
  
+-  Future<void> _cleanup() async {
+-    await runZonedGuarded(_handleCleanup, (error, stack) {
+-      dPrint(() => "Error during background worker cleanup: $error, $stack");
+-    });
+-  }
++  Future<void>? _closing;
++
++  Future<void> _cleanup() => _closing ??= _handleCleanup();
+ 
+   Future<void> _handleCleanup() async {
+-    // If ref is null, it means the service was never initialized properly
+-    if (_isCleanedUp || _ref == null) {
++    final ref = _ref;
++    if (_isCleanedUp || ref == null) {
+       return;
+     }
+ 
+-    try {
+-      _isCleanedUp = true;
+-      final nativeSyncApi = _ref?.read(nativeSyncApiProvider);
++    _isCleanedUp = true;
++    if (!_cancellationToken.isCompleted) {
++      _cancellationToken.complete();
++    }
+ 
+-      _logger.info("Cleaning up background worker");
+-      if (!_cancellationToken.isCompleted) {
+-        _cancellationToken.complete();
++    // Cancellation may race a disappearing native channel. Keep closing
++    // resources in order, even after one of the platform calls fails.
++    Future<void> finish(String label, FutureOr<void> Function() action) async {
++      try {
++        await action();
++      } catch (error, stack) {
++        dPrint(() => 'Could not close $label: $error with stack: $stack');
+       }
+-
+-      // Workers share one sqlite connection, so DB teardown must wait until every worker has stopped using it.
+-      await Future.wait([if (nativeSyncApi != null) nativeSyncApi.cancelHashing()]);
+-      await workerManagerPatch.dispose().catchError((_) async {});
+-      await Future.wait([LogService.I.dispose(), Store.dispose()]);
+-      await _drift.close();
+-      await _driftLogger.close();
+-
+-      _ref?.dispose();
+-      _ref = null;
+-    } catch (error, stack) {
+-      dPrint(() => 'Failed to cleanup background worker: $error with stack: $stack');
+     }
++
++    await finish('hashing', () => ref.read(nativeSyncApiProvider).cancelHashing());
++    await finish('workers', () => workerManagerPatch.dispose());
++    await Future.wait([finish('logs', () => LogService.I.dispose()), finish('store', () => Store.dispose())]);
++    await finish('library', _drift.close);
++    await finish('log database', _driftLogger.close);
++    await finish('providers', ref.dispose);
++    _ref = null;
+   }
+ 
++  // Report errors to the awaiting worker. A future that fails inside
++  // a guarded child error zone would never complete in the parent zone.
+   Future<void> _handleBackup() async {
+-    await runZonedGuarded(
+-      () async {
+-        if (_isCleanedUp) {
+-          return;
+-        }
+-
+-        if (!_isBackupEnabled) {
+-          _logger.info("Backup is disabled. Skipping backup routine");
+-          return;
+-        }
+-
+-        final currentUser = _ref?.read(currentUserProvider);
+-        if (currentUser == null) {
+-          _logger.warning("No current user found. Skipping backup from background");
+-          return;
+-        }
+-
+-        if (Platform.isIOS) {
+-          return _ref?.read(driftBackupProvider.notifier).startBackupWithURLSession(currentUser.id);
+-        }
+-
 -        return _ref
 -            ?.read(foregroundUploadServiceProvider)
 -            .uploadCandidates(currentUser.id, _cancellationToken, useSequentialUpload: true);
-+        // Keep the same three-upload worker pool used in the foreground. The
-+        // shared native OkHttp client supports concurrent requests, and using
-+        // one worker here unnecessarily leaves bandwidth idle for large
-+        // Android libraries.
-+        return _ref?.read(foregroundUploadServiceProvider).uploadCandidates(currentUser.id, _cancellationToken);
-       },
-       (error, stack) {
-         dPrint(() => "Error in backup zone $error, $stack");
+-      },
+-      (error, stack) {
+-        dPrint(() => "Error in backup zone $error, $stack");
+-      },
+-    );
++    if (_isCleanedUp) {
++      return;
++    }
++
++    if (!_isBackupEnabled) {
++      _logger.info("Backup is disabled. Skipping backup routine");
++      return;
++    }
++
++    final currentUser = _ref?.read(currentUserProvider);
++    if (currentUser == null) {
++      _logger.warning("No current user found. Skipping backup from background");
++      return;
++    }
++
++    if (Platform.isIOS) {
++      return _ref?.read(driftBackupProvider.notifier).startBackupWithURLSession(currentUser.id);
++    }
++
++    // The foreground pipeline also bounds background transfers.
++    return _ref?.read(foregroundUploadServiceProvider).uploadCandidates(currentUser.id, _cancellationToken);
+   }
+ 
+   Future<bool> _syncAssets({Duration? hashTimeout}) async {
+diff --git a/mobile/lib/domain/services/setting.service.dart b/mobile/lib/domain/services/setting.service.dart
+index 1823e46cf943a69d098e2381d74c279ae4f8954b..15992b412afa3b5e6c3be692ac06a261cbfe93d6 100644
+--- a/mobile/lib/domain/services/setting.service.dart
++++ b/mobile/lib/domain/services/setting.service.dart
+@@ -1,10 +1,9 @@
+ import 'package:immich_mobile/domain/models/setting.model.dart';
+ import 'package:immich_mobile/domain/services/store.service.dart';
+ 
+-// Singleton instance of SettingsService, to use in places
+-// where reactivity is not required
++// Read the current store after a worker isolate has restarted.
+ // ignore: non_constant_identifier_names
+-final AppSetting = SettingsService(storeService: StoreService.I);
++SettingsService get AppSetting => SettingsService(storeService: StoreService.I);
+ 
+ class SettingsService {
+   final StoreService _storeService;
 diff --git a/mobile/lib/domain/services/sync_stream.service.dart b/mobile/lib/domain/services/sync_stream.service.dart
 index 9ebce300bad486ccad067f87cd8c9626bb88b497..99a125dd9aca5489867365aa2b82dd796605a347 100644
 --- a/mobile/lib/domain/services/sync_stream.service.dart
@@ -3802,6 +4046,16 @@ index 82f397d9b602ae6ca887d430c3b72700a5191970..4ac543ad804fa064931a324d9cd1a0b8
 +  debugLabel: 'remote-sync',
 +  propagateErrors: true,
 +);
+diff --git a/mobile/lib/entities/store.entity.dart b/mobile/lib/entities/store.entity.dart
+index 17ad88cee94e1770196a7f23d2be4c05317c9ff2..e81fb645b96555d7fedcb43b39a50dc9b67c4252 100644
+--- a/mobile/lib/entities/store.entity.dart
++++ b/mobile/lib/entities/store.entity.dart
+@@ -1,4 +1,4 @@
+ import 'package:immich_mobile/domain/services/store.service.dart';
+ 
+ // ignore: non_constant_identifier_names
+-final Store = StoreService.I;
++StoreService get Store => StoreService.I;
 diff --git a/mobile/lib/infrastructure/entities/local_asset.entity.dart b/mobile/lib/infrastructure/entities/local_asset.entity.dart
 index a19c1aa54009fc8c07d5b7d0aa1c1abde52a513e..89dedfa067ade77d3f9a1c9fdf5326597d4d16c5 100644
 --- a/mobile/lib/infrastructure/entities/local_asset.entity.dart
@@ -4807,8 +5061,228 @@ index 314e93a9a0508d22bbcd054dcc759d87a8038e3e..42569a6d04f90f5c7d67d5582939ebc6
 +  'idx_remote_asset_owner_visibility_deleted_local_date_time',
 +  'CREATE INDEX IF NOT EXISTS idx_remote_asset_owner_visibility_deleted_local_date_time ON remote_asset_entity (owner_id, visibility, deleted_at, local_date_time DESC)',
 +);
+diff --git a/mobile/lib/infrastructure/loaders/image_request.dart b/mobile/lib/infrastructure/loaders/image_request.dart
+index d0f36790840d1c95e6ae7e420d91fb936cff045a..a66c28c26645c45c1b902515a3da3cb3043b10bb 100644
+--- a/mobile/lib/infrastructure/loaders/image_request.dart
++++ b/mobile/lib/infrastructure/loaders/image_request.dart
+@@ -18,7 +18,7 @@ abstract class ImageRequest {
+   final int requestId = _nextRequestId++;
+   bool _isCancelled = false;
+ 
+-  get isCancelled => _isCancelled;
++  bool get isCancelled => _isCancelled;
+ 
+   ImageRequest();
+ 
+@@ -36,110 +36,119 @@ abstract class ImageRequest {
+ 
+   void _onCancelled();
+ 
+-  Future<(ui.Codec, ui.ImageDescriptor)?> _codecFromEncodedPlatformImage(int address, int length) async {
+-    final pointer = Pointer<Uint8>.fromAddress(address);
+-    if (_isCancelled) {
+-      malloc.free(pointer);
+-      return null;
+-    }
++  Future<ui.Codec?> _codecFromPlatformImage(
++    int address,
++    int length, {
+ 
++    ({int width, int height, int rowBytes})? raw,
++  }) async {
++    final pointer = Pointer<Uint8>.fromAddress(address);
+     final ui.ImmutableBuffer buffer;
+     try {
++      if (_isCancelled) {
++        return null;
++      }
+       buffer = await ImmutableBuffer.fromUint8List(pointer.asTypedList(length));
+     } finally {
+       malloc.free(pointer);
+     }
+ 
+-    if (_isCancelled) {
++    final ui.ImageDescriptor descriptor;
++    try {
++      if (_isCancelled) {
++        return null;
++      }
++      descriptor = raw == null
++          ? await ui.ImageDescriptor.encoded(buffer)
++          : ui.ImageDescriptor.raw(
++              buffer,
++              width: raw.width,
++              height: raw.height,
++              rowBytes: raw.rowBytes,
++              pixelFormat: ui.PixelFormat.rgba8888,
++            );
++    } finally {
+       buffer.dispose();
+-      return null;
+-    }
+-
+-    final descriptor = await ui.ImageDescriptor.encoded(buffer);
+-    buffer.dispose();
+-    if (_isCancelled) {
+-      descriptor.dispose();
+-      return null;
+     }
+ 
+-    final codec = await descriptor.instantiateCodec();
+-    if (_isCancelled) {
+-      descriptor.dispose();
+-      codec.dispose();
+-      return null;
++    ui.Codec? codec;
++    try {
++      if (_isCancelled) {
++        return null;
++      }
++
++      codec = await descriptor.instantiateCodec();
++      if (_isCancelled) {
++        codec.dispose();
++        codec = null;
++        return null;
++      }
++      return _PlatformImageCodec(codec, descriptor);
++    } finally {
++      if (codec == null) {
++        descriptor.dispose();
++      }
+     }
+-
+-    return (codec, descriptor);
+   }
+ 
+-  Future<ui.FrameInfo?> _fromEncodedPlatformImage(int address, int length) async {
+-    final result = await _codecFromEncodedPlatformImage(address, length);
+-    if (result == null) {
++  Future<ui.FrameInfo?> _firstFrame(ui.Codec? codec) async {
++    if (codec == null) {
+       return null;
+     }
+-
+-    final (codec, descriptor) = result;
+-    if (_isCancelled) {
+-      descriptor.dispose();
++    final ui.FrameInfo frame;
++    try {
++      if (_isCancelled) {
++        return null;
++      }
++      frame = await codec.getNextFrame();
++    } finally {
+       codec.dispose();
+-      return null;
+     }
+-
+-    final frame = await codec.getNextFrame();
+-    descriptor.dispose();
+-    codec.dispose();
+     if (_isCancelled) {
+       frame.image.dispose();
+       return null;
+     }
+-
+     return frame;
+   }
+ 
++  Future<ui.FrameInfo?> _fromEncodedPlatformImage(int address, int length) async {
++    return _firstFrame(await _codecFromPlatformImage(address, length));
++  }
++
+   Future<ui.FrameInfo?> _fromDecodedPlatformImage(int address, int width, int height, int rowBytes) async {
+-    final pointer = Pointer<Uint8>.fromAddress(address);
+-    if (_isCancelled) {
+-      malloc.free(pointer);
+-      return null;
+-    }
++    return _firstFrame(
++      await _codecFromPlatformImage(
++        address,
++        rowBytes * height,
++        raw: (width: width, height: height, rowBytes: rowBytes),
++      ),
++    );
++  }
++}
+ 
+-    final size = rowBytes * height;
+-    final ui.ImmutableBuffer buffer;
+-    try {
+-      buffer = await ImmutableBuffer.fromUint8List(pointer.asTypedList(size));
+-    } finally {
+-      malloc.free(pointer);
+-    }
++// Disposing the descriptor immediately after instantiateCodec can invalidate
++// the very first frame. Keep it alive until the still or animation is done.
++class _PlatformImageCodec implements ui.Codec {
++  final ui.Codec _codec;
++  final ui.ImageDescriptor _descriptor;
+ 
+-    if (_isCancelled) {
+-      buffer.dispose();
+-      return null;
+-    }
++  _PlatformImageCodec(this._codec, this._descriptor);
+ 
+-    final descriptor = ui.ImageDescriptor.raw(
+-      buffer,
+-      width: width,
+-      height: height,
+-      rowBytes: rowBytes,
+-      pixelFormat: ui.PixelFormat.rgba8888,
+-    );
+-    buffer.dispose();
++  @override
++  int get frameCount => _codec.frameCount;
+ 
+-    final codec = await descriptor.instantiateCodec();
+-    if (_isCancelled) {
+-      descriptor.dispose();
+-      codec.dispose();
+-      return null;
+-    }
++  @override
++  int get repetitionCount => _codec.repetitionCount;
+ 
+-    final frame = await codec.getNextFrame();
+-    descriptor.dispose();
+-    codec.dispose();
+-    if (_isCancelled) {
+-      frame.image.dispose();
+-      return null;
+-    }
++  @override
++  Future<ui.FrameInfo> getNextFrame() => _codec.getNextFrame();
+ 
+-    return frame;
++  @override
++  void dispose() {
++    try {
++      _codec.dispose();
++    } finally {
++      _descriptor.dispose();
++    }
+   }
+ }
+diff --git a/mobile/lib/infrastructure/loaders/local_image_request.dart b/mobile/lib/infrastructure/loaders/local_image_request.dart
+index 403e5d34cb5400acb8f5d72533477b9fec7785df..e2252ec3c0366256d8ed2efd27bf6bd9a350ea79 100644
+--- a/mobile/lib/infrastructure/loaders/local_image_request.dart
++++ b/mobile/lib/infrastructure/loaders/local_image_request.dart
+@@ -50,8 +50,7 @@ class LocalImageRequest extends ImageRequest {
+       return null;
+     }
+ 
+-    final (codec, _) = await _codecFromEncodedPlatformImage(info['pointer']!, info['length']!) ?? (null, null);
+-    return codec;
++    return _codecFromPlatformImage(info['pointer']!, info['length']!);
+   }
+ 
+   @override
 diff --git a/mobile/lib/infrastructure/loaders/remote_image_request.dart b/mobile/lib/infrastructure/loaders/remote_image_request.dart
-index 40705c16d277ef69d74a2f62086b30cad921adad..b0bf5b2ebe36a93d405846cfd8a62f1e82cc54dd 100644
+index 40705c16d277ef69d74a2f62086b30cad921adad..d697d4874400812dc454b634ec1d2afa16d71824 100644
 --- a/mobile/lib/infrastructure/loaders/remote_image_request.dart
 +++ b/mobile/lib/infrastructure/loaders/remote_image_request.dart
 @@ -2,8 +2,10 @@ part of 'image_request.dart';
@@ -4838,7 +5312,7 @@ index 40705c16d277ef69d74a2f62086b30cad921adad..b0bf5b2ebe36a93d405846cfd8a62f1e
      // Android falls back to encoded data if native decoding fails, so check for both shapes of the response.
      final frame = switch (info) {
        {'pointer': int pointer, 'length': int length} => await _fromEncodedPlatformImage(pointer, length),
-@@ -28,7 +36,13 @@ class RemoteImageRequest extends ImageRequest {
+@@ -28,13 +36,18 @@ class RemoteImageRequest extends ImageRequest {
        return null;
      }
  
@@ -4853,6 +5327,13 @@ index 40705c16d277ef69d74a2f62086b30cad921adad..b0bf5b2ebe36a93d405846cfd8a62f1e
      if (info == null) {
        return null;
      }
+ 
+-    final (codec, _) = await _codecFromEncodedPlatformImage(info['pointer']!, info['length']!) ?? (null, null);
+-    return codec;
++    return _codecFromPlatformImage(info['pointer']!, info['length']!);
+   }
+ 
+   @override
 diff --git a/mobile/lib/infrastructure/repositories/backup.repository.dart b/mobile/lib/infrastructure/repositories/backup.repository.dart
 index 0241711d4b0ad619a18bffdb392a680df2ba3c6b..412f5a13a14b434610eae56698bc56e3c6623404 100644
 --- a/mobile/lib/infrastructure/repositories/backup.repository.dart
@@ -4899,13 +5380,29 @@ index 0241711d4b0ad619a18bffdb392a680df2ba3c6b..412f5a13a14b434610eae56698bc56e3
        )
        ..orderBy([(localAsset) => OrderingTerm.desc(localAsset.createdAt)]);
 diff --git a/mobile/lib/infrastructure/repositories/db.repository.dart b/mobile/lib/infrastructure/repositories/db.repository.dart
-index 69e45685de2c0cee474aba297d4d193268f2ec41..d8298d69ae3fd170bb3daac14259022937cb794b 100644
+index 69e45685de2c0cee474aba297d4d193268f2ec41..c3b0803e0bbdb561ad8f9d0b056fdf5afc7d27ed 100644
 --- a/mobile/lib/infrastructure/repositories/db.repository.dart
 +++ b/mobile/lib/infrastructure/repositories/db.repository.dart
-@@ -119,8 +119,69 @@ class Drift extends $Drift {
+@@ -2,6 +2,7 @@ import 'dart:async';
+ import 'dart:io';
+ 
+ import 'package:drift/drift.dart';
++import 'package:drift/isolate.dart' show DriftRemoteException;
+ // ignore: implementation_imports, invalid_use_of_internal_member
+ import 'package:drift/src/runtime/executor/stream_queries.dart' show StreamQueryStore;
+ import 'package:drift_sqlite_async/drift_sqlite_async.dart';
+@@ -119,19 +120,139 @@ class Drift extends $Drift {
      }
    }
  
++  /// Pre-existing album placeholders and items restored from the trash can
++  /// lack a sort key even though they have a capture time. Repair only gaps,
++  /// keeping any local time that a sync has already supplied.
++  Future<void> repairTimelineClocks() async {
++    await _backfillLocalDateTimes(this);
++    await _backfillLocalDateTimes(this, table: 'remote_asset_entity');
++  }
++
 +  /// Fills `local_date_time` for rows that predate it.
 +  ///
 +  /// The timeline orders on this column directly so that its indexes apply, so
@@ -4960,7 +5457,7 @@ index 69e45685de2c0cee474aba297d4d193268f2ec41..d8298d69ae3fd170bb3daac142590229
 +      }
 +
 +      await database.customStatement(
-+        'UPDATE $table SET local_date_time = CASE id$cases END WHERE id IN ($ids)',
++        'UPDATE $table SET local_date_time = CASE id$cases END WHERE id IN ($ids) AND local_date_time IS NULL',
 +        arguments,
 +      );
 +      lastId = rows.last.read<String>('id');
@@ -4970,10 +5467,75 @@ index 69e45685de2c0cee474aba297d4d193268f2ec41..d8298d69ae3fd170bb3daac142590229
    @override
 -  int get schemaVersion => 31;
 +  int get schemaVersion => 34;
++
++  // SQLite can refuse a contended BEGIN or WAL setup immediately even with
++  // a busy timeout. Retry only while waiting for the writer, never after a
++  // migration has started or for a different error.
++  Future<void> _waitForWriter(Future<void> Function() acquire, {bool Function()? started}) async {
++    final elapsed = Stopwatch()..start();
++    for (var attempt = 0; ; attempt++) {
++      try {
++        await acquire();
++        return;
++      } catch (error) {
++        final cause = error is DriftRemoteException ? error.remoteCause : error;
++        if (cause is! SqliteException ||
++            cause.resultCode != SqlError.SQLITE_BUSY ||
++            started?.call() == true ||
++            attempt >= 7 ||
++            elapsed.elapsed.inSeconds >= 30) {
++          rethrow;
++        }
++        await Future<void>.delayed(Duration(milliseconds: 25 << attempt));
++      }
++    }
++  }
++
++  // A background backup and the gallery can read the old version together.
++  // Read it again after acquiring the write lock and publish the version in
++  // the same transaction as the schema. Drift also sets it after onUpgrade.
++  Future<void> _migrateOnce(int to, Future<void> Function(int current) apply) async {
++    var entered = false;
++    await _waitForWriter(
++      () => transaction(() async {
++        entered = true;
++        final current = (await customSelect('PRAGMA user_version').getSingle()).read<int>('user_version');
++        if (current == to) {
++          return;
++        }
++        if (current > to) {
++          throw StateError('Cannot downgrade the library from $current to $to');
++        }
++        await apply(current);
++        await customStatement('PRAGMA user_version = $to');
++      }),
++      started: () => entered,
++    );
++  }
  
    @override
    MigrationStrategy get migration => MigrationStrategy(
-@@ -318,6 +379,34 @@ class Drift extends $Drift {
++    onCreate: (m) => _migrateOnce(schemaVersion, (current) async {
++      if (current != 0) {
++        throw StateError('Unexpected initialized library at version $current');
++      }
++      await m.createAll();
++    }),
+     onUpgrade: (m, from, to) async {
+       // Run migration steps without foreign keys and re-enable them later
+       await customStatement('PRAGMA foreign_keys = OFF');
+ 
+       try {
+-        await transaction(
+-          () => m.runMigrationSteps(
+-            from: from,
++        await _migrateOnce(to, (current) async {
++          await m.runMigrationSteps(
++            from: current,
+             to: to,
+             steps: migrationSteps(
+               from1To2: (m, v2) async {
+@@ -318,9 +439,37 @@ class Drift extends $Drift {
                from30To31: (m, v31) async {
                  await m.createIndex(v31.idxRemoteAssetUploaded);
                },
@@ -5006,8 +5568,23 @@ index 69e45685de2c0cee474aba297d4d193268f2ec41..d8298d69ae3fd170bb3daac142590229
 +                await m.createIndex(v34.idxLocalAssetMissingThumbHash);
 +              },
              ),
-           ),
-         );
+-          ),
+-        );
++          );
++        });
+ 
+         if (kDebugMode) {
+           // Fail if the migration broke foreign keys
+@@ -336,8 +485,8 @@ class Drift extends $Drift {
+     beforeOpen: (details) async {
+       await customStatement('PRAGMA foreign_keys = ON');
+       await customStatement('PRAGMA synchronous = NORMAL');
+-      await customStatement('PRAGMA journal_mode = WAL');
+       await customStatement('PRAGMA busy_timeout = 30000'); // 30s
++      await _waitForWriter(() => customStatement('PRAGMA journal_mode = WAL'));
+       await customStatement('PRAGMA cache_size = -32000'); // 32MB
+       await customStatement('PRAGMA temp_store = MEMORY');
+     },
 diff --git a/mobile/lib/infrastructure/repositories/db.repository.drift.dart b/mobile/lib/infrastructure/repositories/db.repository.drift.dart
 index a5996716edfbdc54029e1f6c8cc202b562362ac7..21b944396988661d95dcf664e594fb7165377eae 100644
 --- a/mobile/lib/infrastructure/repositories/db.repository.drift.dart
@@ -7234,8 +7811,28 @@ index 75f785016830bf578747f1e16f17aac4cd7944f4..621288f862e936c8d3c793b8c9c1cdcc
          ),
        );
      }
+diff --git a/mobile/lib/infrastructure/repositories/remote_album.repository.dart b/mobile/lib/infrastructure/repositories/remote_album.repository.dart
+index b9cd41c960ed480663eaaf86161098ec1cf76009..e26ab5b5c725238a95d8e1e3e5c231410ef568c0 100644
+--- a/mobile/lib/infrastructure/repositories/remote_album.repository.dart
++++ b/mobile/lib/infrastructure/repositories/remote_album.repository.dart
+@@ -6,6 +6,7 @@ import 'package:immich_mobile/constants/enums.dart';
+ import 'package:immich_mobile/domain/models/album/album.model.dart';
+ import 'package:immich_mobile/domain/models/asset/base_asset.model.dart';
+ import 'package:immich_mobile/domain/models/user.model.dart';
++import 'package:immich_mobile/infrastructure/entities/local_asset.entity.dart';
+ import 'package:immich_mobile/infrastructure/entities/remote_album.entity.drift.dart';
+ import 'package:immich_mobile/infrastructure/entities/remote_album_asset.entity.drift.dart';
+ import 'package:immich_mobile/infrastructure/entities/remote_album_user.entity.drift.dart';
+@@ -320,6 +321,7 @@ class DriftRemoteAlbumRepository extends DriftDatabaseRepository {
+             name: Value(source.name),
+             type: Value(source.type),
+             createdAt: Value(source.createdAt),
++            localDateTime: Value(timelineLocalDateTime(source.createdAt)),
+             updatedAt: Value(source.updatedAt),
+             width: Value(source.width),
+             height: Value(source.height),
 diff --git a/mobile/lib/infrastructure/repositories/remote_asset.repository.dart b/mobile/lib/infrastructure/repositories/remote_asset.repository.dart
-index cdf8bfa15bae5d5768e51631124300fd3c1d99f0..ed7a2967a4ba9c8159e6f3a31d2e1a06ffed393d 100644
+index cdf8bfa15bae5d5768e51631124300fd3c1d99f0..b0701fe5d8d1ed304c24cf43918cc4f5a79fe646 100644
 --- a/mobile/lib/infrastructure/repositories/remote_asset.repository.dart
 +++ b/mobile/lib/infrastructure/repositories/remote_asset.repository.dart
 @@ -1,4 +1,5 @@
@@ -7330,6 +7927,68 @@ index cdf8bfa15bae5d5768e51631124300fd3c1d99f0..ed7a2967a4ba9c8159e6f3a31d2e1a06
    Future<List<RemoteAsset>> getStackChildren(RemoteAsset asset) {
      final stackId = asset.stackId;
      if (stackId == null) {
+@@ -261,15 +321,18 @@ class RemoteAssetRepository extends DriftDatabaseRepository {
+     Option<bool> isFavorite = const .none(),
+     Option<AssetVisibility> visibility = const .none(),
+     Option<DateTime> createdAt = const .none(),
++    String? timeZone,
+   }) async {
+     if ([isFavorite, visibility, createdAt].every((option) => option.isNone)) {
+       return;
+     }
+ 
++    final clock = createdAt.map((instant) => _editedClock(instant, timeZone));
+     final companion = RemoteAssetEntityCompanion(
+       visibility: visibility.toDriftValue(),
+       isFavorite: isFavorite.toDriftValue(),
+       createdAt: createdAt.toDriftValue(),
++      localDateTime: clock.toDriftValue(),
+     );
+     return _db.batch((batch) {
+       for (final remoteId in remoteIds) {
+@@ -291,7 +354,19 @@ class RemoteAssetRepository extends DriftDatabaseRepository {
+     });
+   }
+ 
++  // The editor sends an instant plus the offset chosen for the picture.
++  // Keep the date header in that zone even before the next metadata sync.
++  DateTime _editedClock(DateTime value, String? timeZone) {
++    final offset = RegExp(r'^UTC([+-])(\d{2}):(\d{2})$').firstMatch(timeZone ?? '');
++    if (offset == null) {
++      return value.isUtc ? value : timelineLocalDateTime(value);
++    }
++    final minutes = int.parse(offset[2]!) * 60 + int.parse(offset[3]!);
++    return value.toUtc().add(Duration(minutes: offset[1] == '-' ? -minutes : minutes));
++  }
++
+   Future<void> updateDateTime(List<String> ids, DateTime dateTime, {String? timeZone}) {
++    final clock = _editedClock(dateTime, timeZone);
+     return _db.batch((batch) async {
+       for (final id in ids) {
+         batch.update(
+@@ -304,7 +379,7 @@ class RemoteAssetRepository extends DriftDatabaseRepository {
+         );
+         batch.update(
+           _db.remoteAssetEntity,
+-          RemoteAssetEntityCompanion(createdAt: Value(dateTime)),
++          RemoteAssetEntityCompanion(createdAt: Value(dateTime), localDateTime: Value(clock)),
+           where: (e) => e.id.equals(id),
+         );
+       }
+diff --git a/mobile/lib/infrastructure/repositories/settings.repository.dart b/mobile/lib/infrastructure/repositories/settings.repository.dart
+index 706377933620c5d71a32a8616d510e427f80dbb8..c99896c87877be691090a2cc0e90d50d75bbdb70 100644
+--- a/mobile/lib/infrastructure/repositories/settings.repository.dart
++++ b/mobile/lib/infrastructure/repositories/settings.repository.dart
+@@ -21,7 +21,8 @@ class SettingsRepository extends CachedKeyValueRepository<SettingsKey, AppConfig
+   }
+ 
+   static Future<SettingsRepository> ensureInitialized(Drift db) async {
+-    if (_instance == null) {
++    // A worker isolate can outlive the connection from its previous run.
++    if (!identical(_instance?._db, db)) {
+       final instance = SettingsRepository._(db);
+       await instance.refresh();
+       _instance = instance;
 diff --git a/mobile/lib/infrastructure/repositories/sync_api.repository.dart b/mobile/lib/infrastructure/repositories/sync_api.repository.dart
 index e9d57f75060bb0923ba4a7f454650a1c429a74e3..a8d207b4d0ec667f6dc85bfeee2e5a1d1e1b48db 100644
 --- a/mobile/lib/infrastructure/repositories/sync_api.repository.dart
@@ -7404,7 +8063,7 @@ index e9d57f75060bb0923ba4a7f454650a1c429a74e3..a8d207b4d0ec667f6dc85bfeee2e5a1d
      final List<SyncEvent> data = [];
  
 diff --git a/mobile/lib/infrastructure/repositories/sync_stream.repository.dart b/mobile/lib/infrastructure/repositories/sync_stream.repository.dart
-index bdfb1942ab058114bbe0b55e3b14346b14ac2fcd..cfd13cb32626136b1a4cffd3fa8b373efb5a42e2 100644
+index bdfb1942ab058114bbe0b55e3b14346b14ac2fcd..c8e311f85755b65e7422c7d5009681e204040ea9 100644
 --- a/mobile/lib/infrastructure/repositories/sync_stream.repository.dart
 +++ b/mobile/lib/infrastructure/repositories/sync_stream.repository.dart
 @@ -16,6 +16,7 @@ import 'package:immich_mobile/infrastructure/entities/asset_ocr.entity.drift.dar
@@ -7480,7 +8139,7 @@ index bdfb1942ab058114bbe0b55e3b14346b14ac2fcd..cfd13cb32626136b1a4cffd3fa8b373e
 +          // The timeline orders on this column directly, so a null would sink
 +          // the asset to the end of the gallery. Servers normally supply it;
 +          // derive it from the capture time when they do not.
-+          localDateTime: Value(asset.localDateTime ?? _wallClockOf(asset.fileCreatedAt ?? asset.createdAt)),
++          localDateTime: Value(asset.localDateTime ?? _wallClockOf(asset.fileCreatedAt)),
 +          thumbHash: Value(asset.thumbhash),
 +          deletedAt: Value(asset.deletedAt),
 +          visibility: Value(asset.visibility.toAssetVisibility()),
@@ -7498,7 +8157,7 @@ index bdfb1942ab058114bbe0b55e3b14346b14ac2fcd..cfd13cb32626136b1a4cffd3fa8b373e
      } catch (error, stack) {
        _logger.severe('Error: updateAssetsV1 - $debugLabel', error, stack);
        rethrow;
-@@ -236,40 +241,97 @@ class SyncStreamRepository extends DriftDatabaseRepository {
+@@ -236,40 +241,128 @@ class SyncStreamRepository extends DriftDatabaseRepository {
  
    Future<void> updateAssetsV2(Iterable<SyncAssetV2> data, {String debugLabel = 'user'}) async {
      try {
@@ -7517,7 +8176,7 @@ index bdfb1942ab058114bbe0b55e3b14346b14ac2fcd..cfd13cb32626136b1a4cffd3fa8b373e
 +          // The timeline orders on this column directly, so a null would sink
 +          // the asset to the end of the gallery. Servers normally supply it;
 +          // derive it from the capture time when they do not.
-+          localDateTime: Value(asset.localDateTime ?? _wallClockOf(asset.fileCreatedAt ?? asset.createdAt)),
++          localDateTime: Value(asset.localDateTime ?? _wallClockOf(asset.fileCreatedAt)),
 +          thumbHash: Value(asset.thumbhash),
 +          deletedAt: Value(asset.deletedAt),
 +          visibility: Value(asset.visibility.toAssetVisibility()),
@@ -7542,11 +8201,42 @@ index bdfb1942ab058114bbe0b55e3b14346b14ac2fcd..cfd13cb32626136b1a4cffd3fa8b373e
 +    if (assets.isEmpty) {
 +      return;
 +    }
-+    void insert(Batch batch, RemoteAssetEntityCompanion asset) => batch.insert(
-+      _db.remoteAssetEntity,
-+      asset,
-+      onConflict: DoUpdate((_) => asset.copyWith(id: const Value.absent())),
-+    );
++    void insert(Batch batch, RemoteAssetEntityCompanion asset) {
++      final update = asset.copyWith(id: const Value.absent());
++      if (asset.localDateTime.value != null) {
++        batch.insert(_db.remoteAssetEntity, asset, onConflict: DoUpdate((_) => update));
++        return;
++      }
++
++      // Missing capture time on an existing row must not replace its day
++      // with the upload date. Use the same stored instant for both indexes,
++      // inside the upsert so that concurrent syncs cannot race a prior read.
++      // Keep ISO milliseconds and Z: timeline paging compares the raw text.
++      Expression<String> clock(Expression<DateTime> instant) => FunctionCallExpression('strftime', [
++        const Constant('%Y-%m-%dT%H:%M:%fZ'),
++        instant,
++        const Constant('localtime'),
++      ]);
++      final previous = _db.remoteAssetEntity.createdAt;
++      final updated = update.toColumns(true);
++      updated['local_date_time'] = clock(previous);
++
++      // On a first sighting only, use the upload instant if available. If
++      // both are missing, created_at defaults to the current SQL timestamp.
++      final uploaded = asset.uploadedAt.value;
++      final inserted = asset.toColumns(true);
++      if (uploaded != null) {
++        inserted['created_at'] = Variable<DateTime>(uploaded);
++      }
++      final first = uploaded == null ? currentDateAndTime : Variable<DateTime>(uploaded);
++      inserted['local_date_time'] = clock(first);
++
++      batch.insert(
++        _db.remoteAssetEntity,
++        RawValuesInsertable<RemoteAssetEntityData>(inserted),
++        onConflict: DoUpdate((_) => RawValuesInsertable<RemoteAssetEntityData>(updated)),
++      );
++    }
 +
 +    try {
 +      // The ordinary path remains one atomic batch with no extra queries.
@@ -7837,6 +8527,18 @@ index 6a9fbdb2041247c80341460b92d4b6fabffb8e6b..777e6ddfc39212fcce8ed7c85962702b
        origin: origin,
      );
    }
+diff --git a/mobile/lib/infrastructure/repositories/trashed_local_asset.repository.dart b/mobile/lib/infrastructure/repositories/trashed_local_asset.repository.dart
+index 08712588d96127d7a645070d9f256742845abbfe..7672de791309b14199c227efd669d3d3c7fad378 100644
+--- a/mobile/lib/infrastructure/repositories/trashed_local_asset.repository.dart
++++ b/mobile/lib/infrastructure/repositories/trashed_local_asset.repository.dart
+@@ -190,6 +190,7 @@ class DriftTrashedLocalAssetRepository extends DriftDatabaseRepository {
+         name: e.name,
+         type: e.type,
+         createdAt: Value(e.createdAt),
++        localDateTime: Value(timelineLocalDateTime(e.createdAt)),
+         updatedAt: Value(e.updatedAt),
+         width: Value(e.width),
+         height: Value(e.height),
 diff --git a/mobile/lib/main.dart b/mobile/lib/main.dart
 index f576a7c63c4544b7a2e2ebab86e827eb31c4464b..4695b662d4a1f2f90c596668b4bd27f54dd9956b 100644
 --- a/mobile/lib/main.dart
@@ -10268,40 +10970,88 @@ index 978fcf7c57073ab54d7962a68849a1384b5e0e06..3c1f6f10c4b5812105ea0da7b45af0aa
                        if (asset.width != null) _buildInfoRow(context, "width".t(context: context), "${asset.width}px"),
                        if (asset.height != null)
 diff --git a/mobile/lib/pages/common/settings.page.dart b/mobile/lib/pages/common/settings.page.dart
-index d102fe0d3b626ce6d379fb868138ac97c93602c4..7cdb8b0de4c2cb87da51f61bb7fc2f0a408aaa75 100644
+index d102fe0d3b626ce6d379fb868138ac97c93602c4..5a41db8be819b2d6fdde8ad860e77088b94552b2 100644
 --- a/mobile/lib/pages/common/settings.page.dart
 +++ b/mobile/lib/pages/common/settings.page.dart
-@@ -1,11 +1,14 @@
+@@ -1,39 +1,72 @@
 +import 'dart:io';
++
  import 'package:auto_route/auto_route.dart';
  import 'package:easy_localization/easy_localization.dart';
  import 'package:flutter/material.dart';
-+import 'package:immich_mobile/widgets/settings/inhouse_updates_settings.dart';
  import 'package:flutter_hooks/flutter_hooks.dart' hide Store;
++import 'package:hooks_riverpod/hooks_riverpod.dart';
  import 'package:immich_mobile/extensions/build_context_extensions.dart';
  import 'package:immich_mobile/generated/translations.g.dart';
++import 'package:immich_mobile/providers/auth.provider.dart';
  import 'package:immich_mobile/routing/router.dart';
  import 'package:immich_mobile/widgets/settings/advanced_settings.dart';
 +import 'package:immich_mobile/widgets/settings/app_health_settings.dart';
  import 'package:immich_mobile/widgets/settings/asset_list_settings/asset_list_settings.dart';
  import 'package:immich_mobile/widgets/settings/asset_viewer_settings/asset_viewer_settings.dart';
  import 'package:immich_mobile/widgets/settings/backup_settings/drift_backup_settings.dart';
-@@ -16,8 +19,12 @@ import 'package:immich_mobile/widgets/settings/networking_settings/networking_se
+ import 'package:immich_mobile/widgets/settings/beta_sync_settings/sync_status_and_actions.dart';
+ import 'package:immich_mobile/widgets/settings/free_up_space_settings.dart';
++import 'package:immich_mobile/widgets/settings/inhouse_updates_settings.dart';
+ import 'package:immich_mobile/widgets/settings/language_settings.dart';
+ import 'package:immich_mobile/widgets/settings/networking_settings/networking_settings.dart';
  import 'package:immich_mobile/widgets/settings/notification_setting.dart';
  import 'package:immich_mobile/widgets/settings/preference_settings/preference_setting.dart';
- import 'package:immich_mobile/widgets/settings/settings_card.dart';
 +import 'package:immich_mobile/widgets/settings/server_management_settings.dart';
+ import 'package:immich_mobile/widgets/settings/settings_card.dart';
  
  enum SettingSection {
-+  updates('Actualizaciones A/B', Icons.system_update_outlined, 'A: cambios recientes. B: versiones revisadas.'),
-+  health('App Health', Icons.health_and_safety_outlined, 'Connection, backup, storage and diagnostics'),
-+  server('Server management', Icons.dns_outlined, 'Disks, backups and Windows settings'),
-   advanced('advanced', Icons.build_outlined, "advanced_settings_tile_subtitle"),
-   assetViewer('asset_viewer_settings_title', Icons.image_outlined, "asset_viewer_settings_subtitle"),
-   backup('backup', Icons.cloud_upload_outlined, "backup_settings_subtitle"),
-@@ -34,6 +41,9 @@ enum SettingSection {
+-  advanced('advanced', Icons.build_outlined, "advanced_settings_tile_subtitle"),
+-  assetViewer('asset_viewer_settings_title', Icons.image_outlined, "asset_viewer_settings_subtitle"),
+-  backup('backup', Icons.cloud_upload_outlined, "backup_settings_subtitle"),
+-  freeUpSpace('free_up_space', Icons.cleaning_services_outlined, "free_up_space_settings_subtitle"),
+-  languages('language', Icons.language, "setting_languages_subtitle"),
+-  networking('networking_settings', Icons.wifi, "networking_subtitle"),
+-  notifications('notifications', Icons.notifications_none_rounded, "setting_notifications_subtitle"),
+-  preferences('preferences_settings_title', Icons.interests_outlined, "preferences_settings_subtitle"),
+-  timeline('asset_list_settings_title', Icons.auto_awesome_mosaic_outlined, "asset_list_settings_subtitle"),
+-  beta('sync_status', Icons.sync_outlined, "sync_status_subtitle");
+-
+-  final String title;
+-  final String subtitle;
++  backup(Icons.cloud_upload_outlined),
++  server(Icons.computer_outlined),
++  freeUpSpace(Icons.cleaning_services_outlined),
++  preferences(Icons.tune_rounded),
++  notifications(Icons.notifications_none_rounded),
++  updates(Icons.system_update_outlined),
++  timeline(Icons.grid_view_rounded),
++  assetViewer(Icons.photo_outlined),
++  languages(Icons.language_rounded),
++
++  networking(Icons.wifi_rounded),
++  beta(Icons.sync_rounded),
++  health(Icons.monitor_heart_outlined),
++  advanced(Icons.settings_outlined);
++
++  const SettingSection(this.icon);
    final IconData icon;
  
++  String label(BuildContext context) {
++    final es = Localizations.localeOf(context).languageCode == 'es';
++    return switch (this) {
++      backup => 'backup'.tr(),
++      server => es ? 'Tu ordenador' : 'Your PC',
++      freeUpSpace => 'free_up_space'.tr(),
++      preferences => 'preferences_settings_title'.tr(),
++      notifications => 'notifications'.tr(),
++      updates => es ? 'Actualizaciones' : 'Updates',
++      timeline => 'asset_list_settings_title'.tr(),
++      assetViewer => es ? 'Visor de fotos' : 'asset_viewer_settings_title'.tr(),
++      languages => 'language'.tr(),
++
++      networking => 'networking_settings'.tr(),
++      beta => 'sync_status'.tr(),
++      health => es ? 'Diagnóstico' : 'Diagnostics',
++      advanced => es ? 'Opciones avanzadas' : 'advanced'.tr(),
++    };
++  }
++
    Widget get widget => switch (this) {
 +    SettingSection.updates => const InhouseUpdatesSettings(),
 +    SettingSection.health => const AppHealthSettings(),
@@ -10309,50 +11059,61 @@ index d102fe0d3b626ce6d379fb868138ac97c93602c4..7cdb8b0de4c2cb87da51f61bb7fc2f0a
      SettingSection.advanced => const AdvancedSettings(),
      SettingSection.assetViewer => const AssetViewerSettings(),
      SettingSection.backup => const DriftBackupSettings(),
-@@ -49,6 +59,32 @@ enum SettingSection {
-   const SettingSection(this.title, this.icon, this.subtitle);
+@@ -45,98 +78,131 @@ enum SettingSection {
+     SettingSection.timeline => const AssetListSettings(),
+     SettingSection.beta => const SyncStatusAndActions(),
+   };
+-
+-  const SettingSection(this.title, this.icon, this.subtitle);
  }
  
-+const _settingGroups = [
-+  (title: 'backup', sections: [SettingSection.backup, SettingSection.freeUpSpace, SettingSection.server]),
-+  (
-+    title: 'preferences_settings_title',
-+    sections: [
-+      SettingSection.preferences,
-+      SettingSection.timeline,
-+      SettingSection.assetViewer,
-+      SettingSection.notifications,
-+      SettingSection.languages,
-+    ],
-+  ),
-+  (
-+    title: 'advanced',
-+    sections: [
-+      SettingSection.updates,
-+      SettingSection.health,
-+      SettingSection.networking,
-+      SettingSection.beta,
-+      SettingSection.advanced,
-+    ],
-+  ),
++const _secondary = [
++  SettingSection.timeline,
++  SettingSection.assetViewer,
++  SettingSection.languages,
++  SettingSection.networking,
++  SettingSection.beta,
++  SettingSection.health,
++  SettingSection.advanced,
 +];
 +
-+bool _isSectionAvailable(SettingSection section) => section != SettingSection.updates || Platform.isAndroid;
++List<List<SettingSection>> settingsGroups({required bool admin, required bool android}) => [
++  [SettingSection.backup, if (admin) SettingSection.server, SettingSection.freeUpSpace],
++  [SettingSection.preferences, SettingSection.notifications, if (android) SettingSection.updates],
++];
 +
  @RoutePage()
- class SettingsPage extends StatelessWidget {
+-class SettingsPage extends StatelessWidget {
++class SettingsPage extends ConsumerWidget {
    const SettingsPage({super.key});
-@@ -57,7 +93,7 @@ class SettingsPage extends StatelessWidget {
-   Widget build(BuildContext context) {
-     context.locale;
+ 
+   @override
+-  Widget build(BuildContext context) {
+-    context.locale;
++  Widget build(BuildContext context, WidgetRef ref) {
++    final admin = ref.watch(authProvider.select((user) => user.isAdmin));
++
++    final groups = settingsGroups(admin: admin, android: Platform.isAndroid);
      return Scaffold(
--      appBar: AppBar(centerTitle: false, title: const Text('settings').tr()),
-+      appBar: AppBar(centerTitle: false, title: context.isMobile ? null : const Text('settings').tr()),
-       body: context.isMobile ? const _MobileLayout() : const _TabletLayout(),
+       appBar: AppBar(centerTitle: false, title: const Text('settings').tr()),
+-      body: context.isMobile ? const _MobileLayout() : const _TabletLayout(),
++      body: SafeArea(
++        top: false,
++        child: MediaQuery.sizeOf(context).width < 700
++            ? SettingsOverview(groups: groups)
++            : _TabletLayout(groups: groups),
++      ),
      );
    }
-@@ -67,36 +103,42 @@ class _MobileLayout extends StatelessWidget {
-   const _MobileLayout();
+ }
+ 
+-class _MobileLayout extends StatelessWidget {
+-  const _MobileLayout();
++class SettingsOverview extends StatelessWidget {
++  const SettingsOverview({super.key, required this.groups});
++
++  final List<List<SettingSection>> groups;
++
    @override
    Widget build(BuildContext context) {
 -    final List<Widget> settings = SettingSection.values
@@ -10383,59 +11144,67 @@ index d102fe0d3b626ce6d379fb868138ac97c93602c4..7cdb8b0de4c2cb87da51f61bb7fc2f0a
 -        subtitle: context.t.whats_new_settings_subtitle,
 -        settingRoute: const WhatsNewRoute(),
 -      ),
++    final colors = context.colorScheme;
++    SettingsCard row(SettingSection item) => SettingsCard(
++      title: item.label(context),
++      icon: item.icon,
++      settingRoute: item == SettingSection.beta ? const SyncStatusRoute() : SettingsSubRoute(section: item),
++    );
++
 +    return ListView(
-+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 60),
++      padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
 +      children: [
-+        Padding(
-+          padding: const EdgeInsets.fromLTRB(8, 4, 8, 16),
-+          child: Text('settings'.tr(), style: context.textTheme.headlineLarge),
-+        ),
-+        for (final group in _settingGroups) ...[
-+          Padding(
-+            padding: const EdgeInsets.fromLTRB(8, 12, 8, 10),
-+            child: Text(group.title.tr(), style: context.textTheme.labelLarge?.copyWith(color: context.primaryColor)),
-+          ),
-+          SettingsGroup(
-+            children: [
-+              for (final setting in group.sections.where(_isSectionAvailable))
-+                SettingsCard(
-+                  title: setting.title.tr(),
-+                  subtitle: setting.subtitle.tr(),
-+                  icon: setting.icon,
-+                  settingRoute: setting == SettingSection.beta
-+                      ? const SyncStatusRoute()
-+                      : SettingsSubRoute(section: setting),
-+                ),
-+              if (group == _settingGroups.last)
++        for (final group in groups) ...[
++          SettingsGroup(children: [for (final item in group) row(item)]),
++          const SizedBox(height: 12),
++        ],
++        SettingsGroup(
++          children: [
++            ExpansionTile(
++              key: const PageStorageKey('photos.more_settings'),
++              tilePadding: const EdgeInsets.symmetric(horizontal: 20),
++              shape: const Border(),
++              collapsedShape: const Border(),
++              leading: const Icon(Icons.more_horiz_rounded),
++              textColor: colors.onSurface,
++              collapsedTextColor: colors.onSurface,
++              iconColor: colors.primary,
++              collapsedIconColor: colors.onSurfaceVariant,
++              title: Text(Localizations.localeOf(context).languageCode == 'es' ? 'Más ajustes' : 'More settings'),
++              children: [
++                for (final item in _secondary) row(item),
 +                SettingsCard(
 +                  icon: Icons.auto_awesome_outlined,
 +                  title: context.t.whats_new,
-+                  subtitle: context.t.whats_new_settings_subtitle,
 +                  settingRoute: const WhatsNewRoute(),
 +                ),
-+            ],
-+          ),
-+          const SizedBox(height: 8),
-+        ],
++              ],
++            ),
++          ],
++        ),
 +      ],
      );
 -    return ListView(padding: const EdgeInsets.only(top: 10.0, bottom: 60), children: [...settings]);
    }
  }
  
-@@ -104,7 +146,7 @@ class _TabletLayout extends HookWidget {
-   const _TabletLayout();
+ class _TabletLayout extends HookWidget {
+-  const _TabletLayout();
++  const _TabletLayout({required this.groups});
++  final List<List<SettingSection>> groups;
++
    @override
    Widget build(BuildContext context) {
 -    final selectedSection = useState<SettingSection>(SettingSection.values.first);
-+    final selectedSection = useState<SettingSection>(SettingSection.backup);
- 
+-
++    final selected = useState(SettingSection.backup);
      return Row(
-       mainAxisAlignment: MainAxisAlignment.start,
-@@ -113,18 +155,28 @@ class _TabletLayout extends HookWidget {
-           flex: 2,
-           child: CustomScrollView(
-             slivers: [
+-      mainAxisAlignment: MainAxisAlignment.start,
+       children: [
+-        Expanded(
+-          flex: 2,
+-          child: CustomScrollView(
+-            slivers: [
 -              ...SettingSection.values.map(
 -                (s) => SliverToBoxAdapter(
 -                  child: ListTile(
@@ -10445,32 +11214,59 @@ index d102fe0d3b626ce6d379fb868138ac97c93602c4..7cdb8b0de4c2cb87da51f61bb7fc2f0a
 -                    selectedColor: context.primaryColor,
 -                    selectedTileColor: context.themeData.highlightColor,
 -                    onTap: () => selectedSection.value = s,
-+              for (final group in _settingGroups) ...[
-+                SliverToBoxAdapter(
-+                  child: Padding(
-+                    padding: const EdgeInsets.fromLTRB(20, 20, 16, 8),
-+                    child: Text(group.title.tr(), style: context.textTheme.labelLarge),
++        SizedBox(
++          width: (MediaQuery.sizeOf(context).width * 0.35).clamp(245.0, 340.0),
++          child: ListView(
++            padding: const EdgeInsets.fromLTRB(12, 4, 12, 24),
++            children: [
++              for (final group in [...groups, _secondary]) ...[
++                if (group != groups.first) const Divider(height: 24),
++                for (final item in group)
++                  ListTile(
++                    title: Text(item.label(context)),
++                    leading: Icon(item.icon),
++                    selected: item == selected.value,
++                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
++                    selectedColor: context.colorScheme.onSecondaryContainer,
++                    selectedTileColor: context.colorScheme.secondaryContainer,
++                    onTap: () => selected.value = item,
                    ),
-                 ),
+-                ),
 -              ),
-+                ...group.sections
-+                    .where(_isSectionAvailable)
-+                    .map(
-+                      (s) => SliverToBoxAdapter(
-+                        child: ListTile(
-+                          title: Text(s.title).tr(),
-+                          leading: Icon(s.icon),
-+                          selected: s == selectedSection.value,
-+                          selectedColor: context.primaryColor,
-+                          selectedTileColor: context.themeData.highlightColor,
-+                          onTap: () => selectedSection.value = s,
-+                        ),
-+                      ),
-+                    ),
+-              SliverToBoxAdapter(
+-                child: ListTile(
+-                  title: Text('whats_new'.tr()),
+-                  leading: const Icon(Icons.auto_awesome_outlined),
+-                  onTap: () => context.pushRoute(const WhatsNewRoute()),
+-                ),
 +              ],
-               SliverToBoxAdapter(
-                 child: ListTile(
-                   title: Text('whats_new'.tr()),
++              ListTile(
++                title: Text(context.t.whats_new),
++                leading: const Icon(Icons.auto_awesome_outlined),
++                onTap: () => context.pushRoute(const WhatsNewRoute()),
+               ),
+             ],
+           ),
+         ),
+         const VerticalDivider(width: 1),
+-        Expanded(flex: 4, child: selectedSection.value.widget),
++        Expanded(child: selected.value.widget),
+       ],
+     );
+   }
+@@ -150,10 +216,9 @@ class SettingsSubPage extends StatelessWidget {
+ 
+   @override
+   Widget build(BuildContext context) {
+-    context.locale;
+     return Scaffold(
+-      appBar: AppBar(centerTitle: false, title: Text(section.title).tr()),
+-      body: section.widget,
++      appBar: AppBar(centerTitle: false, title: Text(section.label(context))),
++      body: SafeArea(top: false, child: section.widget),
+     );
+   }
+ }
 diff --git a/mobile/lib/pages/common/splash_screen.page.dart b/mobile/lib/pages/common/splash_screen.page.dart
 index 0d423875cb79594f093d445b989dd9143a6c9797..e60c804c6c54c0db0a1f0e2e887c83aa8bf46df6 100644
 --- a/mobile/lib/pages/common/splash_screen.page.dart
@@ -11363,7 +12159,7 @@ index 47a4625f8766ff2840a68c4640570f9fdd9e1960..7d21e9ef15e77942655314079c377958
    }
  }
 diff --git a/mobile/lib/presentation/pages/drift_library.page.dart b/mobile/lib/presentation/pages/drift_library.page.dart
-index 673df089d53ed976c037493a4ae3b1694c1f1492..e47443cd99e5f07f363734b784afce724c7c2576 100644
+index 673df089d53ed976c037493a4ae3b1694c1f1492..e435dc219ae04754b5eee5df1282afbf89d73c52 100644
 --- a/mobile/lib/presentation/pages/drift_library.page.dart
 +++ b/mobile/lib/presentation/pages/drift_library.page.dart
 @@ -1,21 +1,19 @@
@@ -11391,7 +12187,7 @@ index 673df089d53ed976c037493a4ae3b1694c1f1492..e47443cd99e5f07f363734b784afce72
  import 'package:immich_mobile/widgets/common/immich_sliver_app_bar.dart';
  import 'package:immich_mobile/widgets/map/map_thumbnail.dart';
  import 'package:maplibre_gl/maplibre_gl.dart';
-@@ -30,300 +28,349 @@ class DriftLibraryPage extends ConsumerWidget {
+@@ -30,300 +28,347 @@ class DriftLibraryPage extends ConsumerWidget {
        body: CustomScrollView(
          slivers: [
            ImmichSliverAppBar(snap: false, floating: false, pinned: true, showUploadButton: false),
@@ -11639,15 +12435,13 @@ index 673df089d53ed976c037493a4ae3b1694c1f1492..e47443cd99e5f07f363734b784afce72
 -          spacing: 8,
 -          runSpacing: 8,
 -          children: [_PeopleCollectionCard(), _PlacesCollectionCard(), _LocalAlbumsCollectionCard()],
-+    return Column(
-+      children: [
-+        _CollectionHeading(
-+          title: 'people'.t(context: context),
-+          onViewAll: () => context.pushRoute(const DriftPeopleCollectionRoute()),
-         ),
--      ),
-+        const CollectionPeopleRow(showNames: true),
-+      ],
+-        ),
++    return CollectionPeopleRow(
++      showNames: true,
++      header: _CollectionHeading(
++        title: 'people'.t(context: context),
++        onViewAll: () => context.pushRoute(const DriftPeopleCollectionRoute()),
+       ),
      );
    }
  }
@@ -11980,7 +12774,7 @@ index 673df089d53ed976c037493a4ae3b1694c1f1492..e47443cd99e5f07f363734b784afce72
      );
    }
  }
-@@ -332,115 +379,34 @@ class _LocalAlbumsCollectionCard extends ConsumerWidget {
+@@ -332,115 +377,34 @@ class _LocalAlbumsCollectionCard extends ConsumerWidget {
  final sharedWithPartnerProvider = StreamProvider.autoDispose<Iterable<Partner>>((ref) {
    final currentUser = ref.watch(currentUserProvider);
    if (currentUser == null) {
@@ -12352,7 +13146,7 @@ index ccbddb99f36566e8f6962af897003827fd4878d3..f3abd1c288993665dd9f83aa90fae9da
        },
      );
 diff --git a/mobile/lib/presentation/pages/search/drift_search.page.dart b/mobile/lib/presentation/pages/search/drift_search.page.dart
-index 22546b8e50f1e09808bb2700a08e7aa8f7eb0285..442ae743bad8e8a57200ee5e06d76c2c78ba4635 100644
+index 22546b8e50f1e09808bb2700a08e7aa8f7eb0285..c4009c967ab1f1ea90a4820e59e87d1e01c0f920 100644
 --- a/mobile/lib/presentation/pages/search/drift_search.page.dart
 +++ b/mobile/lib/presentation/pages/search/drift_search.page.dart
 @@ -18,6 +18,7 @@ import 'package:immich_mobile/models/search/search_filter.model.dart';
@@ -12371,16 +13165,36 @@ index 22546b8e50f1e09808bb2700a08e7aa8f7eb0285..442ae743bad8e8a57200ee5e06d76c2c
  import 'package:immich_mobile/widgets/common/tag_picker.dart';
  import 'package:immich_mobile/widgets/search/search_filter/camera_picker.dart';
  import 'package:immich_mobile/widgets/search/search_filter/display_option_picker.dart';
-@@ -47,12 +47,11 @@ class DriftSearchPage extends HookConsumerWidget {
-     final textSearchType = useState<TextSearchType>(
-       serverFeatures.smartSearch ? TextSearchType.context : TextSearchType.filename,
-     );
+@@ -44,15 +44,28 @@ class DriftSearchPage extends HookConsumerWidget {
+   @override
+   Widget build(BuildContext context, WidgetRef ref) {
+     final serverFeatures = ref.watch(serverInfoProvider.select((v) => v.serverFeatures));
+-    final textSearchType = useState<TextSearchType>(
+-      serverFeatures.smartSearch ? TextSearchType.context : TextSearchType.filename,
+-    );
 -    final searchHintText = useState<String>(
 -      serverFeatures.smartSearch
 -          ? 'sunrise_on_the_beach'.t(context: context)
 -          : 'file_name_or_extension'.t(context: context),
 -    );
-+    final searchHintText = useState<String>('search_your_photos'.t(context: context));
++    // The PC can report its features after this page opens. Follow those
++    // defaults until the user picks a search mode in the menu.
++    final selectedType = useState<TextSearchType?>(null);
++    final textSearchType =
++        selectedType.value ?? (serverFeatures.smartSearch ? TextSearchType.context : TextSearchType.filename);
++    final modeIcon = switch (textSearchType) {
++      TextSearchType.context => Icons.image_search_rounded,
++      TextSearchType.filename => Icons.abc_rounded,
++      TextSearchType.description => Icons.text_snippet_outlined,
++      TextSearchType.ocr => Icons.document_scanner_outlined,
++    };
++    final searchHintText = switch (selectedType.value) {
++      null => 'search_your_photos',
++      TextSearchType.context => 'sunrise_on_the_beach',
++      TextSearchType.filename => 'file_name_or_extension',
++      TextSearchType.description => 'search_by_description_example',
++      TextSearchType.ocr => 'search_by_ocr_example',
++    };
      final textSearchController = useTextEditingController();
 +    useListenable(textSearchController);
 +    final showFilters = useState(false);
@@ -12388,7 +13202,7 @@ index 22546b8e50f1e09808bb2700a08e7aa8f7eb0285..442ae743bad8e8a57200ee5e06d76c2c
      final filter = useState<SearchFilter>(
        SearchFilter(
          people: {},
-@@ -473,25 +472,32 @@ class DriftSearchPage extends HookConsumerWidget {
+@@ -473,25 +486,34 @@ class DriftSearchPage extends HookConsumerWidget {
        );
      }
  
@@ -12411,7 +13225,7 @@ index 22546b8e50f1e09808bb2700a08e7aa8f7eb0285..442ae743bad8e8a57200ee5e06d76c2c
 +        recentQueries.value = [query, ...recentQueries.value.where((previous) => previous != query)].take(5).toList();
 +      }
 +      ref.read(searchInputFocusProvider).unfocus();
-+      search(switch (textSearchType.value) {
++      search(switch (textSearchType) {
 +        TextSearchType.context => filter.value.copyWith(filename: '', context: query, description: '', ocr: ''),
 +        TextSearchType.filename => filter.value.copyWith(filename: query, context: '', description: '', ocr: ''),
 +        TextSearchType.description => filter.value.copyWith(filename: '', context: '', description: query, ocr: ''),
@@ -12425,6 +13239,8 @@ index 22546b8e50f1e09808bb2700a08e7aa8f7eb0285..442ae743bad8e8a57200ee5e06d76c2c
        appBar: AppBar(
 -        automaticallyImplyLeading: true,
 +        leading: const BackButton(),
++        title: Text('search'.t(context: context), maxLines: 1, overflow: TextOverflow.ellipsis),
++        centerTitle: false,
 +        scrolledUnderElevation: 0,
          actions: [
 +          IconButton(
@@ -12436,7 +13252,83 @@ index 22546b8e50f1e09808bb2700a08e7aa8f7eb0285..442ae743bad8e8a57200ee5e06d76c2c
            Padding(
              padding: const EdgeInsets.only(right: 16.0),
              child: MenuAnchor(
-@@ -598,106 +604,144 @@ class DriftSearchPage extends HookConsumerWidget {
+@@ -525,15 +547,14 @@ class DriftSearchPage extends HookConsumerWidget {
+                         'search_by_context'.t(context: context),
+                         style: context.textTheme.bodyLarge?.copyWith(
+                           fontWeight: FontWeight.w500,
+-                          color: textSearchType.value == TextSearchType.context ? context.colorScheme.primary : null,
++                          color: textSearchType == TextSearchType.context ? context.colorScheme.primary : null,
+                         ),
+                       ),
+                       selectedColor: context.colorScheme.primary,
+-                      selected: textSearchType.value == TextSearchType.context,
++                      selected: textSearchType == TextSearchType.context,
+                     ),
+                     onPressed: () {
+-                      textSearchType.value = TextSearchType.context;
+-                      searchHintText.value = 'sunrise_on_the_beach'.t(context: context);
++                      selectedType.value = TextSearchType.context;
+                     },
+                   ),
+                 ),
+@@ -544,15 +565,14 @@ class DriftSearchPage extends HookConsumerWidget {
+                       'search_filter_filename'.t(context: context),
+                       style: context.textTheme.bodyLarge?.copyWith(
+                         fontWeight: FontWeight.w500,
+-                        color: textSearchType.value == TextSearchType.filename ? context.colorScheme.primary : null,
++                        color: textSearchType == TextSearchType.filename ? context.colorScheme.primary : null,
+                       ),
+                     ),
+                     selectedColor: context.colorScheme.primary,
+-                    selected: textSearchType.value == TextSearchType.filename,
++                    selected: textSearchType == TextSearchType.filename,
+                   ),
+                   onPressed: () {
+-                    textSearchType.value = TextSearchType.filename;
+-                    searchHintText.value = 'file_name_or_extension'.t(context: context);
++                    selectedType.value = TextSearchType.filename;
+                   },
+                 ),
+                 MenuItemButton(
+@@ -562,15 +582,14 @@ class DriftSearchPage extends HookConsumerWidget {
+                       'search_by_description'.t(context: context),
+                       style: context.textTheme.bodyLarge?.copyWith(
+                         fontWeight: FontWeight.w500,
+-                        color: textSearchType.value == TextSearchType.description ? context.colorScheme.primary : null,
++                        color: textSearchType == TextSearchType.description ? context.colorScheme.primary : null,
+                       ),
+                     ),
+                     selectedColor: context.colorScheme.primary,
+-                    selected: textSearchType.value == TextSearchType.description,
++                    selected: textSearchType == TextSearchType.description,
+                   ),
+                   onPressed: () {
+-                    textSearchType.value = TextSearchType.description;
+-                    searchHintText.value = 'search_by_description_example'.t(context: context);
++                    selectedType.value = TextSearchType.description;
+                   },
+                 ),
+                 FeatureCheck(
+@@ -582,15 +601,14 @@ class DriftSearchPage extends HookConsumerWidget {
+                         'search_by_ocr'.t(context: context),
+                         style: context.textTheme.bodyLarge?.copyWith(
+                           fontWeight: FontWeight.w500,
+-                          color: textSearchType.value == TextSearchType.ocr ? context.colorScheme.primary : null,
++                          color: textSearchType == TextSearchType.ocr ? context.colorScheme.primary : null,
+                         ),
+                       ),
+                       selectedColor: context.colorScheme.primary,
+-                      selected: textSearchType.value == TextSearchType.ocr,
++                      selected: textSearchType == TextSearchType.ocr,
+                     ),
+                     onPressed: () {
+-                      textSearchType.value = TextSearchType.ocr;
+-                      searchHintText.value = 'search_by_ocr_example'.t(context: context);
++                      selectedType.value = TextSearchType.ocr;
+                     },
+                   ),
+                 ),
+@@ -598,106 +616,145 @@ class DriftSearchPage extends HookConsumerWidget {
              ),
            ),
          ],
@@ -12575,13 +13467,13 @@ index 22546b8e50f1e09808bb2700a08e7aa8f7eb0285..442ae743bad8e8a57200ee5e06d76c2c
 -                      onTap: showCameraPicker,
 -                      label: 'camera'.t(context: context),
 -                      currentFilter: cameraCurrentFilterWidget.value,
-                     ),
+-                    ),
 -                    SearchFilterChip(
 -                      icon: Icons.date_range_outlined,
 -                      onTap: showQuickDatePicker,
 -                      label: 'search_filter_date'.t(context: context),
 -                      currentFilter: dateRangeCurrentFilterWidget.value,
--                    ),
+                     ),
 -                    SearchFilterChip(
 -                      key: const Key('media_type_chip'),
 -                      icon: Icons.video_collection_outlined,
@@ -12603,7 +13495,7 @@ index 22546b8e50f1e09808bb2700a08e7aa8f7eb0285..442ae743bad8e8a57200ee5e06d76c2c
 +                      textSearchController.text = query;
 +                      handleTextSubmitted(query);
 +                    },
-+                    contextSuggestion: serverFeatures.smartSearch && textSearchType.value == TextSearchType.context
++                    contextSuggestion: serverFeatures.smartSearch && textSearchType == TextSearchType.context
 +                        ? 'sunrise_on_the_beach'.t(context: context)
 +                        : null,
 +                  )
@@ -12628,7 +13520,8 @@ index 22546b8e50f1e09808bb2700a08e7aa8f7eb0285..442ae743bad8e8a57200ee5e06d76c2c
 +                onTapOutside: (_) => ref.read(searchInputFocusProvider).unfocus(),
 +                style: context.textTheme.bodyLarge,
 +                decoration: InputDecoration(
-+                  hintText: searchHintText.value,
++                  hintText: searchHintText.t(context: context),
++                  prefixIcon: Icon(modeIcon, size: 22, color: context.colorScheme.onSurfaceVariant),
 +                  hintStyle: context.textTheme.bodyLarge?.copyWith(color: context.colorScheme.onSurfaceVariant),
 +                  contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
 +                  border: InputBorder.none,
@@ -12673,7 +13566,7 @@ index 22546b8e50f1e09808bb2700a08e7aa8f7eb0285..442ae743bad8e8a57200ee5e06d76c2c
          ],
        ),
      );
-@@ -827,27 +871,76 @@ class _SearchNoResults extends StatelessWidget {
+@@ -827,27 +884,53 @@ class _SearchNoResults extends StatelessWidget {
  }
  
  class _SearchSuggestions extends StatelessWidget {
@@ -12697,73 +13590,51 @@ index 22546b8e50f1e09808bb2700a08e7aa8f7eb0285..442ae743bad8e8a57200ee5e06d76c2c
 -            child: Image.asset(
 -              context.isDarkTheme ? 'assets/polaroid-dark.png' : 'assets/polaroid-light.png',
 -              height: 125,
-+          Padding(
-+            padding: const EdgeInsets.fromLTRB(24, 0, 16, 4),
-+            child: Row(
-+              children: [
-+                Expanded(
-+                  child: Text('people'.t(context: context), style: context.textTheme.titleSmall),
-+                ),
-+                TextButton(
-+                  onPressed: () => context.pushRoute(const DriftPeopleCollectionRoute()),
-+                  child: Text('view_all'.t(context: context)),
-+                ),
-+              ],
++          CollectionPeopleRow(
++            showNames: true,
++            header: Padding(
++              padding: const EdgeInsets.fromLTRB(24, 0, 16, 4),
++              child: Row(
++                children: [
++                  Expanded(
++                    child: Text('people'.t(context: context), style: context.textTheme.titleSmall),
++                  ),
++                  TextButton(
++                    onPressed: () => context.pushRoute(const DriftPeopleCollectionRoute()),
++                    child: Text('view_all'.t(context: context)),
++                  ),
++                ],
++              ),
              ),
            ),
 -          const SizedBox(height: 16),
 -          Center(
 -            child: Text('search_page_search_photos_videos'.t(context: context), style: context.textTheme.labelLarge),
-+          const Padding(padding: EdgeInsets.only(bottom: 16), child: CollectionPeopleRow(showNames: true)),
-+          if (recentQueries.isNotEmpty)
-+            Padding(
-+              padding: const EdgeInsets.symmetric(horizontal: 24),
-+              child: Column(
-+                children: [
-+                  for (final query in recentQueries) ...[
-+                    ListTile(
-+                      contentPadding: EdgeInsets.zero,
-+                      leading: const Icon(Icons.history_rounded),
-+                      title: Text(query, maxLines: 1, overflow: TextOverflow.ellipsis),
-+                      onTap: () => onSearch(query),
-+                    ),
-+                    const Divider(height: 1),
-+                  ],
-+                  const SizedBox(height: 24),
-+                ],
-+              ),
-+            ),
-+          Padding(
-+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-+            child: Text(
-+              'suggestions'.t(context: context),
-+              textAlign: TextAlign.center,
-+              style: context.textTheme.labelMedium?.copyWith(color: context.colorScheme.onSurfaceVariant),
-+            ),
-           ),
+-          ),
 -          const SizedBox(height: 32),
 -          const Padding(padding: EdgeInsets.symmetric(horizontal: 16), child: _QuickLinkList()),
-+          if (contextSuggestion != null)
-+            Padding(
-+              padding: const EdgeInsets.symmetric(horizontal: 24),
-+              child: Column(
-+                children: [
-+                  ListTile(
-+                    contentPadding: EdgeInsets.zero,
-+                    leading: const Icon(Icons.image_search_rounded),
-+                    title: Text(contextSuggestion!),
-+                    onTap: () => onSearch(contextSuggestion!),
-+                  ),
-+                  const Divider(height: 1),
-+                ],
++          if (recentQueries.isNotEmpty) ...[
++            for (final query in recentQueries)
++              ListTile(
++                contentPadding: const EdgeInsets.symmetric(horizontal: 24),
++                leading: const Icon(Icons.history_rounded),
++                title: Text(query, maxLines: 1, overflow: TextOverflow.ellipsis),
++                onTap: () => onSearch(query),
 +              ),
++            const Divider(indent: 24, endIndent: 24),
++          ],
++          if (contextSuggestion != null)
++            _QuickLink(
++              title: contextSuggestion!,
++              onTap: () => onSearch(contextSuggestion!),
++              icon: Icons.wb_twilight_rounded,
 +            ),
-+          const Padding(padding: EdgeInsets.symmetric(horizontal: 24), child: _QuickLinkList()),
++          const _QuickLinkList(),
 +          const SizedBox(height: 24),
          ],
        ),
      );
-@@ -859,80 +952,49 @@ class _QuickLinkList extends StatelessWidget {
+@@ -859,80 +942,46 @@ class _QuickLinkList extends StatelessWidget {
  
    @override
    Widget build(BuildContext context) {
@@ -12815,19 +13686,16 @@ index 22546b8e50f1e09808bb2700a08e7aa8f7eb0285..442ae743bad8e8a57200ee5e06d76c2c
 -          ),
 -        ],
 -      ),
-+        const Divider(height: 1),
 +        _QuickLink(
 +          title: context.t.recently_added,
 +          icon: Icons.schedule_rounded,
 +          onTap: () => context.pushRoute(const DriftRecentlyAddedRoute()),
 +        ),
-+        const Divider(height: 1),
 +        _QuickLink(
 +          title: 'videos'.t(context: context),
 +          icon: Icons.play_circle_outline_rounded,
 +          onTap: () => context.pushRoute(const DriftVideoRoute()),
 +        ),
-+        const Divider(height: 1),
 +        _QuickLink(
 +          title: 'favorites'.t(context: context),
 +          icon: Icons.star_border_rounded,
@@ -12868,7 +13736,7 @@ index 22546b8e50f1e09808bb2700a08e7aa8f7eb0285..442ae743bad8e8a57200ee5e06d76c2c
 -      shape: RoundedRectangleBorder(borderRadius: borderRadius),
 -      leading: Icon(icon, size: 26),
 -      title: Text(title, style: context.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w500)),
-+      contentPadding: EdgeInsets.zero,
++      contentPadding: const EdgeInsets.symmetric(horizontal: 24),
 +      leading: Icon(icon, size: 22, color: context.colorScheme.onSurfaceVariant),
 +      title: Text(title, style: context.textTheme.bodyLarge),
        onTap: onTap,
@@ -13738,7 +14606,7 @@ index 5997e15bf07a5d8027dea61f91f370be8972e2af..9842262b26ab846b3b427d7ea708d086
      );
    }
 diff --git a/mobile/lib/presentation/widgets/images/image_provider.dart b/mobile/lib/presentation/widgets/images/image_provider.dart
-index b3c58314db5b9fdbc37c14756a2bf27b2aafe3c3..0b2a98b34442eb59f0dac765754ecbb9d4573bfc 100644
+index b3c58314db5b9fdbc37c14756a2bf27b2aafe3c3..c31c48b1b426607d6a16784c1252fd940df1ba68 100644
 --- a/mobile/lib/presentation/widgets/images/image_provider.dart
 +++ b/mobile/lib/presentation/widgets/images/image_provider.dart
 @@ -1,7 +1,7 @@
@@ -13750,16 +14618,45 @@ index b3c58314db5b9fdbc37c14756a2bf27b2aafe3c3..0b2a98b34442eb59f0dac765754ecbb9
  import 'package:flutter/widgets.dart';
  import 'package:immich_mobile/domain/models/asset/base_asset.model.dart';
  import 'package:immich_mobile/infrastructure/loaders/image_request.dart';
-@@ -21,34 +21,63 @@ mixin CancellableImageProviderMixin<T extends Object> on CancellableImageProvide
+@@ -11,44 +11,90 @@ import 'package:immich_mobile/presentation/widgets/images/remote_image_provider.
+ import 'package:immich_mobile/presentation/widgets/timeline/constants.dart';
+ import 'package:logging/logging.dart';
+ 
+-abstract class CancellableImageProvider<T extends Object> extends ImageProvider<T> {
+-  void cancel();
+-}
++/// Providers are reusable cache keys. Each resolution needs its own
++/// cancellable request, including when a cached key is reused after a tap.
++class ImageLoader {
++  static final _log = Logger('ImageLoader');
++  final ImageProvider key;
++
++  // A retry can already be in the cache while the previous widget is
++  // detaching. Only the newest request may evict that cache entry.
++  static final _active = <ImageProvider, ImageLoader>{};
+ 
+-mixin CancellableImageProviderMixin<T extends Object> on CancellableImageProvider<T> {
+-  static final _log = Logger('CancellableImageProviderMixin');
++  ImageLoader(this.key) {
++    _active[key] = this;
++  }
++
++  void _release({required bool evict}) {
++    if (!identical(_active[key], this)) {
++      return;
++    }
++    _active.remove(key);
++    if (evict) {
++      PaintingBinding.instance.imageCache.evict(key);
++    }
++  }
+ 
    bool isCancelled = false;
    bool isFinished = false;
    ImageRequest? request;
 -  CancelableOperation<ImageInfo?>? cachedOperation;
 -
-+  // A zoomed-out grid uses an atlas, not individual cached 320px
-+  // thumbnails. Do not start (or wait for) another thumbnail request before
-+  // the user-requested image. Reuse only an already decoded frame.
-   ImageInfo? getInitialImage(CancellableImageProvider provider) {
+-  ImageInfo? getInitialImage(CancellableImageProvider provider) {
 -    final completer = CancelableCompleter<ImageInfo?>(onCancel: provider.cancel);
 -    final cachedStream = provider.resolve(const ImageConfiguration());
 -    ImageInfo? cachedImage;
@@ -13770,6 +14667,10 @@ index b3c58314db5b9fdbc37c14756a2bf27b2aafe3c3..0b2a98b34442eb59f0dac765754ecbb9
 -
 -      if (!completer.isCompleted) {
 -        completer.complete(image);
++  // A zoomed-out grid uses an atlas, not individual cached 320px
++  // thumbnails. Do not start (or wait for) another thumbnail request before
++  // the user-requested image. Reuse only an already decoded frame.
++  ImageInfo? getInitialImage(ImageProvider provider) {
 +    final status = PaintingBinding.instance.imageCache.statusForKey(provider);
 +    if (status.pending || (!status.keepAlive && !status.live)) {
 +      return null;
@@ -13837,9 +14738,11 @@ index b3c58314db5b9fdbc37c14756a2bf27b2aafe3c3..0b2a98b34442eb59f0dac765754ecbb9
    }
  
    Stream<ImageInfo> loadRequest(ImageRequest request, ImageDecoderCallback decode, {required bool isFinal}) async* {
-@@ -58,7 +87,10 @@ mixin CancellableImageProviderMixin<T extends Object> on CancellableImageProvide
+@@ -57,13 +103,20 @@ mixin CancellableImageProviderMixin<T extends Object> on CancellableImageProvide
+       return;
      }
  
++    this.request = request;
      try {
 -      final image = await request.load(decode);
 +      final image = await _bounded(request, request.load(decode), isFinal, (image) => image.dispose());
@@ -13849,9 +14752,28 @@ index b3c58314db5b9fdbc37c14756a2bf27b2aafe3c3..0b2a98b34442eb59f0dac765754ecbb9
        if (isCancelled || image == null) {
          image?.dispose();
          return;
-@@ -87,7 +119,10 @@ mixin CancellableImageProviderMixin<T extends Object> on CancellableImageProvide
+       }
+       isFinished = isFinal;
++      if (isFinal) {
++        _release(evict: false);
++      }
+       yield image;
+     } catch (e, stack) {
+       if (isCancelled) {
+@@ -71,7 +124,7 @@ mixin CancellableImageProviderMixin<T extends Object> on CancellableImageProvide
+       }
+       if (isFinal) {
+         isFinished = true;
+-        PaintingBinding.instance.imageCache.evict(this);
++        _release(evict: true);
+         rethrow;
+       }
+       _log.warning('Non-fatal image load error', e, stack);
+@@ -86,18 +139,28 @@ mixin CancellableImageProviderMixin<T extends Object> on CancellableImageProvide
+       return null;
      }
  
++    this.request = request;
      try {
 -      final codec = await request.loadCodec();
 +      final codec = await _bounded(request, request.loadCodec(), isFinal, (codec) => codec.dispose());
@@ -13861,15 +14783,34 @@ index b3c58314db5b9fdbc37c14756a2bf27b2aafe3c3..0b2a98b34442eb59f0dac765754ecbb9
        if (isCancelled || codec == null) {
          codec?.dispose();
          return null;
-@@ -106,27 +141,10 @@ mixin CancellableImageProviderMixin<T extends Object> on CancellableImageProvide
+       }
+       isFinished = isFinal;
++      if (isFinal) {
++        _release(evict: false);
++      }
+       return codec;
+     } catch (e) {
++      if (isCancelled) {
++        return null;
++      }
+       if (isFinal) {
+         isFinished = true;
+-        PaintingBinding.instance.imageCache.evict(this);
++        _release(evict: true);
+         rethrow;
+       }
+       return null;
+@@ -106,44 +169,18 @@ mixin CancellableImageProviderMixin<T extends Object> on CancellableImageProvide
      }
    }
  
 -  Stream<ImageInfo> initialImageStream() async* {
 -    final cachedOperation = this.cachedOperation;
 -    if (cachedOperation == null) {
--      return;
--    }
++  void cancel() {
++    if (isCancelled || isFinished) {
+       return;
+     }
 -
 -    try {
 -      final cachedImage = await cachedOperation.valueOrCancellation();
@@ -13883,27 +14824,32 @@ index b3c58314db5b9fdbc37c14756a2bf27b2aafe3c3..0b2a98b34442eb59f0dac765754ecbb9
 -    }
 -  }
 -
-   @override
-   void cancel() {
+-  @override
+-  void cancel() {
      isCancelled = true;
+-    final hasActiveWork = !isFinished;
+-
 +    _stopWaiting?.call();
-     final hasActiveWork = !isFinished;
- 
++    _release(evict: true);
      final request = this.request;
-@@ -135,12 +153,6 @@ mixin CancellableImageProviderMixin<T extends Object> on CancellableImageProvide
+     if (request != null) {
+       this.request = null;
        request.cancel();
      }
- 
+-
 -    final operation = cachedOperation;
 -    if (operation != null) {
 -      cachedOperation = null;
 -      operation.cancel();
 -    }
 -
-     if (hasActiveWork) {
-       PaintingBinding.instance.imageCache.evict(this);
-     }
-@@ -192,7 +204,9 @@ ImageProvider? getThumbnailImageProvider(BaseAsset asset, {Size size = kThumbnai
+-    if (hasActiveWork) {
+-      PaintingBinding.instance.imageCache.evict(this);
+-    }
+   }
+ }
+ 
+@@ -192,7 +229,9 @@ ImageProvider? getThumbnailImageProvider(BaseAsset asset, {Size size = kThumbnai
  
    final assetId = asset is RemoteAsset ? asset.id : (asset as LocalAsset).remoteId;
    final thumbhash = asset is RemoteAsset ? asset.thumbHash ?? "" : "";
@@ -13915,10 +14861,46 @@ index b3c58314db5b9fdbc37c14756a2bf27b2aafe3c3..0b2a98b34442eb59f0dac765754ecbb9
  
  bool _shouldUseLocalAsset(BaseAsset asset) =>
 diff --git a/mobile/lib/presentation/widgets/images/local_image_provider.dart b/mobile/lib/presentation/widgets/images/local_image_provider.dart
-index eba4f0a1cd5b0f49c1a6ea6575425c87620f8468..ad653db59a0693dd6587b161d123813bd4ddd562 100644
+index eba4f0a1cd5b0f49c1a6ea6575425c87620f8468..e49bcf360a066f161d74a7e0d7fc09fb7352c9bb 100644
 --- a/mobile/lib/presentation/widgets/images/local_image_provider.dart
 +++ b/mobile/lib/presentation/widgets/images/local_image_provider.dart
-@@ -44,13 +44,13 @@ class LocalThumbProvider extends CancellableImageProvider<LocalThumbProvider>
+@@ -8,8 +8,7 @@ import 'package:immich_mobile/presentation/widgets/images/image_provider.dart';
+ import 'package:immich_mobile/presentation/widgets/images/one_frame_multi_image_stream_completer.dart';
+ import 'package:immich_mobile/presentation/widgets/timeline/constants.dart';
+ 
+-class LocalThumbProvider extends CancellableImageProvider<LocalThumbProvider>
+-    with CancellableImageProviderMixin<LocalThumbProvider> {
++class LocalThumbProvider extends ImageProvider<LocalThumbProvider> {
+   final String id;
+   final Size size;
+   final AssetType assetType;
+@@ -23,19 +22,20 @@ class LocalThumbProvider extends CancellableImageProvider<LocalThumbProvider>
+ 
+   @override
+   ImageStreamCompleter loadImage(LocalThumbProvider key, ImageDecoderCallback decode) {
++    final loader = ImageLoader(key);
+     return OneFramePlaceholderImageStreamCompleter(
+-      _codec(key, decode),
++      _codec(loader, key, decode),
+       informationCollector: () => <DiagnosticsNode>[
+         DiagnosticsProperty<String>('Id', key.id),
+         DiagnosticsProperty<Size>('Size', key.size),
+       ],
+-      onLastListenerRemoved: cancel,
++      onLastListenerRemoved: loader.cancel,
+     );
+   }
+ 
+-  Stream<ImageInfo> _codec(LocalThumbProvider key, ImageDecoderCallback decode) {
+-    final request = this.request = LocalImageRequest(localId: key.id, size: key.size, assetType: key.assetType);
+-    return loadRequest(request, decode, isFinal: true);
++  Stream<ImageInfo> _codec(ImageLoader loader, LocalThumbProvider key, ImageDecoderCallback decode) {
++    final request = LocalImageRequest(localId: key.id, size: key.size, assetType: key.assetType);
++    return loader.loadRequest(request, decode, isFinal: true);
+   }
+ 
+   @override
+@@ -44,17 +44,16 @@ class LocalThumbProvider extends CancellableImageProvider<LocalThumbProvider>
        return true;
      }
      if (other is LocalThumbProvider) {
@@ -13933,31 +14915,133 @@ index eba4f0a1cd5b0f49c1a6ea6575425c87620f8468..ad653db59a0693dd6587b161d123813b
 +  int get hashCode => Object.hash(id, size, assetType);
  }
  
- class LocalFullImageProvider extends CancellableImageProvider<LocalFullImageProvider>
-@@ -98,8 +98,6 @@ class LocalFullImageProvider extends CancellableImageProvider<LocalFullImageProv
+-class LocalFullImageProvider extends CancellableImageProvider<LocalFullImageProvider>
+-    with CancellableImageProviderMixin<LocalFullImageProvider> {
++class LocalFullImageProvider extends ImageProvider<LocalFullImageProvider> {
+   final String id;
+   final Size size;
+   final AssetType assetType;
+@@ -69,87 +68,84 @@ class LocalFullImageProvider extends CancellableImageProvider<LocalFullImageProv
+ 
+   @override
+   ImageStreamCompleter loadImage(LocalFullImageProvider key, ImageDecoderCallback decode) {
++    final loader = ImageLoader(key);
+     if (key.isAnimated) {
+       return AnimatedImageStreamCompleter(
+-        stream: _animatedCodec(key, decode),
++        stream: _animatedCodec(loader, key, decode),
+         scale: 1.0,
+-        initialImage: getInitialImage(LocalThumbProvider(id: key.id, assetType: key.assetType)),
++        initialImage: loader.getInitialImage(LocalThumbProvider(id: key.id, assetType: key.assetType)),
+         informationCollector: () => <DiagnosticsNode>[
+           DiagnosticsProperty<ImageProvider>('Image provider', this),
+           DiagnosticsProperty<String>('Id', key.id),
+           DiagnosticsProperty<Size>('Size', key.size),
+           DiagnosticsProperty<bool>('isAnimated', key.isAnimated),
+         ],
+-        onLastListenerRemoved: cancel,
++        onLastListenerRemoved: loader.cancel,
+       );
+     }
+ 
+     return OneFramePlaceholderImageStreamCompleter(
+-      _codec(key, decode),
+-      initialImage: getInitialImage(LocalThumbProvider(id: key.id, assetType: key.assetType)),
++      _codec(loader, key, decode),
++      initialImage: loader.getInitialImage(LocalThumbProvider(id: key.id, assetType: key.assetType)),
+       informationCollector: () => <DiagnosticsNode>[
+         DiagnosticsProperty<ImageProvider>('Image provider', this),
+         DiagnosticsProperty<String>('Id', key.id),
+         DiagnosticsProperty<Size>('Size', key.size),
+         DiagnosticsProperty<bool>('isAnimated', key.isAnimated),
+       ],
+-      onLastListenerRemoved: cancel,
++      onLastListenerRemoved: loader.cancel,
+     );
    }
  
-   Stream<ImageInfo> _codec(LocalFullImageProvider key, ImageDecoderCallback decode) async* {
+-  Stream<ImageInfo> _codec(LocalFullImageProvider key, ImageDecoderCallback decode) async* {
 -    yield* initialImageStream();
 -
-     if (isCancelled) {
+-    if (isCancelled) {
++  Stream<ImageInfo> _codec(ImageLoader loader, LocalFullImageProvider key, ImageDecoderCallback decode) async* {
++    if (loader.isCancelled) {
        return;
      }
-@@ -127,8 +125,6 @@ class LocalFullImageProvider extends CancellableImageProvider<LocalFullImageProv
+ 
+     final loadOriginal = SettingsRepository.instance.appConfig.image.loadOriginal;
+     final devicePixelRatio = PlatformDispatcher.instance.views.first.devicePixelRatio;
+-    var request = this.request = LocalImageRequest(
++    var request = LocalImageRequest(
+       localId: key.id,
+       size: Size(size.width * devicePixelRatio, size.height * devicePixelRatio),
+       assetType: key.assetType,
+     );
+-    yield* loadRequest(request, decode, isFinal: !loadOriginal);
++    yield* loader.loadRequest(request, decode, isFinal: !loadOriginal);
+ 
+     if (!loadOriginal) {
+       return;
+     }
+ 
+-    if (isCancelled) {
++    if (loader.isCancelled) {
+       return;
+     }
+ 
+-    request = this.request = LocalImageRequest(localId: key.id, assetType: key.assetType, size: Size.zero);
++    request = LocalImageRequest(localId: key.id, assetType: key.assetType, size: Size.zero);
+ 
+-    yield* loadRequest(request, decode, isFinal: true);
++    yield* loader.loadRequest(request, decode, isFinal: true);
    }
  
-   Stream<Object> _animatedCodec(LocalFullImageProvider key, ImageDecoderCallback decode) async* {
+-  Stream<Object> _animatedCodec(LocalFullImageProvider key, ImageDecoderCallback decode) async* {
 -    yield* initialImageStream();
 -
-     if (isCancelled) {
+-    if (isCancelled) {
++  Stream<Object> _animatedCodec(ImageLoader loader, LocalFullImageProvider key, ImageDecoderCallback decode) async* {
++    if (loader.isCancelled) {
        return;
      }
+ 
+     final devicePixelRatio = PlatformDispatcher.instance.views.first.devicePixelRatio;
+-    final previewRequest = request = LocalImageRequest(
++    final previewRequest = LocalImageRequest(
+       localId: key.id,
+       size: Size(size.width * devicePixelRatio, size.height * devicePixelRatio),
+       assetType: key.assetType,
+     );
+-    yield* loadRequest(previewRequest, decode, isFinal: false);
++    yield* loader.loadRequest(previewRequest, decode, isFinal: false);
+ 
+-    if (isCancelled) {
++    if (loader.isCancelled) {
+       return;
+     }
+ 
+     // always try original for animated, since previews don't support animation
+-    final originalRequest = request = LocalImageRequest(localId: key.id, size: Size.zero, assetType: key.assetType);
+-    final codec = await loadCodecRequest(originalRequest, isFinal: true);
++    final originalRequest = LocalImageRequest(localId: key.id, size: Size.zero, assetType: key.assetType);
++    final codec = await loader.loadCodecRequest(originalRequest, isFinal: true);
+     if (codec == null) {
+-      if (isCancelled) {
++      if (loader.isCancelled) {
+         return;
+       }
+       throw StateError('Failed to load animated codec for local asset ${key.id}');
 diff --git a/mobile/lib/presentation/widgets/images/remote_image_provider.dart b/mobile/lib/presentation/widgets/images/remote_image_provider.dart
-index 9618ee72ada7d1a93302778658a0cb24f9d4b729..213e98d32e3b435bfb9dd65a9625fd8e74af394a 100644
+index 9618ee72ada7d1a93302778658a0cb24f9d4b729..4ad86a3b1618c715ad9b8111faaaecfb292ff242 100644
 --- a/mobile/lib/presentation/widgets/images/remote_image_provider.dart
 +++ b/mobile/lib/presentation/widgets/images/remote_image_provider.dart
-@@ -13,11 +13,16 @@ class RemoteImageProvider extends CancellableImageProvider<RemoteImageProvider>
-     with CancellableImageProviderMixin<RemoteImageProvider> {
+@@ -9,15 +9,19 @@ import 'package:immich_mobile/presentation/widgets/images/one_frame_multi_image_
+ import 'package:immich_mobile/utils/image_url_builder.dart';
+ import 'package:openapi/api.dart';
+ 
+-class RemoteImageProvider extends CancellableImageProvider<RemoteImageProvider>
+-    with CancellableImageProviderMixin<RemoteImageProvider> {
++class RemoteImageProvider extends ImageProvider<RemoteImageProvider> {
    final String url;
    final bool edited;
 +  final Size size;
@@ -13976,20 +15060,37 @@ index 9618ee72ada7d1a93302778658a0cb24f9d4b729..213e98d32e3b435bfb9dd65a9625fd8e
  
    @override
    Future<RemoteImageProvider> obtainKey(ImageConfiguration configuration) {
-@@ -37,7 +42,11 @@ class RemoteImageProvider extends CancellableImageProvider<RemoteImageProvider>
+@@ -26,19 +30,24 @@ class RemoteImageProvider extends CancellableImageProvider<RemoteImageProvider>
+ 
+   @override
+   ImageStreamCompleter loadImage(RemoteImageProvider key, ImageDecoderCallback decode) {
++    final loader = ImageLoader(key);
+     return OneFramePlaceholderImageStreamCompleter(
+-      _codec(key, decode),
++      _codec(loader, key, decode),
+       informationCollector: () => <DiagnosticsNode>[
+         DiagnosticsProperty<ImageProvider>('Image provider', this),
+         DiagnosticsProperty<String>('URL', key.url),
+       ],
+-      onLastListenerRemoved: cancel,
++      onLastListenerRemoved: loader.cancel,
+     );
    }
  
-   Stream<ImageInfo> _codec(RemoteImageProvider key, ImageDecoderCallback decode) {
+-  Stream<ImageInfo> _codec(RemoteImageProvider key, ImageDecoderCallback decode) {
 -    final request = this.request = RemoteImageRequest(uri: key.url);
-+    final request = this.request = RemoteImageRequest(
+-    return loadRequest(request, decode, isFinal: true);
++  Stream<ImageInfo> _codec(ImageLoader loader, RemoteImageProvider key, ImageDecoderCallback decode) {
++    final request = RemoteImageRequest(
 +      uri: key.url,
 +      targetWidth: key.size.width.round(),
 +      targetHeight: key.size.height.round(),
 +    );
-     return loadRequest(request, decode, isFinal: true);
++    return loader.loadRequest(request, decode, isFinal: true);
    }
  
-@@ -47,13 +56,13 @@ class RemoteImageProvider extends CancellableImageProvider<RemoteImageProvider>
+   @override
+@@ -47,17 +56,16 @@ class RemoteImageProvider extends CancellableImageProvider<RemoteImageProvider>
        return true;
      }
      if (other is RemoteImageProvider) {
@@ -14004,25 +15105,165 @@ index 9618ee72ada7d1a93302778658a0cb24f9d4b729..213e98d32e3b435bfb9dd65a9625fd8e
 +  int get hashCode => Object.hash(url, edited, size);
  }
  
- class RemoteFullImageProvider extends CancellableImageProvider<RemoteFullImageProvider>
-@@ -108,8 +117,6 @@ class RemoteFullImageProvider extends CancellableImageProvider<RemoteFullImagePr
+-class RemoteFullImageProvider extends CancellableImageProvider<RemoteFullImageProvider>
+-    with CancellableImageProviderMixin<RemoteFullImageProvider> {
++class RemoteFullImageProvider extends ImageProvider<RemoteFullImageProvider> {
+   final String assetId;
+   final String thumbhash;
+   final AssetType assetType;
+@@ -79,23 +87,26 @@ class RemoteFullImageProvider extends CancellableImageProvider<RemoteFullImagePr
+ 
+   @override
+   ImageStreamCompleter loadImage(RemoteFullImageProvider key, ImageDecoderCallback decode) {
++    final loader = ImageLoader(key);
+     if (key.isAnimated) {
+       return AnimatedImageStreamCompleter(
+-        stream: _animatedCodec(key, decode),
++        stream: _animatedCodec(loader, key, decode),
+         scale: 1.0,
+-        initialImage: getInitialImage(RemoteImageProvider.thumbnail(assetId: key.assetId, thumbhash: key.thumbhash)),
++        initialImage: loader.getInitialImage(
++          RemoteImageProvider.thumbnail(assetId: key.assetId, thumbhash: key.thumbhash),
++        ),
+         informationCollector: () => <DiagnosticsNode>[
+           DiagnosticsProperty<ImageProvider>('Image provider', this),
+           DiagnosticsProperty<String>('Asset Id', key.assetId),
+           DiagnosticsProperty<bool>('isAnimated', key.isAnimated),
+         ],
+-        onLastListenerRemoved: cancel,
++        onLastListenerRemoved: loader.cancel,
+       );
+     }
+ 
+     return OneFramePlaceholderImageStreamCompleter(
+-      _codec(key, decode),
+-      initialImage: getInitialImage(
++      _codec(loader, key, decode),
++      initialImage: loader.getInitialImage(
+         RemoteImageProvider.thumbnail(assetId: key.assetId, thumbhash: key.thumbhash, edited: key.edited),
+       ),
+       informationCollector: () => <DiagnosticsNode>[
+@@ -103,18 +114,16 @@ class RemoteFullImageProvider extends CancellableImageProvider<RemoteFullImagePr
+         DiagnosticsProperty<String>('Asset Id', key.assetId),
+         DiagnosticsProperty<bool>('isAnimated', key.isAnimated),
+       ],
+-      onLastListenerRemoved: cancel,
++      onLastListenerRemoved: loader.cancel,
+     );
    }
  
-   Stream<ImageInfo> _codec(RemoteFullImageProvider key, ImageDecoderCallback decode) async* {
+-  Stream<ImageInfo> _codec(RemoteFullImageProvider key, ImageDecoderCallback decode) async* {
 -    yield* initialImageStream();
 -
-     if (isCancelled) {
+-    if (isCancelled) {
++  Stream<ImageInfo> _codec(ImageLoader loader, RemoteFullImageProvider key, ImageDecoderCallback decode) async* {
++    if (loader.isCancelled) {
        return;
      }
-@@ -140,8 +147,6 @@ class RemoteFullImageProvider extends CancellableImageProvider<RemoteFullImagePr
+ 
+-    final previewRequest = request = RemoteImageRequest(
++    final previewRequest = RemoteImageRequest(
+       uri: getThumbnailUrlForRemoteId(
+         key.assetId,
+         type: AssetMediaSize.preview,
+@@ -123,30 +132,26 @@ class RemoteFullImageProvider extends CancellableImageProvider<RemoteFullImagePr
+       ),
+     );
+     final loadOriginal = assetType == AssetType.image && SettingsRepository.instance.appConfig.image.loadOriginal;
+-    yield* loadRequest(previewRequest, decode, isFinal: !loadOriginal);
++    yield* loader.loadRequest(previewRequest, decode, isFinal: !loadOriginal);
+ 
+     if (!loadOriginal) {
+       return;
+     }
+ 
+-    if (isCancelled) {
++    if (loader.isCancelled) {
+       return;
+     }
+ 
+-    final originalRequest = request = RemoteImageRequest(
+-      uri: getOriginalUrlForRemoteId(key.assetId, edited: key.edited),
+-    );
+-    yield* loadRequest(originalRequest, decode, isFinal: true);
++    final originalRequest = RemoteImageRequest(uri: getOriginalUrlForRemoteId(key.assetId, edited: key.edited));
++    yield* loader.loadRequest(originalRequest, decode, isFinal: true);
    }
  
-   Stream<Object> _animatedCodec(RemoteFullImageProvider key, ImageDecoderCallback decode) async* {
+-  Stream<Object> _animatedCodec(RemoteFullImageProvider key, ImageDecoderCallback decode) async* {
 -    yield* initialImageStream();
 -
-     if (isCancelled) {
+-    if (isCancelled) {
++  Stream<Object> _animatedCodec(ImageLoader loader, RemoteFullImageProvider key, ImageDecoderCallback decode) async* {
++    if (loader.isCancelled) {
        return;
      }
+ 
+-    final previewRequest = request = RemoteImageRequest(
++    final previewRequest = RemoteImageRequest(
+       uri: getThumbnailUrlForRemoteId(
+         key.assetId,
+         type: AssetMediaSize.preview,
+@@ -154,19 +159,17 @@ class RemoteFullImageProvider extends CancellableImageProvider<RemoteFullImagePr
+         edited: key.edited,
+       ),
+     );
+-    yield* loadRequest(previewRequest, decode, isFinal: false);
++    yield* loader.loadRequest(previewRequest, decode, isFinal: false);
+ 
+-    if (isCancelled) {
++    if (loader.isCancelled) {
+       return;
+     }
+ 
+     // always try original for animated, since previews don't support animation
+-    final originalRequest = request = RemoteImageRequest(
+-      uri: getOriginalUrlForRemoteId(key.assetId, edited: key.edited),
+-    );
+-    final codec = await loadCodecRequest(originalRequest, isFinal: true);
++    final originalRequest = RemoteImageRequest(uri: getOriginalUrlForRemoteId(key.assetId, edited: key.edited));
++    final codec = await loader.loadCodecRequest(originalRequest, isFinal: true);
+     if (codec == null) {
+-      if (isCancelled) {
++      if (loader.isCancelled) {
+         return;
+       }
+       throw StateError('Failed to load animated codec for asset ${key.assetId}');
+diff --git a/mobile/lib/presentation/widgets/images/thumb_hash_provider.dart b/mobile/lib/presentation/widgets/images/thumb_hash_provider.dart
+index 1b40b48f2fd7444bbb8f82fe39571b6de6ad48d6..12e1008545307b8a6681a161082ecb733a594b93 100644
+--- a/mobile/lib/presentation/widgets/images/thumb_hash_provider.dart
++++ b/mobile/lib/presentation/widgets/images/thumb_hash_provider.dart
+@@ -4,8 +4,7 @@ import 'package:immich_mobile/infrastructure/loaders/image_request.dart';
+ import 'package:immich_mobile/presentation/widgets/images/image_provider.dart';
+ import 'package:immich_mobile/presentation/widgets/images/one_frame_multi_image_stream_completer.dart';
+ 
+-class ThumbHashProvider extends CancellableImageProvider<ThumbHashProvider>
+-    with CancellableImageProviderMixin<ThumbHashProvider> {
++class ThumbHashProvider extends ImageProvider<ThumbHashProvider> {
+   final String thumbHash;
+ 
+   ThumbHashProvider({required this.thumbHash});
+@@ -17,12 +16,16 @@ class ThumbHashProvider extends CancellableImageProvider<ThumbHashProvider>
+ 
+   @override
+   ImageStreamCompleter loadImage(ThumbHashProvider key, ImageDecoderCallback decode) {
+-    return OneFramePlaceholderImageStreamCompleter(_loadCodec(key, decode), onLastListenerRemoved: cancel);
++    final loader = ImageLoader(key);
++    return OneFramePlaceholderImageStreamCompleter(
++      _loadCodec(loader, key, decode),
++      onLastListenerRemoved: loader.cancel,
++    );
+   }
+ 
+-  Stream<ImageInfo> _loadCodec(ThumbHashProvider key, ImageDecoderCallback decode) {
+-    final request = this.request = ThumbhashImageRequest(thumbhash: key.thumbHash);
+-    return loadRequest(request, decode, isFinal: true);
++  Stream<ImageInfo> _loadCodec(ImageLoader loader, ThumbHashProvider key, ImageDecoderCallback decode) {
++    final request = ThumbhashImageRequest(thumbhash: key.thumbHash);
++    return loader.loadRequest(request, decode, isFinal: true);
+   }
+ 
+   @override
 diff --git a/mobile/lib/presentation/widgets/images/thumbnail.widget.dart b/mobile/lib/presentation/widgets/images/thumbnail.widget.dart
 index 847fa4e3819ddffd4b008f47900ad075c0cc2ff7..f769670d9e0408d422b2a98a0b77ea57beb88848 100644
 --- a/mobile/lib/presentation/widgets/images/thumbnail.widget.dart
@@ -20673,6 +21914,23 @@ index d523e72c380b9038e8c827abba31b3086564bfd5..032494b3c15e24f124108140a95cc3c3
  
  /// Provides the currently active tab
  final tabProvider = StateProvider<TabEnum>((ref) => TabEnum.home);
+diff --git a/mobile/lib/providers/theme.provider.dart b/mobile/lib/providers/theme.provider.dart
+index 962781586ebaaee0a6e37d2a12d90dba04f2bc72..4474e00d7d68a2f958d971644cf267b9a3546ceb 100644
+--- a/mobile/lib/providers/theme.provider.dart
++++ b/mobile/lib/providers/theme.provider.dart
+@@ -8,10 +8,7 @@ import 'package:immich_mobile/theme/theme_data.dart';
+ final immichThemeProvider = StateProvider<ImmichTheme>((ref) {
+   final themeConfig = ref.watch(appConfigProvider.select((config) => config.theme));
+ 
+-  final ImmichTheme? dynamicTheme = DynamicTheme.theme;
+-  final currentTheme = (themeConfig.dynamicTheme && dynamicTheme != null)
+-      ? dynamicTheme
+-      : themeConfig.primaryColor.themeOfPreset;
+-
++  final dynamicTheme = themeConfig.dynamicTheme ? DynamicTheme.theme : null;
++  final currentTheme = dynamicTheme ?? themeConfig.primaryColor.themeOfPreset;
+   return themeConfig.colorfulInterface ? currentTheme : decolorizeSurfaces(theme: currentTheme);
+ });
 diff --git a/mobile/lib/providers/timeline/multiselect.provider.dart b/mobile/lib/providers/timeline/multiselect.provider.dart
 index 10c8bb86b687445901faf065bb2a65e418c085c9..83f22099b0781e1a72d7bbd9219f4a26047a8fd2 100644
 --- a/mobile/lib/providers/timeline/multiselect.provider.dart
@@ -20745,8 +22003,40 @@ index fa05f9a4cd0eccab5b1d90f94f7294a1065c988a..481be9dc880279fb80317555ed151722
    void disconnect() {
      dPrint(() => "Attempting to disconnect from websocket");
  
+diff --git a/mobile/lib/repositories/download.repository.dart b/mobile/lib/repositories/download.repository.dart
+index ed1ffd9e3d3d556c2c968ff99bb38abc37f3353b..9752f3d6a608574d2f02f1d9c578aefed9afa365 100644
+--- a/mobile/lib/repositories/download.repository.dart
++++ b/mobile/lib/repositories/download.repository.dart
+@@ -13,6 +13,9 @@ import 'package:immich_mobile/utils/image_url_builder.dart';
+ final downloadRepositoryProvider = Provider((ref) => DownloadRepository());
+ 
+ class DownloadRepository {
++  // On Android the motion video is already part of the original file.
++  final bool usesPairedLivePhotos = !Platform.isAndroid;
++
+   static final _downloader = FileDownloader();
+   static final _dummyTask = DownloadTask(
+     taskId: 'dummy',
+@@ -81,7 +84,7 @@ class DownloadRepository {
+       return Future.value(const []);
+     }
+ 
+-    final length = Platform.isAndroid ? assets.length : assets.length * 2;
++    final length = usesPairedLivePhotos ? assets.length * 2 : assets.length;
+     final tasks = List.filled(length, _dummyTask);
+     int taskIndex = 0;
+     final headers = ApiService.getRequestHeaders();
+@@ -99,7 +102,7 @@ class DownloadRepository {
+       // to avoid downloading the video part
+       final isAndroidMotionPhoto = asset.name.contains(".MP");
+ 
+-      if (Platform.isAndroid || livePhotoVideoId == null || isVideo || isAndroidMotionPhoto) {
++      if (!usesPairedLivePhotos || livePhotoVideoId == null || isVideo || isAndroidMotionPhoto) {
+         tasks[taskIndex++] = DownloadTask(
+           taskId: id,
+           url: url,
 diff --git a/mobile/lib/repositories/upload.repository.dart b/mobile/lib/repositories/upload.repository.dart
-index 68522490d8f2bbc6c49d3413fedcfa35d86c1a2e..340bc006225a91171e0404309327470571391778 100644
+index 68522490d8f2bbc6c49d3413fedcfa35d86c1a2e..924d3d387473ac5debcbfc18a690c1060ec29b26 100644
 --- a/mobile/lib/repositories/upload.repository.dart
 +++ b/mobile/lib/repositories/upload.repository.dart
 @@ -12,31 +12,237 @@ import 'package:logging/logging.dart';
@@ -20807,8 +22097,8 @@ index 68522490d8f2bbc6c49d3413fedcfa35d86c1a2e..340bc006225a91171e04043093274705
 +    this.uploadInactivityTimeout = const Duration(seconds: 90),
 +  }) : _routeResolver = routeResolver ?? LanUploadRouteResolver(),
 +       _localClientFactory = localClientFactory ?? ((route) => route.createClient()),
-+       _endpoint = endpoint ?? (() => Store.get(StoreKey.serverEndpoint)),
-+       _accessToken = accessToken ?? (() => Store.get(StoreKey.accessToken)) {
++       _endpoint = endpoint ?? (() => Store.tryGet(StoreKey.serverEndpoint) ?? ''),
++       _accessToken = accessToken ?? (() => Store.tryGet(StoreKey.accessToken) ?? '') {
 +    if (!registerBackgroundCallbacks) {
 +      return;
 +    }
@@ -20999,7 +22289,7 @@ index 68522490d8f2bbc6c49d3413fedcfa35d86c1a2e..340bc006225a91171e04043093274705
    Future<void> enqueueBackground(UploadTask task) {
      return FileDownloader().enqueue(task);
    }
-@@ -95,83 +301,274 @@ class UploadRepository {
+@@ -95,83 +301,295 @@ class UploadRepository {
      required Completer<void>? cancelToken,
      void Function(int bytes, int totalBytes)? onProgress,
      required String logContext,
@@ -21010,29 +22300,44 @@ index 68522490d8f2bbc6c49d3413fedcfa35d86c1a2e..340bc006225a91171e04043093274705
 -      'POST',
 -      Uri.parse('$savedEndpoint/assets'),
 -      abortTrigger: cancelToken?.future,
++    final endpoint = _endpoint();
++    final token = _accessToken();
++    // A prepared file belongs to this account and library, including retries
++    // after a network change. Neither is allowed to change in transit.
++    bool current() =>
++        !_disposed &&
++        !(cancelToken?.isCompleted ?? false) &&
++        endpoint.isNotEmpty &&
++        token.isNotEmpty &&
++        _endpoint() == endpoint &&
++        _accessToken() == token;
++
 +    UploadResult? lastResult;
 +    const retryDelays = [Duration(seconds: 2), Duration(seconds: 5), Duration(seconds: 15), Duration(seconds: 45)];
 +
 +    for (var attempt = 0; attempt <= retryDelays.length; attempt++) {
-+      if (cancelToken?.isCompleted ?? false) {
++      if (!current()) {
 +        return UploadResult.cancelled();
 +      }
 +
 +      final result = await _uploadFileOnce(
++        current: current,
 +        file: file,
 +        originalFileName: originalFileName,
 +        fields: fields,
 +        cancelToken: cancelToken,
 +        onProgress: onProgress,
-+        logContext: '$logContext#$attempt',
 +        canUsePublicRoute: canUsePublicRoute,
 +      );
++      if (!current()) {
++        return UploadResult.cancelled();
++      }
 +      lastResult = result;
 +      if (!_shouldRetry(result) || attempt == retryDelays.length) {
 +        return result;
 +      }
 +
-+      logger.warning('Transient upload failure for $logContext; retrying in ${retryDelays[attempt].inSeconds}s');
++      logger.warning('Retrying upload in ${retryDelays[attempt].inSeconds}s');
 +      final cancellation = cancelToken?.future;
 +      if (cancellation == null) {
 +        await Future<void>.delayed(retryDelays[attempt]);
@@ -21054,18 +22359,21 @@ index 68522490d8f2bbc6c49d3413fedcfa35d86c1a2e..340bc006225a91171e04043093274705
 +  }
 +
 +  Future<UploadResult> _uploadFileOnce({
++    required bool Function() current,
 +    required File file,
 +    required String originalFileName,
 +    required Map<String, String> fields,
 +    required Completer<void>? cancelToken,
 +    void Function(int bytes, int totalBytes)? onProgress,
-+    required String logContext,
 +    Future<bool> Function()? canUsePublicRoute,
 +  }) async {
 +    // Try verified USB first, then another verified LAN socket. Keep each
 +    // client alive until its in-flight request has released its lease.
 +    for (final lease in List<_LocalClientLease>.of(_localClients)) {
-+      if (lease.retired) {
++      if (!current()) {
++        return UploadResult.cancelled();
++      }
++      if (lease.retired || lease.route.origin != LanUploadRouteResolver.publicOriginForApiEndpoint(_endpoint())) {
 +        continue;
 +      }
 +      lease.uses++;
@@ -21077,7 +22385,6 @@ index 68522490d8f2bbc6c49d3413fedcfa35d86c1a2e..340bc006225a91171e04043093274705
 +          fields: fields,
 +          cancelToken: cancelToken,
 +          onProgress: onProgress,
-+          logContext: '$logContext/${lease.route.kind.name}',
 +          client: lease.client,
 +          useBearerToken: true,
 +        );
@@ -21094,8 +22401,14 @@ index 68522490d8f2bbc6c49d3413fedcfa35d86c1a2e..340bc006225a91171e04043093274705
 +    }
 +    // The default network can switch to mobile data while a cable/local
 +    // socket is failing. Recheck policy immediately before every public send.
++    if (!current()) {
++      return UploadResult.cancelled();
++    }
 +    if (canUsePublicRoute != null && !await canUsePublicRoute()) {
 +      return UploadResult.networkPolicyBlocked();
++    }
++    if (!current()) {
++      return UploadResult.cancelled();
 +    }
 +    return _sendFileOnce(
 +      file: file,
@@ -21103,7 +22416,6 @@ index 68522490d8f2bbc6c49d3413fedcfa35d86c1a2e..340bc006225a91171e04043093274705
 +      fields: fields,
 +      cancelToken: cancelToken,
        onProgress: onProgress,
-+      logContext: logContext,
 +      client: publicClient ?? NetworkRepository.client,
 +      useBearerToken: false,
      );
@@ -21121,7 +22433,6 @@ index 68522490d8f2bbc6c49d3413fedcfa35d86c1a2e..340bc006225a91171e04043093274705
 +    required Map<String, String> fields,
 +    required Completer<void>? cancelToken,
 +    void Function(int bytes, int totalBytes)? onProgress,
-+    required String logContext,
 +    required Client client,
 +    required bool useBearerToken,
 +  }) async {
@@ -21232,12 +22543,12 @@ index 68522490d8f2bbc6c49d3413fedcfa35d86c1a2e..340bc006225a91171e04043093274705
 -
 -        return UploadResult.error(statusCode: response.statusCode, errorMessage: errorMessage);
 +      } on RequestAbortedException {
-+        logger.warning("Upload $logContext was cancelled");
++        logger.fine('Upload cancelled');
 +        return stalled
 +            ? UploadResult.error(errorMessage: 'Upload stalled; reconnecting to the server.')
 +            : UploadResult.cancelled();
 +      } catch (error, stackTrace) {
-+        logger.warning("Error uploading $logContext: ${error.toString()}: $stackTrace");
++        logger.warning('Upload transport failed', error, stackTrace);
 +        return UploadResult.error(errorMessage: error.toString());
        }
 +    }
@@ -21314,7 +22625,7 @@ index 68522490d8f2bbc6c49d3413fedcfa35d86c1a2e..340bc006225a91171e04043093274705
            sink.add(data);
          },
        ),
-@@ -186,6 +583,7 @@ class UploadResult {
+@@ -186,6 +604,7 @@ class UploadResult {
    final String? remoteAssetId;
    final String? errorMessage;
    final int? statusCode;
@@ -21322,7 +22633,7 @@ index 68522490d8f2bbc6c49d3413fedcfa35d86c1a2e..340bc006225a91171e04043093274705
  
    const UploadResult({
      required this.isSuccess,
-@@ -193,6 +591,7 @@ class UploadResult {
+@@ -193,6 +612,7 @@ class UploadResult {
      this.remoteAssetId,
      this.errorMessage,
      this.statusCode,
@@ -21330,7 +22641,7 @@ index 68522490d8f2bbc6c49d3413fedcfa35d86c1a2e..340bc006225a91171e04043093274705
    });
  
    factory UploadResult.success({required String remoteAssetId}) {
-@@ -206,4 +605,11 @@ class UploadResult {
+@@ -206,4 +626,11 @@ class UploadResult {
    factory UploadResult.cancelled() {
      return const UploadResult(isSuccess: false, isCancelled: true);
    }
@@ -21512,10 +22823,39 @@ index ec731c6f681412bbce0ed4e53f66a5bc2729dd60..5cd11a28f56ebf15cc04161d41863875
        if (CurrentPlatform.isIOS && cloudId != null)
          'metadata': jsonEncode([
 diff --git a/mobile/lib/services/download.service.dart b/mobile/lib/services/download.service.dart
-index b84d6ebfe8a573c6517b14c579dd4d4d9a375f18..c039b74e2f3c40ffe15f84576d493acfa1bce02c 100644
+index b84d6ebfe8a573c6517b14c579dd4d4d9a375f18..f469e843d840ded270fd907faf95c2bc2471f12b 100644
 --- a/mobile/lib/services/download.service.dart
 +++ b/mobile/lib/services/download.service.dart
-@@ -71,7 +71,7 @@ class DownloadService {
+@@ -31,15 +31,22 @@ class DownloadService {
+     _downloadRepository.onTaskProgress = _onTaskProgressCallback;
+     _downloadRepository.onLivePhotoRecordComplete = _onLivePhotoRecordComplete;
+ 
+-    unawaited(_savePreviouslyCompletedLivePhotos());
++    // Looking up a group reads the entire task history. Only platforms
++    // downloading image/video pairs can have unfinished pairs to recover.
++    if (_downloadRepository.usesPairedLivePhotos) {
++      unawaited(_savePreviouslyCompletedLivePhotos());
++    }
+   }
+ 
+   Future<void> _savePreviouslyCompletedLivePhotos() async {
+-    // Specifically fetch Live Photo video components only, as to not double fetch assets
+-    final records = await _downloadRepository.getLiveVideoTasks();
+-    final completedIds = records.map((record) => LivePhotosMetadata.fromJson(record.task.metaData).id).toSet();
+-    for (final id in completedIds) {
+-      await _saveLivePhotos(id);
++    try {
++      final records = await _downloadRepository.getLiveVideoTasks();
++      final completedIds = records.map((record) => LivePhotosMetadata.fromJson(record.task.metaData).id).toSet();
++      for (final id in completedIds) {
++        await _saveLivePhotos(id);
++      }
++    } catch (error, stack) {
++      _log.warning('Could not restore completed Live Photo downloads', error, stack);
+     }
+   }
+ 
+@@ -71,7 +78,7 @@ class DownloadService {
    Future<bool> _saveImageWithPath(Task task) async {
      final filePath = await task.filePath();
      final title = task.filename;
@@ -21524,7 +22864,7 @@ index b84d6ebfe8a573c6517b14c579dd4d4d9a375f18..c039b74e2f3c40ffe15f84576d493acf
      try {
        final resultAsset = await _fileMediaRepository.saveImageWithFile(
          filePath,
-@@ -92,7 +92,7 @@ class DownloadService {
+@@ -92,7 +99,7 @@ class DownloadService {
    Future<bool> _saveVideo(Task task) async {
      final filePath = await task.filePath();
      final title = task.filename;
@@ -21534,7 +22874,7 @@ index b84d6ebfe8a573c6517b14c579dd4d4d9a375f18..c039b74e2f3c40ffe15f84576d493acf
      try {
        final resultAsset = await _fileMediaRepository.saveVideo(file, title: title, relativePath: relativePath);
 diff --git a/mobile/lib/services/foreground_upload.service.dart b/mobile/lib/services/foreground_upload.service.dart
-index cce12414733302ac9f7af8b93ce0e9107b5ba2d7..f14409a8e3f65b6c2025ce419b68de4a66982925 100644
+index cce12414733302ac9f7af8b93ce0e9107b5ba2d7..36234273a514949ba4f05b67a5db5785bea1002c 100644
 --- a/mobile/lib/services/foreground_upload.service.dart
 +++ b/mobile/lib/services/foreground_upload.service.dart
 @@ -1,4 +1,5 @@
@@ -21673,7 +23013,24 @@ index cce12414733302ac9f7af8b93ce0e9107b5ba2d7..f14409a8e3f65b6c2025ce419b68de4a
  }
  
  final foregroundUploadServiceProvider = Provider((ref) {
-@@ -66,6 +169,7 @@ class ForegroundUploadService {
+@@ -44,6 +147,16 @@ final foregroundUploadServiceProvider = Provider((ref) {
+   );
+ });
+ 
++// Capture before looking up files. A login change while encoding a photo,
++// preparing its motion component or waiting for the server invalidates it.
++class _UploadSession {
++  final _endpoint = Store.tryGet(StoreKey.serverEndpoint);
++  final _token = Store.tryGet(StoreKey.accessToken);
++
++  bool get current =>
++      _endpoint == Store.tryGet(StoreKey.serverEndpoint) && _token == Store.tryGet(StoreKey.accessToken);
++}
++
+ /// Service for handling foreground HTTP uploads
+ ///
+ /// This service handles synchronous uploads using HTTP client with
+@@ -66,6 +179,7 @@ class ForegroundUploadService {
    final Logger _logger = Logger('ForegroundUploadService');
  
    bool shouldAbortUpload = false;
@@ -21681,7 +23038,17 @@ index cce12414733302ac9f7af8b93ce0e9107b5ba2d7..f14409a8e3f65b6c2025ce419b68de4a
  
    Future<({int total, int remainder, int processing})> getBackupCounts(String userId) {
      return _backupRepository.getAllCounts(userId);
-@@ -90,19 +194,190 @@ class ForegroundUploadService {
+@@ -82,32 +196,220 @@ class ForegroundUploadService {
+     UploadCallbacks callbacks = const UploadCallbacks(),
+     bool useSequentialUpload = false,
+   }) async {
++    final session = _UploadSession();
+     final candidates = await _backupRepository.getCandidates(userId);
+-    if (candidates.isEmpty) {
++    if (!session.current || candidates.isEmpty) {
+       return;
+     }
+ 
      final networkCapabilities = await _connectivityApi.getCapabilities();
      final hasWifi = networkCapabilities.isUnmetered;
      _logger.info('Network capabilities: $networkCapabilities, hasWifi/isUnmetered: $hasWifi');
@@ -21690,9 +23057,16 @@ index cce12414733302ac9f7af8b93ce0e9107b5ba2d7..f14409a8e3f65b6c2025ce419b68de4a
 +    _uploadRepository.startLocalRouteMonitoring();
 +    try {
 +      if (useSequentialUpload) {
-+        await _uploadSequentially(items: candidates, cancelToken: cancelToken, hasWifi: hasWifi, callbacks: callbacks);
++        await _uploadSequentially(
++          session: session,
++          items: candidates,
++          cancelToken: cancelToken,
++          hasWifi: hasWifi,
++          callbacks: callbacks,
++        );
 +      } else {
 +        await _uploadWithPipeline(
++          session: session,
 +          items: candidates,
 +          cancelToken: cancelToken,
 +          isUnmetered: hasWifi || usingLocalRoute,
@@ -21725,6 +23099,7 @@ index cce12414733302ac9f7af8b93ce0e9107b5ba2d7..f14409a8e3f65b6c2025ce419b68de4a
 +  /// local state. Keeping those stages separate gives the uploader enough
 +  /// read-ahead to keep the connection saturated without filling disk storage.
 +  Future<void> _uploadWithPipeline({
++    required _UploadSession session,
 +    required List<LocalAsset> items,
 +    required Completer<void>? cancelToken,
 +    required bool isUnmetered,
@@ -21770,7 +23145,10 @@ index cce12414733302ac9f7af8b93ce0e9107b5ba2d7..f14409a8e3f65b6c2025ce419b68de4a
 +    }
 +
 +    LocalAsset? nextAsset() {
-+      if (shouldAbortUpload || (cancelToken?.isCompleted ?? false) || currentIndex >= items.length) {
++      if (!session.current ||
++          shouldAbortUpload ||
++          (cancelToken?.isCompleted ?? false) ||
++          currentIndex >= items.length) {
 +        return null;
 +      }
 +      return items[currentIndex++];
@@ -21799,6 +23177,9 @@ index cce12414733302ac9f7af8b93ce0e9107b5ba2d7..f14409a8e3f65b6c2025ce419b68de4a
 +
 +    Future<void> acknowledgeUpload(_UploadAcknowledgement acknowledgement) async {
 +      try {
++        if (!session.current) {
++          return;
++        }
 +        final onSuccess = callbacks.onSuccess;
 +        if (onSuccess != null) {
 +          await Future<void>.value(onSuccess(acknowledgement.item.asset.localId!, acknowledgement.remoteAssetId));
@@ -21832,6 +23213,7 @@ index cce12414733302ac9f7af8b93ce0e9107b5ba2d7..f14409a8e3f65b6c2025ce419b68de4a
 +          acknowledgement = await _uploadPreparedAsset(
 +            item,
 +            cancelToken,
++            session: session,
 +            callbacks: callbacks,
 +            enforceBackupNetworkPolicy: enforceBackupNetworkPolicy,
 +          );
@@ -21884,7 +23266,19 @@ index cce12414733302ac9f7af8b93ce0e9107b5ba2d7..f14409a8e3f65b6c2025ce419b68de4a
      }
    }
  
-@@ -122,12 +397,12 @@ class ForegroundUploadService {
+   /// Sequential upload - used for background isolate where concurrent HTTP clients may cause issues
+   Future<void> _uploadSequentially({
++    required _UploadSession session,
+     required List<LocalAsset> items,
+     required Completer<void> cancelToken,
+     required bool hasWifi,
+@@ -117,17 +419,17 @@ class ForegroundUploadService {
+     shouldAbortUpload = false;
+ 
+     for (final asset in items) {
+-      if (shouldAbortUpload || cancelToken.isCompleted) {
++      if (!session.current || shouldAbortUpload || cancelToken.isCompleted) {
+         break;
        }
  
        final requireWifi = _shouldRequireWiFi(asset);
@@ -21899,7 +23293,12 @@ index cce12414733302ac9f7af8b93ce0e9107b5ba2d7..f14409a8e3f65b6c2025ce419b68de4a
      }
    }
  
-@@ -141,11 +416,23 @@ class ForegroundUploadService {
+@@ -137,15 +439,29 @@ class ForegroundUploadService {
+     Completer<void>? cancelToken,
+     UploadCallbacks callbacks = const UploadCallbacks(),
+   }) async {
++    final session = _UploadSession();
+     if (localAssets.isEmpty) {
        return;
      }
  
@@ -21915,6 +23314,7 @@ index cce12414733302ac9f7af8b93ce0e9107b5ba2d7..f14409a8e3f65b6c2025ce419b68de4a
 +      // Manual selection is explicit permission to upload on the current
 +      // network, just as before. Use the same bounded photo/video scheduler.
 +      await _uploadWithPipeline(
++        session: session,
 +        items: localAssets,
 +        cancelToken: cancelToken,
 +        isUnmetered: networkCapabilities.isUnmetered || isLocal,
@@ -21928,7 +23328,11 @@ index cce12414733302ac9f7af8b93ce0e9107b5ba2d7..f14409a8e3f65b6c2025ce419b68de4a
    }
  
    /// Upload files from shared intent
-@@ -159,30 +446,38 @@ class ForegroundUploadService {
+@@ -156,33 +472,48 @@ class ForegroundUploadService {
+     void Function(String fileId, String remoteAssetId)? onSuccess,
+     void Function(String fileId, String errorMessage)? onError,
+   }) async {
++    final session = _UploadSession();
      if (files.isEmpty) {
        return;
      }
@@ -21937,13 +23341,6 @@ index cce12414733302ac9f7af8b93ce0e9107b5ba2d7..f14409a8e3f65b6c2025ce419b68de4a
 -      cancelToken: cancelToken,
 -      processItem: (file) async {
 -        final fileId = p.hash(file.path).toString();
--
--        final result = await _uploadSingleFile(
--          file,
--          deviceAssetId: fileId,
--          cancelToken: cancelToken,
--          onProgress: (bytes, totalBytes) => onProgress?.call(fileId, bytes, totalBytes),
--        );
 +    final networkCapabilities = await _connectivityApi.getCapabilities();
 +    await _uploadRepository.prepareLocalRoute(isUnmetered: networkCapabilities.isUnmetered);
 +    _uploadRepository.startLocalRouteMonitoring();
@@ -21952,8 +23349,17 @@ index cce12414733302ac9f7af8b93ce0e9107b5ba2d7..f14409a8e3f65b6c2025ce419b68de4a
 +        items: files,
 +        cancelToken: cancelToken,
 +        processItem: (file) async {
++          if (!session.current) {
++            return;
++          }
 +          final fileId = p.hash(file.path).toString();
-+
+ 
+-        final result = await _uploadSingleFile(
+-          file,
+-          deviceAssetId: fileId,
+-          cancelToken: cancelToken,
+-          onProgress: (bytes, totalBytes) => onProgress?.call(fileId, bytes, totalBytes),
+-        );
 +          final result = await _uploadSingleFile(
 +            file,
 +            deviceAssetId: fileId,
@@ -21968,6 +23374,9 @@ index cce12414733302ac9f7af8b93ce0e9107b5ba2d7..f14409a8e3f65b6c2025ce419b68de4a
 -        }
 -      },
 -    );
++          if (!session.current) {
++            return;
++          }
 +          if (result.isSuccess) {
 +            onSuccess?.call(fileId, result.remoteAssetId!);
 +          } else if (!result.isCancelled && result.errorMessage != null) {
@@ -21986,12 +23395,13 @@ index cce12414733302ac9f7af8b93ce0e9107b5ba2d7..f14409a8e3f65b6c2025ce419b68de4a
    }
  
    /// Generic worker pool for concurrent uploads
-@@ -239,22 +534,55 @@ class ForegroundUploadService {
+@@ -239,22 +570,57 @@ class ForegroundUploadService {
      LocalAsset asset,
      Completer<void>? cancelToken, {
      required UploadCallbacks callbacks,
 +    bool enforceBackupNetworkPolicy = false,
    }) async {
++    final session = _UploadSession();
 +    final item = await _prepareAsset(asset, callbacks: callbacks);
 +    if (item == null) {
 +      return;
@@ -22001,10 +23411,11 @@ index cce12414733302ac9f7af8b93ce0e9107b5ba2d7..f14409a8e3f65b6c2025ce419b68de4a
 +      final acknowledgement = await _uploadPreparedAsset(
 +        item,
 +        cancelToken,
++        session: session,
 +        callbacks: callbacks,
 +        enforceBackupNetworkPolicy: enforceBackupNetworkPolicy,
 +      );
-+      if (acknowledgement != null) {
++      if (session.current && acknowledgement != null) {
 +        final onSuccess = callbacks.onSuccess;
 +        if (onSuccess != null) {
 +          await Future<void>.value(onSuccess(acknowledgement.item.asset.localId!, acknowledgement.remoteAssetId));
@@ -22046,7 +23457,7 @@ index cce12414733302ac9f7af8b93ce0e9107b5ba2d7..f14409a8e3f65b6c2025ce419b68de4a
        if (!isAvailableLocally && CurrentPlatform.isIOS) {
          _logger.info("Loading iCloud asset ${asset.id} - ${asset.name}");
  
-@@ -287,7 +615,7 @@ class ForegroundUploadService {
+@@ -287,7 +653,7 @@ class ForegroundUploadService {
              asset.localId!,
              CurrentPlatform.isAndroid ? "asset_not_found_on_device_android".t() : "asset_not_found_on_device_ios".t(),
            );
@@ -22055,7 +23466,7 @@ index cce12414733302ac9f7af8b93ce0e9107b5ba2d7..f14409a8e3f65b6c2025ce419b68de4a
          }
  
          // For live photos, get the motion video file
-@@ -306,43 +634,112 @@ class ForegroundUploadService {
+@@ -306,43 +672,119 @@ class ForegroundUploadService {
        if (file == null) {
          _logger.warning("Failed to obtain file from iCloud for asset ${asset.id} - ${asset.name}");
          callbacks.onError?.call(asset.localId!, "asset_not_found_on_icloud".t());
@@ -22146,18 +23557,22 @@ index cce12414733302ac9f7af8b93ce0e9107b5ba2d7..f14409a8e3f65b6c2025ce419b68de4a
 +      return null;
 +    }
 +  }
- 
--        final onProgress = callbacks.onProgress;
++
 +  Future<_UploadAcknowledgement?> _uploadPreparedAsset(
 +    _PreparedAsset item,
 +    Completer<void>? cancelToken, {
++    required _UploadSession session,
 +    required UploadCallbacks callbacks,
 +    bool enforceBackupNetworkPolicy = false,
 +  }) async {
++    if (!session.current || (cancelToken?.isCompleted ?? false)) {
++      return null;
++    }
 +    final asset = item.asset;
 +    final onProgress = callbacks.onProgress;
 +    final fields = Map<String, String>.of(item.fields);
-+
+ 
+-        final onProgress = callbacks.onProgress;
 +    try {
 +      String? livePhotoVideoId;
 +      if (item.isLivePhoto && item.livePhotoFile != null) {
@@ -22176,6 +23591,9 @@ index cce12414733302ac9f7af8b93ce0e9107b5ba2d7..f14409a8e3f65b6c2025ce419b68de4a
 +          canUsePublicRoute: enforceBackupNetworkPolicy ? () => _canUsePublicRoute(asset) : null,
          );
 -
++        if (!session.current || (cancelToken?.isCompleted ?? false)) {
++          return null;
++        }
 +        if (livePhotoResult.isCancelled) {
 +          shouldAbortUpload = true;
 +          return null;
@@ -22183,7 +23601,7 @@ index cce12414733302ac9f7af8b93ce0e9107b5ba2d7..f14409a8e3f65b6c2025ce419b68de4a
          if (livePhotoResult.isSuccess && livePhotoResult.remoteAssetId != null) {
            livePhotoVideoId = livePhotoResult.remoteAssetId;
          }
-@@ -352,66 +749,66 @@ class ForegroundUploadService {
+@@ -352,66 +794,66 @@ class ForegroundUploadService {
          fields['livePhotoVideoId'] = livePhotoVideoId;
        }
  
@@ -22219,6 +23637,9 @@ index cce12414733302ac9f7af8b93ce0e9107b5ba2d7..f14409a8e3f65b6c2025ce419b68de4a
 +        canUsePublicRoute: enforceBackupNetworkPolicy ? () => _canUsePublicRoute(asset) : null,
        );
  
++      if (!session.current) {
++        return null;
++      }
        if (result.isSuccess && result.remoteAssetId != null) {
 -        callbacks.onSuccess?.call(asset.localId!, result.remoteAssetId!);
 -      } else if (result.isCancelled) {
@@ -22226,15 +23647,15 @@ index cce12414733302ac9f7af8b93ce0e9107b5ba2d7..f14409a8e3f65b6c2025ce419b68de4a
 +        return _UploadAcknowledgement(item, result.remoteAssetId!);
 +      }
 +      if (result.isCancelled) {
-+        _logger.warning(() => 'Backup was cancelled by the user');
++        _logger.warning(() => 'Backup stopped');
          shouldAbortUpload = true;
        } else if (result.errorMessage != null) {
-         _logger.severe(
-           () =>
+-        _logger.severe(
+-          () =>
 -              "Error(${result.statusCode}) uploading ${asset.localId} | $originalFileName | Created on ${asset.createdAt} | ${result.errorMessage}",
-+              'Error(${result.statusCode}) uploading ${asset.localId} | ${item.originalFileName} | Created on ${asset.createdAt} | ${result.errorMessage}',
-         );
+-        );
 -
++        _logger.severe(() => 'Upload failed (status ${result.statusCode ?? 0})');
          callbacks.onError?.call(asset.localId!, result.errorMessage!);
 -
 -        if (result.errorMessage == "Quota has been exceeded!") {
@@ -22244,7 +23665,7 @@ index cce12414733302ac9f7af8b93ce0e9107b5ba2d7..f14409a8e3f65b6c2025ce419b68de4a
        }
      } catch (error, stackTrace) {
 -      _logger.severe(() => "Error backup asset: ${error.toString()}", stackTrace);
-+      _logger.severe(() => 'Error uploading prepared asset: $error', stackTrace);
++      _logger.severe('Error uploading prepared asset', error, stackTrace);
        callbacks.onError?.call(asset.localId!, error.toString());
 -    } finally {
 +    }
@@ -22285,7 +23706,19 @@ index cce12414733302ac9f7af8b93ce0e9107b5ba2d7..f14409a8e3f65b6c2025ce419b68de4a
    Future<UploadResult> _uploadSingleFile(
      File file, {
      required String deviceAssetId,
-@@ -457,4 +854,16 @@ class ForegroundUploadService {
+@@ -419,7 +861,11 @@ class ForegroundUploadService {
+     void Function(int bytes, int totalBytes)? onProgress,
+   }) async {
+     try {
++      final session = _UploadSession();
+       final stats = await file.stat();
++      if (!session.current) {
++        return UploadResult.cancelled();
++      }
+       final fileCreatedAt = stats.changed;
+       final fileModifiedAt = stats.modified;
+       final filename = p.basename(file.path);
+@@ -457,4 +903,16 @@ class ForegroundUploadService {
      }
      return true;
    }
@@ -22325,13 +23758,15 @@ index fab4b9966a80b5f42507db12f2a18be08d0f5717..9abeeaff7e0d43f0c176535f1bcd1548
      ).then((value) => logFile.delete());
    }
 diff --git a/mobile/lib/theme/color_scheme.dart b/mobile/lib/theme/color_scheme.dart
-index f32b358ad9ae6c342c33aecf472ca9a63208ab82..6f296b9570f14c5fcd4f583fff8719cb8572d0f9 100644
+index f32b358ad9ae6c342c33aecf472ca9a63208ab82..cfbbf03b3cf6436e1ba22fa8abe7ef3fcb352524 100644
 --- a/mobile/lib/theme/color_scheme.dart
 +++ b/mobile/lib/theme/color_scheme.dart
-@@ -4,13 +4,25 @@ import 'package:immich_mobile/theme/theme_data.dart';
+@@ -2,29 +2,45 @@ import 'package:flutter/material.dart';
+ import 'package:immich_mobile/constants/colors.dart';
+ import 'package:immich_mobile/theme/theme_data.dart';
  
- final Map<ImmichColorPreset, ImmichTheme> _themePresets = {
-   ImmichColorPreset.indigo: ImmichTheme(
+-final Map<ImmichColorPreset, ImmichTheme> _themePresets = {
+-  ImmichColorPreset.indigo: ImmichTheme(
 -    light: ColorScheme.fromSeed(
 -      seedColor: immichBrandColorLight,
 -    ).copyWith(primary: immichBrandColorLight, onSurface: const Color.fromARGB(255, 34, 31, 32)),
@@ -22339,6 +23774,12 @@ index f32b358ad9ae6c342c33aecf472ca9a63208ab82..6f296b9570f14c5fcd4f583fff8719cb
 -      seedColor: immichBrandColorDark,
 -      brightness: Brightness.dark,
 -    ).copyWith(primary: immichBrandColorDark),
++// Generating all ten light/dark Material palettes during startup blocks the
++// first gallery frame. Build a pair the first time that preset is requested.
++final _themePresets = <ImmichColorPreset, ImmichTheme>{};
++
++ImmichTheme _buildTheme(ImmichColorPreset preset) => switch (preset) {
++  ImmichColorPreset.indigo => ImmichTheme(
 +    light: ColorScheme.fromSeed(seedColor: immichBrandColorLight).copyWith(
 +      primary: immichBrandColorLight,
 +      onSurface: const Color(0xFF1F1F1F),
@@ -22359,8 +23800,131 @@ index f32b358ad9ae6c342c33aecf472ca9a63208ab82..6f296b9570f14c5fcd4f583fff8719cb
 +      onSecondaryContainer: const Color(0xFFC2E7FF),
 +    ),
    ),
-   ImmichColorPreset.deepPurple: ImmichTheme(
+-  ImmichColorPreset.deepPurple: ImmichTheme(
++  ImmichColorPreset.deepPurple => ImmichTheme(
      light: ColorScheme.fromSeed(seedColor: const Color(0xFF6F43C0)),
+     dark: ColorScheme.fromSeed(seedColor: const Color(0xFFD3BBFF), brightness: Brightness.dark),
+   ),
+-  ImmichColorPreset.pink: ImmichTheme(
++  ImmichColorPreset.pink => ImmichTheme(
+     light: ColorScheme.fromSeed(seedColor: const Color(0xFFED79B5)),
+     dark: ColorScheme.fromSeed(seedColor: const Color(0xFFED79B5), brightness: Brightness.dark),
+   ),
+-  ImmichColorPreset.red: ImmichTheme(
++  ImmichColorPreset.red => ImmichTheme(
+     light: ColorScheme.fromSeed(seedColor: const Color(0xFFC51C16)),
+     dark: ColorScheme.fromSeed(seedColor: const Color(0xFFD3302F), brightness: Brightness.dark),
+   ),
+-  ImmichColorPreset.orange: ImmichTheme(
++  ImmichColorPreset.orange => ImmichTheme(
+     light: ColorScheme.fromSeed(
+       seedColor: const Color(0xffff5b01),
+       dynamicSchemeVariant: DynamicSchemeVariant.fidelity,
+@@ -35,23 +51,23 @@ final Map<ImmichColorPreset, ImmichTheme> _themePresets = {
+       dynamicSchemeVariant: DynamicSchemeVariant.fidelity,
+     ),
+   ),
+-  ImmichColorPreset.yellow: ImmichTheme(
++  ImmichColorPreset.yellow => ImmichTheme(
+     light: ColorScheme.fromSeed(seedColor: const Color(0xFFFFB400)),
+     dark: ColorScheme.fromSeed(seedColor: const Color(0xFFFFB400), brightness: Brightness.dark),
+   ),
+-  ImmichColorPreset.lime: ImmichTheme(
++  ImmichColorPreset.lime => ImmichTheme(
+     light: ColorScheme.fromSeed(seedColor: const Color(0xFFCDDC39)),
+     dark: ColorScheme.fromSeed(seedColor: const Color(0xFFCDDC39), brightness: Brightness.dark),
+   ),
+-  ImmichColorPreset.green: ImmichTheme(
++  ImmichColorPreset.green => ImmichTheme(
+     light: ColorScheme.fromSeed(seedColor: const Color(0xFF18C249)),
+     dark: ColorScheme.fromSeed(seedColor: const Color(0xFF18C249), brightness: Brightness.dark),
+   ),
+-  ImmichColorPreset.cyan: ImmichTheme(
++  ImmichColorPreset.cyan => ImmichTheme(
+     light: ColorScheme.fromSeed(seedColor: const Color(0xFF00BCD4)),
+     dark: ColorScheme.fromSeed(seedColor: const Color(0xFF00BCD4), brightness: Brightness.dark),
+   ),
+-  ImmichColorPreset.slateGray: ImmichTheme(
++  ImmichColorPreset.slateGray => ImmichTheme(
+     light: ColorScheme.fromSeed(seedColor: const Color(0xFF696969), dynamicSchemeVariant: DynamicSchemeVariant.neutral),
+     dark: ColorScheme.fromSeed(
+       seedColor: const Color(0xff696969),
+@@ -62,5 +78,5 @@ final Map<ImmichColorPreset, ImmichTheme> _themePresets = {
+ };
+ 
+ extension ImmichColorModeExtension on ImmichColorPreset {
+-  ImmichTheme get themeOfPreset => _themePresets[this]!;
++  ImmichTheme get themeOfPreset => _themePresets[this] ??= _buildTheme(this);
+ }
+diff --git a/mobile/lib/theme/dynamic_theme.dart b/mobile/lib/theme/dynamic_theme.dart
+index 7f7c4d05d798a37968295e05461e60b9519c4795..e120e363f6c33bc81bc395c79fc7ba250adc3787 100644
+--- a/mobile/lib/theme/dynamic_theme.dart
++++ b/mobile/lib/theme/dynamic_theme.dart
+@@ -7,35 +7,44 @@ import 'package:immich_mobile/utils/debug_print.dart';
+ abstract final class DynamicTheme {
+   const DynamicTheme._();
+ 
++  static Color? _seed;
+   static ImmichTheme? _theme;
++
+   // Method to fetch dynamic system colors
+   static Future<void> fetchSystemPalette() async {
+     try {
+       final corePalette = await DynamicColorPlugin.getCorePalette();
+-      if (corePalette != null) {
+-        final primaryColor = corePalette.toColorScheme().primary;
+-        dPrint(() => 'dynamic_color: Core palette detected.');
+-
+-        // Some palettes do not generate surface container colors accurately,
+-        // so we regenerate all colors using the primary color
+-        _theme = ImmichTheme(
+-          light: ColorScheme.fromSeed(
+-            seedColor: primaryColor,
+-            brightness: Brightness.light,
+-            dynamicSchemeVariant: DynamicSchemeVariant.fidelity,
+-          ),
+-          dark: ColorScheme.fromSeed(
+-            seedColor: primaryColor,
+-            brightness: Brightness.dark,
+-            dynamicSchemeVariant: DynamicSchemeVariant.fidelity,
+-          ),
+-        );
++      final next = corePalette?.toColorScheme().primary;
++      if (_seed != next) {
++        _seed = next;
++        _theme = null;
+       }
+     } catch (error) {
+       dPrint(() => 'dynamic_color: Failed to obtain core palette: $error');
+     }
+   }
+ 
+-  static ImmichTheme? get theme => _theme;
+-  static bool get isAvailable => _theme != null;
++  static bool get isAvailable => _seed != null;
++
++  // Getting an Android accent is cheap. Only generate the full palettes
++  // when the user has chosen to use system colors.
++  static ImmichTheme? get theme {
++    final seed = _seed;
++    if (seed == null) {
++      return null;
++    }
++    // Regenerate surface containers from the primary as before.
++    return _theme ??= ImmichTheme(
++      light: ColorScheme.fromSeed(
++        seedColor: seed,
++        brightness: Brightness.light,
++        dynamicSchemeVariant: DynamicSchemeVariant.fidelity,
++      ),
++      dark: ColorScheme.fromSeed(
++        seedColor: seed,
++        brightness: Brightness.dark,
++        dynamicSchemeVariant: DynamicSchemeVariant.fidelity,
++      ),
++    );
++  }
+ }
 diff --git a/mobile/lib/utils/bootstrap.dart b/mobile/lib/utils/bootstrap.dart
 index 37ad748a57055be8baf8ccefc68d4229292e9c00..20bed1bf7887a4e722aab833c8b1942433e8e127 100644
 --- a/mobile/lib/utils/bootstrap.dart
@@ -22533,7 +24097,7 @@ index ab3b19b78fd3a513a22992d04a8faf89d33ad3f3..f5239c06a0ab2f7fc3ff505977d7ad43
      } finally {
        ref.dispose();
 diff --git a/mobile/lib/utils/migration.dart b/mobile/lib/utils/migration.dart
-index 56fccf46108e84f0d365f885c8da834ddf54209c..be2674b9e1a5f505ed774040288cafa55887900d 100644
+index 56fccf46108e84f0d365f885c8da834ddf54209c..2325bbded3ff569307a9d62a73edab77f3621cd1 100644
 --- a/mobile/lib/utils/migration.dart
 +++ b/mobile/lib/utils/migration.dart
 @@ -1,5 +1,6 @@
@@ -22562,7 +24126,7 @@ index 56fccf46108e84f0d365f885c8da834ddf54209c..be2674b9e1a5f505ed774040288cafa5
  
  Future<void> migrateDatabaseIfNeeded(Drift drift) async {
    final int? storedVersion = Store.tryGet(StoreKey.version);
-@@ -34,6 +37,10 @@ Future<void> migrateDatabaseIfNeeded(Drift drift) async {
+@@ -34,6 +37,18 @@ Future<void> migrateDatabaseIfNeeded(Drift drift) async {
      await _migrateTo26(drift);
    }
  
@@ -22570,10 +24134,18 @@ index 56fccf46108e84f0d365f885c8da834ddf54209c..be2674b9e1a5f505ed774040288cafa5
 +    await _migrateTo27();
 +  }
 +
++  // Keep this separate from Immich's schema and setting version numbers.
++  if (Store.tryGet(StoreKey.timelineClocksRepaired) != true) {
++    if (storedVersion != null) {
++      await drift.repairTimelineClocks();
++    }
++    await Store.put(StoreKey.timelineClocksRepaired, true);
++  }
++
    if (storedVersion == null) {
      await FeatureMessageService(SettingsRepository.instance).markSeen();
    }
-@@ -42,6 +49,37 @@ Future<void> migrateDatabaseIfNeeded(Drift drift) async {
+@@ -42,6 +57,37 @@ Future<void> migrateDatabaseIfNeeded(Drift drift) async {
    return;
  }
  
@@ -24367,10 +25939,26 @@ index e8310caed4829744d9b9dbaf9e39b8ac4cf4e402..a44479fecb39210e1858ea8d3a24f2fd
            focusNode: focusNode,
          ),
 diff --git a/mobile/lib/widgets/settings/settings_card.dart b/mobile/lib/widgets/settings/settings_card.dart
-index b5dcaac1cacf24bee4a660be80e074b4931f46a7..99557fc93c76cea2baccea7db0c8c24cd0cd56ab 100644
+index b5dcaac1cacf24bee4a660be80e074b4931f46a7..11c202c1ae282f97752145d9ae30369f462f363e 100644
 --- a/mobile/lib/widgets/settings/settings_card.dart
 +++ b/mobile/lib/widgets/settings/settings_card.dart
-@@ -18,29 +18,36 @@ class SettingsCard extends StatelessWidget {
+@@ -3,44 +3,41 @@ import 'package:flutter/material.dart';
+ import 'package:immich_mobile/extensions/build_context_extensions.dart';
+ 
+ class SettingsCard extends StatelessWidget {
+-  const SettingsCard({
+-    super.key,
+-    required this.icon,
+-    required this.title,
+-    required this.subtitle,
+-    required this.settingRoute,
+-  });
++  const SettingsCard({super.key, required this.icon, required this.title, required this.settingRoute});
+ 
+   final IconData icon;
+   final String title;
+-  final String subtitle;
+   final PageRouteInfo settingRoute;
  
    @override
    Widget build(BuildContext context) {
@@ -24395,19 +25983,18 @@ index b5dcaac1cacf24bee4a660be80e074b4931f46a7..99557fc93c76cea2baccea7db0c8c24c
 -          title: Text(title, style: context.textTheme.titleMedium!.copyWith(color: context.primaryColor)),
 -          subtitle: Text(subtitle, style: context.textTheme.bodyMedium),
 -          onTap: () => context.pushRoute(settingRoute),
+-        ),
+-      ),
++    final narrow = MediaQuery.sizeOf(context).width / MediaQuery.textScalerOf(context).scale(18) < 14;
 +    return ListTile(
-+      contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-+      minLeadingWidth: 28,
-+      horizontalTitleGap: 20,
-+      leading: Icon(icon, color: context.primaryColor, size: 26),
++      contentPadding: EdgeInsets.symmetric(horizontal: narrow ? 12 : 20, vertical: 3),
++      minLeadingWidth: 24,
++      horizontalTitleGap: narrow ? 10 : 16,
++      leading: Icon(icon, color: context.colorScheme.onSurfaceVariant),
 +      title: Text(title, style: context.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w500)),
-+      subtitle: Padding(
-+        padding: const EdgeInsets.only(top: 3),
-+        child: Text(
-+          subtitle,
-+          style: context.textTheme.bodyMedium?.copyWith(color: context.colorScheme.onSurfaceVariant),
-         ),
-       ),
++      trailing: narrow
++          ? null
++          : Icon(Icons.chevron_right_rounded, color: context.colorScheme.onSurfaceVariant, size: 20),
 +      onTap: () => context.pushRoute(settingRoute),
      );
    }
@@ -24422,7 +26009,7 @@ index b5dcaac1cacf24bee4a660be80e074b4931f46a7..99557fc93c76cea2baccea7db0c8c24c
 +
 +  @override
 +  Widget build(BuildContext context) => Material(
-+    color: context.colorScheme.surfaceContainer,
++    color: context.colorScheme.surfaceContainerLow,
 +    borderRadius: BorderRadius.circular(24),
 +    clipBehavior: Clip.antiAlias,
 +    child: Column(mainAxisSize: MainAxisSize.min, children: children),
@@ -24649,6 +26236,102 @@ index 811f8fd5bfb61e1fab81329dccdb7b49d3f68824..255a7a29249678c1398e2f73f25b25fa
  analyzer:
    exclude:
      - openapi/**
+diff --git a/mobile/test/domain/repositories/sync_stream_repository_test.dart b/mobile/test/domain/repositories/sync_stream_repository_test.dart
+index bd47f63da5ffba9fa18b8095517ac168e4e7f605..91c57d5c385d6ec8fd4dd39e91e72d4bc24a6c46 100644
+--- a/mobile/test/domain/repositories/sync_stream_repository_test.dart
++++ b/mobile/test/domain/repositories/sync_stream_repository_test.dart
+@@ -53,6 +53,31 @@ SyncAssetV1 _createAsset({
+   );
+ }
+ 
++SyncAssetV2 _createAssetV2({required String id, required String checksum, required String fileName}) {
++  return SyncAssetV2(
++    id: id,
++    checksum: checksum,
++    originalFileName: fileName,
++    type: AssetTypeEnum.IMAGE,
++    ownerId: 'user-1',
++    isFavorite: false,
++    fileCreatedAt: DateTime(2024, 1, 1),
++    fileModifiedAt: DateTime(2024, 1, 1),
++    createdAt: DateTime(2024, 1, 1),
++    localDateTime: DateTime(2024, 1, 1),
++    visibility: AssetVisibility.timeline,
++    width: null,
++    height: null,
++    deletedAt: null,
++    duration: 0,
++    libraryId: null,
++    livePhotoVideoId: null,
++    stackId: null,
++    thumbhash: null,
++    isEdited: false,
++  );
++}
++
+ SyncAssetExifV1 _createExif({
+   required String assetId,
+   required int width,
+@@ -101,6 +126,59 @@ void main() {
+     await db.close();
+   });
+ 
++  for (final api in [1, 2]) {
++    test('V$api missing capture times never replace an existing day with the upload date', () async {
++      await sut.updateUsersV1([_createUser()]);
++      final captured = DateTime(2020, 3, 5, 23, 12, 49, 321);
++      final uploaded = DateTime(2026, 9, 2, 14, 30);
++      Future<void> syncRow(String id, DateTime? taken) async {
++        if (api == 1) {
++          await sut.updateAssetsV1([
++            _createAsset(id: id, checksum: id, fileName: '$id.jpg')
++              ..fileCreatedAt = taken
++              ..localDateTime = null
++              ..createdAt = id == 'unknown' ? null : uploaded,
++          ]);
++        } else {
++          await sut.updateAssetsV2([
++            _createAssetV2(id: id, checksum: id, fileName: '$id.jpg')
++              ..fileCreatedAt = taken
++              ..localDateTime = null
++              ..createdAt = id == 'unknown' ? null : uploaded,
++          ]);
++        }
++      }
++
++      await syncRow('kept', captured);
++      await syncRow('kept', null);
++      await syncRow('new', null);
++      await syncRow('unknown', null);
++      final all = await db.remoteAssetEntity.select().get();
++      expect(all, hasLength(3));
++      final kept = all.singleWhere((value) => value.id == 'kept');
++      expect(kept.createdAt.toLocal(), captured);
++      expect(kept.localDateTime, DateTime.utc(2020, 3, 5, 23, 12, 49, 321));
++      final fresh = all.singleWhere((value) => value.id == 'new');
++      expect(fresh.createdAt.toLocal(), uploaded);
++      final unknown = all.singleWhere((value) => value.id == 'unknown');
++      final fallback = unknown.createdAt.toLocal();
++      expect(
++        unknown.localDateTime,
++        DateTime.utc(fallback.year, fallback.month, fallback.day, fallback.hour, fallback.minute, fallback.second),
++      );
++      final local = fresh.createdAt.toLocal();
++      expect(
++        fresh.localDateTime,
++        DateTime.utc(local.year, local.month, local.day, local.hour, local.minute, local.second, local.millisecond),
++      );
++      // The ordering key must keep the same UTC representation as the normal write path.
++      final raw = await db
++          .customSelect("SELECT local_date_time AS value FROM remote_asset_entity WHERE id = 'kept'")
++          .getSingle();
++      expect(raw.read<String>('value'), '2020-03-05T23:12:49.321Z');
++    });
++  }
++
+   group('SyncStreamRepository - Dimension swapping based on orientation', () {
+     test('swaps dimensions for asset with rotated orientation', () async {
+       final flippedOrientations = ['5', '6', '7', '8', '90', '-90'];
 diff --git a/mobile/test/domain/services/sync_stream_service_test.dart b/mobile/test/domain/services/sync_stream_service_test.dart
 index e033229408a39fc0800dc113d743ac4e46348e22..84aa08690510f87b3d58e8af6255e9e9e18189ee 100644
 --- a/mobile/test/domain/services/sync_stream_service_test.dart
@@ -24806,11 +26489,24 @@ index 74467492ae92f9fcf91675936bee67436ac19779..b5c0ad367005c4675b35c307370b0dc2
 +    await db.close();
 +  });
  }
+diff --git a/mobile/test/infrastructure/repositories/local_album_repository_test.dart b/mobile/test/infrastructure/repositories/local_album_repository_test.dart
+index bd4acca48391b521f6c7d169bb4d73800f6ad362..492297da9b19de10c1400b24a4f35070c8454da7 100644
+--- a/mobile/test/infrastructure/repositories/local_album_repository_test.dart
++++ b/mobile/test/infrastructure/repositories/local_album_repository_test.dart
+@@ -17,6 +17,8 @@ void main() {
+     mediumFactory = MediumFactory(db);
+   });
+ 
++  tearDown(() => db.close());
++
+   group('getAll', () {
+     test('sorts albums by backupSelection & isIosSharedAlbum', () async {
+       final localAlbumRepo = mediumFactory.getRepository<DriftLocalAlbumRepository>();
 diff --git a/mobile/test/infrastructure/repositories/merged_asset_drift_test.dart b/mobile/test/infrastructure/repositories/merged_asset_drift_test.dart
-index a5fe6f35c4e3f5d98d8dacb44bce2d4a2889e5d2..7713f62ebca01628be3bbe5cb7cc32e16045d846 100644
+index a5fe6f35c4e3f5d98d8dacb44bce2d4a2889e5d2..08add9bddb7a7963e8ec2e83b60071c8de249dfe 100644
 --- a/mobile/test/infrastructure/repositories/merged_asset_drift_test.dart
 +++ b/mobile/test/infrastructure/repositories/merged_asset_drift_test.dart
-@@ -1,11 +1,21 @@
+@@ -1,11 +1,24 @@
 +import 'dart:io';
 +
 +import 'package:async/async.dart';
@@ -24828,11 +26524,14 @@ index a5fe6f35c4e3f5d98d8dacb44bce2d4a2889e5d2..7713f62ebca01628be3bbe5cb7cc32e1
  import 'package:immich_mobile/infrastructure/entities/user.entity.drift.dart';
  import 'package:immich_mobile/infrastructure/repositories/db.repository.dart';
 +import 'package:immich_mobile/infrastructure/repositories/local_asset.repository.dart';
++import 'package:immich_mobile/infrastructure/repositories/remote_album.repository.dart';
 +import 'package:immich_mobile/infrastructure/repositories/remote_asset.repository.dart';
++import 'package:immich_mobile/infrastructure/repositories/trashed_local_asset.repository.dart';
++import 'package:immich_mobile/utils/option.dart';
  
  void main() {
    late Drift db;
-@@ -49,4 +59,495 @@ void main() {
+@@ -49,4 +62,618 @@ void main() {
      expect(buckets.single.assetCount, 1);
      expect(buckets.single.bucketDate, isNotEmpty);
    });
@@ -25139,6 +26838,129 @@ index a5fe6f35c4e3f5d98d8dacb44bce2d4a2889e5d2..7713f62ebca01628be3bbe5cb7cc32e1
 +    expect(remoteBuckets.single.assetCount, 1);
 +    expect(remoteBuckets.single.remoteAssetCount, 1);
 +    await queue.cancel();
++  });
++
++  Future<LocalAsset> seedAsset() async {
++    const userId = 'completed-upload-user';
++    const localId = 'completed-upload-local';
++    const checksum = 'completed-upload-checksum';
++    final capturedAt = DateTime.utc(2024, 2, 3, 14);
++
++    await db
++        .into(db.userEntity)
++        .insert(UserEntityCompanion.insert(id: userId, email: 'upload@test.dev', name: 'Upload'));
++    await db
++        .into(db.localAlbumEntity)
++        .insert(
++          LocalAlbumEntityCompanion.insert(
++            id: 'completed-camera',
++            name: 'Camera',
++            backupSelection: BackupSelection.selected,
++          ),
++        );
++    await db
++        .into(db.localAssetEntity)
++        .insert(
++          LocalAssetEntityCompanion.insert(
++            id: localId,
++            name: 'completed.jpg',
++            type: AssetType.image,
++            checksum: const Value(checksum),
++            createdAt: Value(capturedAt),
++            localDateTime: Value(capturedAt),
++          ),
++        );
++    await db
++        .into(db.localAlbumAssetEntity)
++        .insert(LocalAlbumAssetEntityCompanion.insert(albumId: 'completed-camera', assetId: localId));
++
++    return (await DriftLocalAssetRepository(db).getById(localId))!;
++  }
++
++  test('album upload keeps the timeline sort key before the next sync', () async {
++    final asset = await seedAsset();
++    await DriftRemoteAlbumRepository(
++      db,
++    ).upsertRemoteAssetStub(remoteId: 'stub', ownerId: 'completed-upload-user', source: asset);
++    final rows = await db.mergedAssetDrift
++        .mergedAsset(userIds: ['completed-upload-user'], limit: (_) => Limit(10, 0))
++        .get();
++    expect(rows.single.remoteId, 'stub');
++    expect(rows.single.timelineAt, isA<DateTime>());
++    expect(rows.single.timelineAt!.hour, asset.createdAt.toLocal().hour);
++  });
++
++  test('restoring from trash keeps the captured photo in the timeline', () async {
++    final asset = await seedAsset();
++    final trash = DriftTrashedLocalAssetRepository(db);
++    await trash.trashLocalAsset({
++      'completed-camera': [asset],
++    });
++    expect(await db.select(db.localAssetEntity).get(), isEmpty);
++    await trash.applyRestoredAssets([asset.id]);
++    final row = await db.select(db.localAssetEntity).getSingle();
++    expect(row.id, asset.id);
++    expect(row.localDateTime, isA<DateTime>());
++    expect(row.localDateTime!.hour, asset.createdAt.toLocal().hour);
++  });
++
++  test('an edited timestamp crosses day boundaries using the chosen offset', () async {
++    final asset = await seedAsset();
++    await DriftRemoteAlbumRepository(
++      db,
++    ).upsertRemoteAssetStub(remoteId: 'stub', ownerId: 'completed-upload-user', source: asset);
++    final repo = RemoteAssetRepository(db);
++    final stamp = DateTime.utc(2024, 2, 29, 19, 30);
++    await repo.updateDateTime(['stub'], stamp, timeZone: 'UTC+05:30');
++    final items = await db.select(db.remoteAssetEntity).getSingle();
++    expect(items.createdAt, stamp);
++    expect(items.localDateTime, DateTime.utc(2024, 3, 1, 1));
++    await repo.updateDateTime(['stub'], DateTime.utc(2024, 3, 1, 2), timeZone: 'UTC-05:30');
++    final buckets = await db.mergedAssetDrift
++        .mergedBucket(groupBy: GroupAssetsBy.day.index, userIds: ['completed-upload-user'])
++        .get();
++    expect(buckets.single.bucketDate, '2024-02-29');
++  });
++
++  test('editing in the asset menu moves both the photo and the day header', () async {
++    final asset = await seedAsset();
++    await DriftRemoteAlbumRepository(
++      db,
++    ).upsertRemoteAssetStub(remoteId: 'stub', ownerId: 'completed-upload-user', source: asset);
++    final repo = RemoteAssetRepository(db);
++    final stamp = DateTime.utc(2024, 2, 29, 19, 30);
++    await repo.update(['stub'], createdAt: Some(stamp), timeZone: 'UTC+05:30');
++    await repo.update(['stub'], isFavorite: const Some(true));
++    final row = await db.select(db.remoteAssetEntity).getSingle();
++    expect(row.createdAt, stamp);
++    expect(row.isFavorite, isTrue);
++    expect(row.localDateTime, DateTime.utc(2024, 3, 1, 1));
++
++    await repo.update(['stub'], createdAt: Some(DateTime.utc(2024, 3, 1, 2)), timeZone: 'UTC-05:30');
++    final buckets = await db.mergedAssetDrift
++        .mergedBucket(groupBy: GroupAssetsBy.day.index, userIds: ['completed-upload-user'])
++        .get();
++    expect(buckets.single.bucketDate, '2024-02-29');
++  });
++
++  test('repairs missing timeline dates without overwriting existing ones', () async {
++    final asset = await seedAsset();
++    await DriftRemoteAlbumRepository(
++      db,
++    ).upsertRemoteAssetStub(remoteId: 'stub', ownerId: 'completed-upload-user', source: asset);
++    await db.customStatement("UPDATE local_asset_entity SET local_date_time=NULL");
++    await db.customStatement("UPDATE remote_asset_entity SET local_date_time='2021-08-03T02:05:00.000Z'");
++    await db.repairTimelineClocks();
++    final r = await db.select(db.remoteAssetEntity).getSingle();
++    expect(r.localDateTime, DateTime.utc(2021, 8, 3, 2, 5));
++    final l = await db.select(db.localAssetEntity).getSingle();
++    expect(l.localDateTime, isA<DateTime>());
++    expect(l.localDateTime!.hour, asset.createdAt.toLocal().hour);
++    await db.customStatement("UPDATE remote_asset_entity SET local_date_time=NULL");
++    await db.repairTimelineClocks();
++    final restored = await db.select(db.remoteAssetEntity).getSingle();
++    expect(restored.localDateTime!.hour, asset.createdAt.toLocal().hour);
++    expect(restored.createdAt, r.createdAt);
 +  });
 +
 +  test('completed upload immediately replaces its local tile without a refresh', () async {
@@ -25494,10 +27316,18 @@ index d52f6b6b830fe69f8a5804f1f815c3b11d94209f..64642e8ce2c5893b99fadf499df17d2e
        ));
  
 diff --git a/mobile/test/presentation/widgets/asset_viewer/asset_viewer_system_ui_test.dart b/mobile/test/presentation/widgets/asset_viewer/asset_viewer_system_ui_test.dart
-index 14d876a6548947d83cfd5c5bbc5f0cfe40aaf900..92b69aa91057d06068cb44a95156681df62c7354 100644
+index 14d876a6548947d83cfd5c5bbc5f0cfe40aaf900..4082bf86700612bc72ac2c74daa91300cb34a520 100644
 --- a/mobile/test/presentation/widgets/asset_viewer/asset_viewer_system_ui_test.dart
 +++ b/mobile/test/presentation/widgets/asset_viewer/asset_viewer_system_ui_test.dart
-@@ -28,6 +28,7 @@ TimelineService _stubTimelineService() {
+@@ -14,6 +14,7 @@ import 'package:immich_mobile/providers/asset_viewer/asset_viewer.provider.dart'
+ import 'package:immich_mobile/providers/infrastructure/timeline.provider.dart';
+ 
+ import '../../../fixtures/asset.stub.dart';
++import '../../../test_utils/gallery_downloads.dart';
+ import '../../../unit/presentation/presentation_context.dart';
+ 
+ class _SeededAssetViewerNotifier extends AssetViewerStateNotifier {
+@@ -28,6 +29,7 @@ TimelineService _stubTimelineService() {
    return TimelineService((
      assetSource: (index, count) async => [LocalAssetStub.image1],
      bucketSource: () => Stream.value(const [Bucket(assetCount: 1)]),
@@ -25505,7 +27335,7 @@ index 14d876a6548947d83cfd5c5bbc5f0cfe40aaf900..92b69aa91057d06068cb44a95156681d
      origin: TimelineOrigin.main,
    ));
  }
-@@ -39,55 +40,62 @@ void main() {
+@@ -39,55 +41,63 @@ void main() {
      context = await PresentationContext.create();
    });
  
@@ -25557,6 +27387,7 @@ index 14d876a6548947d83cfd5c5bbc5f0cfe40aaf900..92b69aa91057d06068cb44a95156681d
 +          assetLoader: const CodegenLoader(),
 +          child: ProviderScope(
 +            overrides: [
++              emptyDownloads(),
 +              ...context.overrides,
 +              timelineServiceProvider.overrideWithValue(_stubTimelineService()),
 +              assetViewerProvider.overrideWith(_SeededAssetViewerNotifier.new),
@@ -25613,10 +27444,10 @@ index 14d876a6548947d83cfd5c5bbc5f0cfe40aaf900..92b69aa91057d06068cb44a95156681d
 +  }
  }
 diff --git a/mobile/test/presentation/widgets/timeline/timeline_args_test.dart b/mobile/test/presentation/widgets/timeline/timeline_args_test.dart
-index 0828e8e989a5e2545379450c02d3e7d780034e19..67c73cb6531daad392d7ba67e46cfb6ee7f60c07 100644
+index 0828e8e989a5e2545379450c02d3e7d780034e19..39290d56f22e9bdf7081587662701e7a10dc6b36 100644
 --- a/mobile/test/presentation/widgets/timeline/timeline_args_test.dart
 +++ b/mobile/test/presentation/widgets/timeline/timeline_args_test.dart
-@@ -1,24 +1,31 @@
+@@ -1,24 +1,33 @@
  import 'dart:async';
 +import 'dart:convert';
 +import 'dart:math' as math;
@@ -25638,6 +27469,8 @@ index 0828e8e989a5e2545379450c02d3e7d780034e19..67c73cb6531daad392d7ba67e46cfb6e
  import 'package:immich_mobile/providers/infrastructure/settings.provider.dart';
  import 'package:immich_mobile/providers/infrastructure/timeline.provider.dart';
 +import 'package:thumbhash/thumbhash.dart' as thumbhash;
++
++import '../../../test_utils/gallery_downloads.dart';
  
 -// A first fetch that never delivers - the state a suspended or storm-starved
 -// bucket watch is stuck in when the timeline mounts on a zero-sized first frame
@@ -25652,7 +27485,7 @@ index 0828e8e989a5e2545379450c02d3e7d780034e19..67c73cb6531daad392d7ba67e46cfb6e
  
    @override
    dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-@@ -35,17 +42,16 @@ class _EmptyBucketService implements TimelineService {
+@@ -35,17 +44,16 @@ class _EmptyBucketService implements TimelineService {
    dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
  }
  
@@ -25674,7 +27507,7 @@ index 0828e8e989a5e2545379450c02d3e7d780034e19..67c73cb6531daad392d7ba67e46cfb6e
    };
  
    @override
-@@ -53,9 +59,513 @@ class _CountingBucketService implements TimelineService {
+@@ -53,9 +61,514 @@ class _CountingBucketService implements TimelineService {
  }
  
  void main() {
@@ -26172,6 +28005,7 @@ index 0828e8e989a5e2545379450c02d3e7d780034e19..67c73cb6531daad392d7ba67e46cfb6e
 +    await tester.pumpWidget(
 +      ProviderScope(
 +        overrides: [
++          emptyDownloads(),
 +          timelineServiceProvider.overrideWithValue(_FrozenBucketService()),
 +          appConfigProvider.overrideWithValue(const AppConfig(timeline: TimelineConfig(tilesPerRow: 48))),
 +        ],
@@ -26191,7 +28025,15 @@ index 0828e8e989a5e2545379450c02d3e7d780034e19..67c73cb6531daad392d7ba67e46cfb6e
      tester.view.physicalSize = Size.zero;
      tester.view.devicePixelRatio = 3.0;
      addTearDown(tester.view.reset);
-@@ -78,22 +588,15 @@ void main() {
+@@ -71,6 +584,7 @@ void main() {
+     await tester.pumpWidget(
+       ProviderScope(
+         overrides: [
++          emptyDownloads(),
+           timelineServiceProvider.overrideWithValue(_FrozenBucketService()),
+           appConfigProvider.overrideWithValue(const AppConfig()),
+         ],
+@@ -78,22 +592,15 @@ void main() {
        ),
      );
      await tester.pump();
@@ -26217,7 +28059,15 @@ index 0828e8e989a5e2545379450c02d3e7d780034e19..67c73cb6531daad392d7ba67e46cfb6e
      tester.view.physicalSize = Size.zero;
      tester.view.devicePixelRatio = 3.0;
      addTearDown(tester.view.reset);
-@@ -131,14 +634,10 @@ void main() {
+@@ -111,6 +618,7 @@ void main() {
+     await tester.pumpWidget(
+       ProviderScope(
+         overrides: [
++          emptyDownloads(),
+           timelineServiceProvider.overrideWithValue(const _EmptyBucketService()),
+           appConfigProvider.overrideWithValue(const AppConfig()),
+         ],
+@@ -131,14 +639,10 @@ void main() {
      await tester.pump();
      await tester.pump();
      await tester.pump();
@@ -26234,7 +28084,15 @@ index 0828e8e989a5e2545379450c02d3e7d780034e19..67c73cb6531daad392d7ba67e46cfb6e
      final service = _CountingBucketService();
      tester.view.devicePixelRatio = 3.0;
      tester.view.physicalSize = const Size(1206, 2622);
-@@ -165,28 +664,56 @@ void main() {
+@@ -155,6 +659,7 @@ void main() {
+     await tester.pumpWidget(
+       ProviderScope(
+         overrides: [
++          emptyDownloads(),
+           timelineServiceProvider.overrideWithValue(service),
+           appConfigProvider.overrideWithValue(const AppConfig()),
+         ],
+@@ -165,28 +670,57 @@ void main() {
  
      final initialSubscriptions = service.watchCount;
      final initialWidth = probed!.maxWidth;
@@ -26267,6 +28125,7 @@ index 0828e8e989a5e2545379450c02d3e7d780034e19..67c73cb6531daad392d7ba67e46cfb6e
 +    await tester.pumpWidget(
 +      ProviderScope(
 +        overrides: [
++          emptyDownloads(),
 +          timelineServiceProvider.overrideWithValue(service),
 +          appConfigProvider.overrideWith(
 +            (ref) => AppConfig(timeline: TimelineConfig(tilesPerRow: ref.watch(columnsProvider))),
@@ -26305,10 +28164,18 @@ index 0828e8e989a5e2545379450c02d3e7d780034e19..67c73cb6531daad392d7ba67e46cfb6e
    });
  }
 diff --git a/mobile/test/presentation/widgets/timeline/timeline_scroll_to_top_test.dart b/mobile/test/presentation/widgets/timeline/timeline_scroll_to_top_test.dart
-index 28644d67023b95e4b250faf0a386be2c2ceadd2c..8d7a7fb1cb77428d09ac875f2380ba6a10f7b680 100644
+index 28644d67023b95e4b250faf0a386be2c2ceadd2c..4ca30919b71037365e8d37b93b07a0bd96bc1166 100644
 --- a/mobile/test/presentation/widgets/timeline/timeline_scroll_to_top_test.dart
 +++ b/mobile/test/presentation/widgets/timeline/timeline_scroll_to_top_test.dart
-@@ -27,6 +27,7 @@ void main() {
+@@ -15,6 +15,7 @@ import 'package:immich_mobile/providers/infrastructure/settings.provider.dart';
+ import 'package:immich_mobile/providers/infrastructure/timeline.provider.dart';
+ 
+ import '../../../fixtures/asset.stub.dart';
++import '../../../test_utils/gallery_downloads.dart';
+ 
+ void main() {
+   testWidgets('status bar tap only scrolls the timeline when it is the visible page', (tester) async {
+@@ -27,6 +28,7 @@ void main() {
      final service = TimelineService((
        assetSource: (i, n) async => assets.sublist(i, math.min(i + n, assets.length)),
        bucketSource: () => Stream.value([TimeBucket(date: DateTime(2025), assetCount: assets.length)]),
@@ -26316,6 +28183,14 @@ index 28644d67023b95e4b250faf0a386be2c2ceadd2c..8d7a7fb1cb77428d09ac875f2380ba6a
        origin: TimelineOrigin.main,
      ));
      addTearDown(service.dispose);
+@@ -59,6 +61,7 @@ void main() {
+     await tester.pumpWidget(
+       ProviderScope(
+         overrides: [
++          emptyDownloads(),
+           timelineServiceProvider.overrideWithValue(service),
+           appConfigProvider.overrideWithValue(const AppConfig()),
+         ],
 diff --git a/mobile/test/providers/view_intent/view_intent_handler_android_test.dart b/mobile/test/providers/view_intent/view_intent_handler_android_test.dart
 index be7549e20281740ebe826083e99a5094fccca30d..1914c7bf603b3fdaab697941e0953cbf3b24b450 100644
 --- a/mobile/test/providers/view_intent/view_intent_handler_android_test.dart
@@ -26397,7 +28272,7 @@ index ff090367ea02c1c31452cdf594183f059dcb5d34..8ab776fb96ac29c73005c0d66b4041c2
        ));
        createdTimelineServices.add(timelineService);
 diff --git a/mobile/test/services/foreground_upload.service_test.dart b/mobile/test/services/foreground_upload.service_test.dart
-index 46e9a82141217e9db15e412ee489a4b026c8bc00..a07b855e6ac37c8706b3a2766ffcfdeaf8060b5a 100644
+index 46e9a82141217e9db15e412ee489a4b026c8bc00..2f6449e6d8eb9cb2fd6c6595d882b31c1ecf5a42 100644
 --- a/mobile/test/services/foreground_upload.service_test.dart
 +++ b/mobile/test/services/foreground_upload.service_test.dart
 @@ -5,13 +5,19 @@ import 'package:drift/native.dart';
@@ -26464,7 +28339,7 @@ index 46e9a82141217e9db15e412ee489a4b026c8bc00..a07b855e6ac37c8706b3a2766ffcfdea
        ),
      ).thenAnswer((invocation) async {
        captured.add(invocation.namedArguments[#originalFileName] as String);
-@@ -99,6 +114,101 @@ void main() {
+@@ -99,7 +114,126 @@ void main() {
      return captured;
    }
  
@@ -26564,9 +28439,34 @@ index 46e9a82141217e9db15e412ee489a4b026c8bc00..a07b855e6ac37c8706b3a2766ffcfdea
 +  });
 +
    group('uploadSingleAsset', () {
++    test('a different account cannot receive a photo being prepared', () async {
++      await Store.put(StoreKey.accessToken, 'owner');
++      addTearDown(() => Store.delete(StoreKey.accessToken));
++      final asset = LocalAssetStub.image1;
++      final mockEntity = MockAssetEntity();
++      final stillFile = File('/path/to/still.heic');
++      final videoFile = File('/path/to/motion.mov');
++
++      when(() => mockEntity.isLivePhoto).thenReturn(true);
++      when(() => mockStorageRepository.getAssetEntityForAsset(asset)).thenAnswer((_) async => mockEntity);
++      when(() => mockStorageRepository.isAssetAvailableLocally(asset.id)).thenAnswer((_) async => true);
++      when(() => mockStorageRepository.getFileForAsset(asset.id)).thenAnswer((_) async => stillFile);
++      when(() => mockStorageRepository.getMotionFileForAsset(asset)).thenAnswer((_) async => videoFile);
++      when(() => mockAssetMediaRepository.getOriginalFilename(asset.id)).thenAnswer((_) async => 'live.heic');
++
++      when(() => mockStorageRepository.getFileForAsset(asset.id)).thenAnswer((_) async {
++        await Store.put(StoreKey.accessToken, 'second-user');
++        return stillFile;
++      });
++      final captured = captureFields();
++      await sut.uploadSingleAsset(asset, null, callbacks: const UploadCallbacks());
++      expect(captured, isEmpty);
++    });
++
      test('should upload the motion part hidden and keep the still image visible', () async {
        final asset = LocalAssetStub.image1;
-@@ -122,6 +232,8 @@ void main() {
+       final mockEntity = MockAssetEntity();
+@@ -122,6 +256,8 @@ void main() {
        expect(captured[0].containsKey('livePhotoVideoId'), isFalse);
        expect(captured[1].containsKey('visibility'), isFalse);
        expect(captured[1]['livePhotoVideoId'], equals('remote-1'));
@@ -26575,7 +28475,7 @@ index 46e9a82141217e9db15e412ee489a4b026c8bc00..a07b855e6ac37c8706b3a2766ffcfdea
      });
  
      test('should not set visibility for a regular photo', () async {
-@@ -141,6 +253,80 @@ void main() {
+@@ -141,6 +277,80 @@ void main() {
  
        expect(captured, hasLength(1));
        expect(captured[0].containsKey('visibility'), isFalse);
@@ -26668,8 +28568,70 @@ index 38d2f71f88cac8ebe3ddb8c08b0a5ed712522cb4..aa9eaeac5ffa2af3f51e66b43e395ce4
      origin: origin,
    ));
  }
+diff --git a/mobile/test/unit/mocks.dart b/mobile/test/unit/mocks.dart
+index d8eadda7ae529a0a428fae52b5f37ed121f655da..39eb50a222e9cb76cc294fef40ce40c29818481a 100644
+--- a/mobile/test/unit/mocks.dart
++++ b/mobile/test/unit/mocks.dart
+@@ -257,6 +257,7 @@ extension type const RemoteAssetRepositoryStub(MockRemoteAssetRepository repo)
+         isFavorite: any(named: 'isFavorite'),
+         visibility: any(named: 'visibility'),
+         createdAt: any(named: 'createdAt'),
++        timeZone: any(named: 'timeZone'),
+       );
+ }
+ 
+diff --git a/mobile/test/unit/presentation/action_buttons/share_action_button_test.dart b/mobile/test/unit/presentation/action_buttons/share_action_button_test.dart
+index 2f4aa3b8c9b8119942c9e73c532ae1ba20fed706..c51d8643576b6fc4c063751fa63a9ea8683ca3db 100644
+--- a/mobile/test/unit/presentation/action_buttons/share_action_button_test.dart
++++ b/mobile/test/unit/presentation/action_buttons/share_action_button_test.dart
+@@ -1,13 +1,10 @@
+ import 'dart:async';
+ 
+-import 'package:drift/drift.dart';
+-import 'package:drift/native.dart';
+ import 'package:flutter/material.dart';
+ import 'package:flutter_test/flutter_test.dart';
+ import 'package:immich_mobile/constants/enums.dart';
+ import 'package:immich_mobile/domain/models/asset/base_asset.model.dart';
+ import 'package:immich_mobile/domain/models/settings_key.dart';
+-import 'package:immich_mobile/infrastructure/repositories/db.repository.dart';
+ import 'package:immich_mobile/infrastructure/repositories/settings.repository.dart';
+ import 'package:immich_mobile/presentation/widgets/action_buttons/base_action_button.widget.dart';
+ import 'package:immich_mobile/presentation/widgets/action_buttons/share_action_button.widget.dart';
+@@ -49,11 +46,6 @@ void main() {
+   late PresentationContext context;
+   late _RecordingActionNotifier actionNotifier;
+ 
+-  setUpAll(() async {
+-    final db = Drift(DatabaseConnection(NativeDatabase.memory(), closeStreamsSynchronously: true));
+-    await SettingsRepository.ensureInitialized(db);
+-  });
+-
+   setUp(() async {
+     context = await PresentationContext.create();
+     actionNotifier = _RecordingActionNotifier();
+diff --git a/mobile/test/unit/presentation/presentation_context.dart b/mobile/test/unit/presentation/presentation_context.dart
+index 25de5830498e00f5076f3b0a60f55cfc9585cd41..b10fa4262830d18d1b389c3244292bffb7b2777b 100644
+--- a/mobile/test/unit/presentation/presentation_context.dart
++++ b/mobile/test/unit/presentation/presentation_context.dart
+@@ -10,6 +10,7 @@ import 'package:immich_mobile/domain/models/user.model.dart';
+ import 'package:immich_mobile/domain/services/store.service.dart';
+ import 'package:immich_mobile/generated/codegen_loader.g.dart';
+ import 'package:immich_mobile/infrastructure/repositories/db.repository.dart';
++import 'package:immich_mobile/infrastructure/repositories/settings.repository.dart';
+ import 'package:immich_mobile/infrastructure/repositories/store.repository.dart';
+ import 'package:immich_mobile/presentation/actions/action.dart';
+ import 'package:immich_mobile/presentation/actions/action.widget.dart';
+@@ -58,6 +59,7 @@ class PresentationContext {
+       final db = Drift(DatabaseConnection(NativeDatabase.memory(), closeStreamsSynchronously: true));
+       await StoreService.init(storeRepository: DriftStoreRepository(db), listenUpdates: false);
+       await StoreService.I.put(StoreKey.serverEndpoint, serverEndpoint);
++      await SettingsRepository.ensureInitialized(db);
+       _db = db;
+     }
+     return PresentationContext._(user: UserFactory.createDto());
 diff --git a/mobile/test/unit/services/asset_service_test.dart b/mobile/test/unit/services/asset_service_test.dart
-index 5e473d8f66866e26db6c1ad17a3c74452f490284..89a10d7471703b929b3af0510f9c0246b007d545 100644
+index 5e473d8f66866e26db6c1ad17a3c74452f490284..0f3a82874a17d3ac6c541ee2d0d6ce0f001fb3ae 100644
 --- a/mobile/test/unit/services/asset_service_test.dart
 +++ b/mobile/test/unit/services/asset_service_test.dart
 @@ -1,10 +1,12 @@
@@ -26737,6 +28699,28 @@ index 5e473d8f66866e26db6c1ad17a3c74452f490284..89a10d7471703b929b3af0510f9c0246
    group('AssetService.updateDateTime', () {
      const ids = ['asset_id_1'];
  
+@@ -35,7 +82,9 @@ void main() {
+       await sut.update(ids, dateTime: const .some(picked));
+ 
+       verify(() => apiRepository.update(ids, dateTimeOriginal: const .some(picked))).called(1);
+-      verify(() => remoteRepository.update(ids, createdAt: .some(DateTime.parse(picked)))).called(1);
++      verify(
++        () => remoteRepository.update(ids, createdAt: .some(DateTime.parse(picked)), timeZone: 'UTC+06:00'),
++      ).called(1);
+       verify(
+         () => exifRepository.update(
+           ids,
+@@ -49,7 +98,9 @@ void main() {
+       const picked = '2026-01-05T08:00:00.000-05:30';
+       await sut.update(ids, dateTime: const .some(picked));
+ 
+-      verify(() => remoteRepository.update(ids, createdAt: .some(DateTime.parse(picked)))).called(1);
++      verify(
++        () => remoteRepository.update(ids, createdAt: .some(DateTime.parse(picked)), timeZone: 'UTC-05:30'),
++      ).called(1);
+       verify(
+         () => exifRepository.update(
+           ids,
 diff --git a/mobile/test/widget_tester_extensions.dart b/mobile/test/widget_tester_extensions.dart
 index 5f43a80b89d55a46e4e8c8a7d878407f3074f2dc..d74201e3d6b911568deadb28df913aa69280291d 100644
 --- a/mobile/test/widget_tester_extensions.dart

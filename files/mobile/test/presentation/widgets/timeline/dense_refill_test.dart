@@ -14,6 +14,7 @@ import 'package:immich_mobile/providers/infrastructure/settings.provider.dart';
 import 'package:immich_mobile/providers/infrastructure/timeline.provider.dart';
 
 import '../../../fixtures/asset.stub.dart';
+import '../../../test_utils/gallery_downloads.dart';
 import '../../../widget_tester_extensions.dart';
 
 void main() {
@@ -61,6 +62,7 @@ void main() {
           appBar: SliverToBoxAdapter(child: SizedBox.shrink()),
         ),
         overrides: [
+          emptyDownloads(),
           timelineServiceProvider.overrideWithValue(service),
           appConfigProvider.overrideWithValue(const AppConfig(timeline: TimelineConfig(tilesPerRow: 48))),
         ],

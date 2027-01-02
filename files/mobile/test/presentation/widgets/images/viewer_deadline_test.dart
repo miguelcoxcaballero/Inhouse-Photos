@@ -4,6 +4,7 @@ import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:immich_mobile/domain/models/asset/base_asset.model.dart';
 import 'package:immich_mobile/infrastructure/loaders/image_request.dart';
+import 'package:immich_mobile/presentation/widgets/images/image_provider.dart';
 import 'package:immich_mobile/presentation/widgets/images/local_image_provider.dart';
 
 class _Request extends Fake implements ImageRequest {
@@ -18,23 +19,23 @@ class _Request extends Fake implements ImageRequest {
 }
 
 void main() {
-  late LocalThumbProvider provider;
+  late ImageLoader loader;
   late _Request request;
 
   setUp(() {
     request = _Request();
-    provider = LocalThumbProvider(id: 'test', assetType: AssetType.image)..request = request;
+    loader = ImageLoader(LocalThumbProvider(id: 'test', assetType: AssetType.image));
   });
 
   Stream<ImageInfo> load() =>
-      provider.loadRequest(request, PaintingBinding.instance.instantiateImageCodecWithSize, isFinal: true);
+      loader.loadRequest(request, PaintingBinding.instance.instantiateImageCodecWithSize, isFinal: true);
 
   testWidgets('a missing final frame is an error rather than a permanently pending image', (tester) async {
     request.result.complete(null);
     final check = expectLater(load().drain<void>(), throwsStateError);
     await tester.pump();
     await check;
-    expect(provider.isFinished, isTrue);
+    expect(loader.isFinished, isTrue);
   });
 
   testWidgets('unresponsive image request ends with a retryable timeout', (tester) async {
@@ -48,7 +49,7 @@ void main() {
   testWidgets('leaving the viewer settles the request and releases its deadline', (tester) async {
     final check = load().drain<void>();
     await tester.pump();
-    provider.cancel();
+    loader.cancel();
     await tester.pump();
     await check;
     expect(request.cancelled, isTrue);

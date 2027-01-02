@@ -318,9 +318,12 @@ def export(repo, base, base_version, source, version, destination_path, *, adapt
             write(out / "README.md", readme.read_bytes())
         # Ship the reproducible platform code generation entry point with
         # reviewed releases. It is run separately, never during composition.
-        preparation = HERE / "prepare-mobile-3.2.4.sh"
-        if "3.2.4" in document.get("adapters", {}) and preparation.is_file():
-            write(out / "prepare-mobile-3.2.4.sh", preparation.read_bytes())
+        preparation = HERE / "prepare-mobile.sh"
+        if document.get("adapters") and preparation.is_file():
+            write(out / preparation.name, preparation.read_bytes())
+            if "3.2.4" in document["adapters"]:
+                # Retain the standalone entry point used by 1.1.0 hosts.
+                write(out / "prepare-mobile-3.2.4.sh", preparation.read_bytes())
         package = Package(out)
         if package.rebuild(repo, base) != expected:
             raise Problem("Round-trip verification failed")
@@ -376,6 +379,29 @@ class Package:
         if adapter.manifest["catalogue"] != self.manifest["catalogue"]:
             raise Problem("Adapter changes the release receipts")
         return adapter
+
+    def for_release(self, core):
+        """Select a merge base. Only an exact commit ever skips the three-way merge."""
+        target = oid(core["commit"])
+        if target == self.base["commit"] or target in self.adapters or not self.adapters:
+            return self.for_core(target)
+
+        def numbers(version):
+            return tuple(map(int, checked_version(version).split(".")))
+
+        wanted = numbers(core["version"])
+        candidates = {numbers(self.base["version"]): self.base["commit"]}
+        for commit, (version, _) in self.adapters.items():
+            candidates[numbers(version)] = commit
+        family = [v for v in candidates if v[:2] == wanted[:2]]
+        if family:
+            best = min(family, key=lambda version: (abs(version[2] - wanted[2]), version))
+        else:
+            previous = [v for v in candidates if v < wanted]
+            if not previous:
+                return self
+            best = max(previous)
+        return self.for_core(candidates[best])
 
     def path(self, name):
         name = safe(name)
@@ -509,8 +535,26 @@ def mobile_version_merge(repo, base, plugin, incoming):
         return merged.stdout if not merged.returncode else None
 
 
+def ios_version_merge(base, plugin, incoming):
+    """Keep the Flutter stamp only if that is the entire upstream change."""
+    key = b"<key>CFBundleShortVersionString</key>"
+    if any(data.count(key) != 1 for data in (base, plugin, incoming)):
+        return None
+    prefix = key + rb"\s*<string>"
+    release = prefix + rb"([0-9]+\.[0-9]+\.[0-9]+)</string>"
+    if not re.search(prefix + rb"\$\(FLUTTER_BUILD_NAME\)</string>", plugin):
+        return None
+    before, after = re.search(release, base), re.search(release, incoming)
+    if not before or not after:
+        return None
+    if incoming[:after.start(1)] + before.group(1) + incoming[after.end(1):] != base:
+        return None
+    return plugin
+
+
 def resolve_metadata(repo, original, extension, incoming, merged, conflicts):
-    candidates = [key for key in conflicts if key == "mobile/pubspec.yaml" or re.fullmatch(r"i18n/[a-zA-Z_-]+\.json", key)]
+    candidates = [key for key in conflicts if key in ("mobile/pubspec.yaml", "mobile/ios/Runner/Info.plist")
+                  or re.fullmatch(r"i18n/[a-zA-Z_-]+\.json", key)]
     if not candidates:
         return merged, conflicts
     trees = [repo.files(rev) for rev in (original, extension, incoming)]
@@ -524,6 +568,8 @@ def resolve_metadata(repo, original, extension, incoming, merged, conflicts):
             if name.endswith(".json"):
                 value = translation_value(json.loads(base), json.loads(plugin), json.loads(newer))
                 contents = (json.dumps(value, ensure_ascii=False, indent=2) + "\n").encode()
+            elif name.endswith(".plist"):
+                contents = ios_version_merge(base, plugin, newer)
             else:
                 contents = mobile_version_merge(repo, base, plugin, newer)
         except (Problem, ValueError):
@@ -744,6 +790,8 @@ def selected_core(repo, args, lock, package=None):
 def show(label, core, package, tree):
     print(f"{label} · Immich {core['version']} + Inhouse {package.version}")
     print("  Immich   " + core["commit"])
+    if package.base["commit"] != core["commit"]:
+        print("  Merged from Immich " + package.base["version"] + " · " + package.base["commit"])
     print("  Plugin   " + str(sum(package.manifest["components"].values())) + " changed paths")
     print("  Tree     " + tree)
 
@@ -788,7 +836,7 @@ def execute(args):
             if lock and not (args.plugin or args.plugin_ref) and package.version != lock["plugin"]["version"]:
                 raise Problem("Plugin and lock versions differ")
         core = selected_core(repo, args, lock, package)
-        package = package.for_core(core["commit"])
+        package = package.for_release(core)
         review = args.command == "assemble" and args.review
         tree, conflicts = package.assemble(repo, core["commit"], review)
         if lock and not any((args.plugin, args.plugin_ref, args.package, args.core, args.core_ref)) and lock["tree"] != tree:
