@@ -249,9 +249,9 @@ namespace InhousePhotos {
     static readonly Regex Numbered=new Regex(@"^(.+)(\.[a-z0-9]{2,5})(\(\d+\))$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
     static readonly Regex DuplicateSuffix=new Regex(@"(\([0-9]+\))$",RegexOptions.CultureInvariant);
     static readonly Regex PhotoRoots=new Regex(@"^(?:google photos|google fotos|fotos de google|google foto|google foton|google фотографии|google フォト|google 相册|google 相簿|google 포토|zdjęcia google)$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
-    readonly Dictionary<string,PhotoSource> byStem=new Dictionary<string,PhotoSource>(StringComparer.OrdinalIgnoreCase);
-    readonly Dictionary<string,PhotoSource> byTitle=new Dictionary<string,PhotoSource>(StringComparer.OrdinalIgnoreCase);
-    readonly Dictionary<string,TakeoutAlbum> albums=new Dictionary<string,TakeoutAlbum>(StringComparer.OrdinalIgnoreCase);
+    readonly Dictionary<string,PhotoSource> byStem=new Dictionary<string,PhotoSource>(StringComparer.Ordinal);
+    readonly Dictionary<string,PhotoSource> byTitle=new Dictionary<string,PhotoSource>(StringComparer.Ordinal);
+    readonly Dictionary<string,TakeoutAlbum> albums=new Dictionary<string,TakeoutAlbum>(StringComparer.Ordinal);
     readonly List<ZipArchive> parts=new List<ZipArchive>();
     readonly HashSet<string> visited=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
     readonly CancellationToken cancel;
@@ -467,7 +467,13 @@ namespace InhousePhotos {
       if(data==null){Warnings++;return;}
       if((name.Equals("metadata.json",StringComparison.OrdinalIgnoreCase)||name.Equals("album.json",StringComparison.OrdinalIgnoreCase))&&
           data.photoTakenTime==null&&!string.IsNullOrWhiteSpace(data.title)) {
-        albums[folder]=new TakeoutAlbum{Folder=folder,Title=data.title,Description=data.description??""};
+        TakeoutAlbum current;
+        if(!albums.TryGetValue(folder,out current)) {
+          albums[folder]=new TakeoutAlbum{Folder=folder,Title=data.title,Description=data.description??""};
+        } else if(current!=null&&(current.Title!=data.title||current.Description!=(data.description??""))) {
+          albums[folder]=null;
+          Warnings++;
+        }
         return;
       }
       string stem=Stem(name);
@@ -478,7 +484,50 @@ namespace InhousePhotos {
       if(title!=null&&Media(title))Index(byTitle,folder+"/"+title,source);
     }
 
+    // Takeout ZIPs preserve case, so IMG.jpg and img.jpg can be different
+    // photos. Use a case-insensitive alias only for one unambiguous original
+    // in the exact same album. Exact matches always have priority.
+    void AddAliases(Dictionary<string,PhotoSource> metadata,Dictionary<string,string> originals,
+                    HashSet<string> variants,HashSet<PhotoSource> uncertain) {
+      var aliases=new Dictionary<string,PhotoSource>(StringComparer.Ordinal);
+      foreach(var pair in metadata) {
+        cancel.ThrowIfCancellationRequested();
+        string key;
+        if(!originals.TryGetValue(pair.Key,out key))continue;
+        if(key==null) {
+          if(pair.Value!=null&&!variants.Contains(pair.Key))uncertain.Add(pair.Value);
+          continue;
+        }
+        if(metadata.ContainsKey(key))continue;
+        if(string.CompareOrdinal(key,0,pair.Key,0,key.LastIndexOf('/')+1)!=0)continue;
+        Index(aliases,key,pair.Value);
+      }
+      foreach(var alias in aliases)metadata.Add(alias.Key,alias.Value);
+    }
+
+    HashSet<string> MatchNames(HashSet<PhotoSource> uncertain) {
+      var originals=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
+      var variants=new HashSet<string>(StringComparer.Ordinal);
+      var repeated=new HashSet<string>(StringComparer.Ordinal);
+      if(byStem.Count==0&&byTitle.Count==0)return repeated;
+      foreach(var photo in photos) {
+        cancel.ThrowIfCancellationRequested();
+        var key=photo.Folder+"/"+photo.Name;
+        string first;
+        if(!originals.TryGetValue(key,out first))originals.Add(key,key);
+        else {
+          if(first!=null){variants.Add(first);originals[key]=null;}
+          if(!variants.Add(key))repeated.Add(key);
+        }
+      }
+      AddAliases(byStem,originals,variants,uncertain);
+      AddAliases(byTitle,originals,variants,uncertain);
+      return repeated;
+    }
+
     void Link() {
+      var uncertain=new HashSet<PhotoSource>();
+      var repeated=MatchNames(uncertain);
       // A numbered duplicate can have the original file's unnumbered title.
       // Reserve exact filename matches before considering a title fallback.
       var exact=new HashSet<PhotoSource>();
@@ -494,13 +543,15 @@ namespace InhousePhotos {
         PhotoSource sidecar;
         bool direct=byStem.TryGetValue(key,out sidecar);
         if(!direct&&!byTitle.TryGetValue(key,out sidecar))continue;
-        if(sidecar==null||(!direct&&exact.Contains(sidecar))){Warnings++;continue;}
+        if(sidecar==null||repeated.Contains(key)||(!direct&&exact.Contains(sidecar))){Warnings++;continue;}
+        uncertain.Remove(sidecar);
         Matched++;
         photo.ReadMetadata=()=>{
           var bytes=ReadJson(sidecar);
           return ImportJson.Read<TakeoutPhoto>(bytes).Metadata(bytes);
         };
       }
+      Warnings+=uncertain.Count;
       // A library item can also occur in multiple albums. Import a copy with
       // metadata first so the server's duplicate check preserves the best data.
       photos.Sort((a,b)=>(b.ReadMetadata!=null).CompareTo(a.ReadMetadata!=null));

@@ -25,7 +25,8 @@ internal static class LibraryScale
     stream.Write(bytes);
   }
 
-  static string Name(int id) => FormattableString.Invariant($"Málaga_{id:D6}") + (id % 3 == 0 ? ".mp4" : ".jpg");
+  static string Name(int id) => (id % 2 == 0 ? "Málaga_" : "málaga_")
+    + FormattableString.Invariant($"{id / 2:D6}") + (id / 2 % 3 == 0 ? ".mp4" : ".jpg");
 
   static void WritePart(string directory, int part)
   {
