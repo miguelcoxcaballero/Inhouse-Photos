@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:drift/drift.dart' hide isNull, isNotNull;
+import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:drift/native.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
@@ -10,10 +10,10 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:immich_mobile/constants/locales.dart';
+import 'package:immich_mobile/data/db/main/database.dart';
 import 'package:immich_mobile/domain/models/store.model.dart';
 import 'package:immich_mobile/domain/services/store.service.dart';
 import 'package:immich_mobile/generated/codegen_loader.g.dart';
-import 'package:immich_mobile/infrastructure/repositories/db.repository.dart';
 import 'package:immich_mobile/infrastructure/repositories/store.repository.dart';
 import 'package:immich_mobile/models/auth/auth_state.model.dart';
 import 'package:immich_mobile/pages/common/settings.page.dart';
@@ -77,7 +77,7 @@ void main() {
     );
     await EasyLocalization.ensureInitialized();
     db = Drift(DatabaseConnection(NativeDatabase.memory(), closeStreamsSynchronously: true));
-    store = await StoreService.init(storeRepository: DriftStoreRepository(db));
+    store = await StoreService.init(storeRepository: StoreRepository(db));
   });
 
   setUp(() async {
@@ -846,8 +846,8 @@ void main() {
   testWidgets('shows essential settings first and keeps every advanced action accessible', (tester) async {
     await tester.binding.setSurfaceSize(const Size(360, 740));
     addTearDown(() => tester.binding.setSurfaceSize(null));
-    final groups = settingsGroups(admin: true, android: true);
-    final standard = settingsGroups(admin: false, android: false).expand((g) => g);
+    final groups = settingsGroups(admin: true, android: true, passkeys: false);
+    final standard = settingsGroups(admin: false, android: false, passkeys: false).expand((g) => g);
     expect(standard, isNot(contains(SettingSection.server)));
     expect(standard, isNot(contains(SettingSection.updates)));
     await tester.pumpWidget(
@@ -904,7 +904,7 @@ void main() {
     tester.platformDispatcher.textScaleFactorTestValue = 1.7;
     addTearDown(tester.view.reset);
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-    final groups = settingsGroups(admin: true, android: true);
+    final groups = settingsGroups(admin: true, android: true, passkeys: true);
     await tester.pumpWidget(
       _localized(
         locale: const Locale('es'),

@@ -1,10 +1,10 @@
 import { ForbiddenException } from '@nestjs/common';
 import type { Request, Response } from 'express';
-import { checkBrowserOrigin, PairingController } from 'src/controllers/pairing.controller';
-import { ImmichCookie } from 'src/enum';
-import type { LoginDetails } from 'src/services/auth.service';
-import type { PairingService } from 'src/services/pairing.service';
 import { vi } from 'vitest';
+import { PairingController, checkBrowserOrigin } from 'src/controllers/pairing.controller.js';
+import { ImmichCookie } from 'src/enum.js';
+import type { LoginDetails } from 'src/services/auth.service.js';
+import type { PairingService } from 'src/services/pairing.service.js';
 
 const host = '127.0.0.1:30200';
 const sameOrigin = { host, origin: 'http://' + host, 'sec-fetch-site': 'same-origin' };

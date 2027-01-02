@@ -1,13 +1,13 @@
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
-import { AuthDto } from 'src/dtos/auth.dto';
-import { CryptoRepository } from 'src/repositories/crypto.repository';
-import { SessionRepository } from 'src/repositories/session.repository';
-import { UserRepository } from 'src/repositories/user.repository';
-import { LoginDetails } from 'src/services/auth.service';
-import { PairingService } from 'src/services/pairing.service';
-import { UserFactory } from 'test/factories/user.factory';
-import { factory } from 'test/small.factory';
 import { vi } from 'vitest';
+import { AuthDto } from 'src/dtos/auth.dto.js';
+import { CryptoRepository } from 'src/repositories/crypto.repository.js';
+import { SessionRepository } from 'src/repositories/session.repository.js';
+import { UserRepository } from 'src/repositories/user.repository.js';
+import { LoginDetails } from 'src/services/auth.service.js';
+import { PairingService } from 'src/services/pairing.service.js';
+import { UserFactory } from 'test/factories/user.factory.js';
+import { factory } from 'test/small.factory.js';
 
 const details: LoginDetails = {
   clientIp: '127.0.0.1',

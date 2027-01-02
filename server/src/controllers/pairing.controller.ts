@@ -1,8 +1,8 @@
 import { Body, Controller, ForbiddenException, Header, HttpCode, HttpStatus, Post, Req, Res } from '@nestjs/common';
 import { ApiExcludeEndpoint, ApiTags } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
-import { Endpoint, HistoryBuilder } from 'src/decorators';
-import { AuthDto, LoginResponseDto } from 'src/dtos/auth.dto';
+import { Endpoint, HistoryBuilder } from 'src/decorators.js';
+import { LoginResponseDto, type AuthDto } from 'src/dtos/auth.dto.js';
 import {
   BrowserConfirmDto,
   BrowserPollDto,
@@ -15,12 +15,12 @@ import {
   PairingRedeemDto,
   PairingStartResponseDto,
   PairingStatusResponseDto,
-} from 'src/dtos/pairing.dto';
-import { ApiTag, AuthType, ImmichCookie } from 'src/enum';
-import { Auth, Authenticated, GetLoginDetails } from 'src/middleware/auth.guard';
-import { LoginDetails } from 'src/services/auth.service';
-import { PairingService } from 'src/services/pairing.service';
-import { respondWithCookie } from 'src/utils/response';
+} from 'src/dtos/pairing.dto.js';
+import { ApiTag, AuthType, ImmichCookie } from 'src/enum.js';
+import { Auth, Authenticated, GetLoginDetails } from 'src/middleware/auth.guard.js';
+import type { LoginDetails } from 'src/services/auth.service.js';
+import { PairingService } from 'src/services/pairing.service.js';
+import { respondWithCookie } from 'src/utils/response.js';
 
 // Only the verified manager and the gallery it opens on the same loopback
 // origin can participate. No forwarded deployment, URL credential or API key.
@@ -58,7 +58,9 @@ export class PairingController {
     return this.service.startBrowser(auth, details);
   }
 
+  // The target has no session yet. Origin and one-time challenge checks are enforced below.
   @Post('browser/claim')
+  @Authenticated({ public: true })
   @ApiExcludeEndpoint()
   @Header('Cache-Control', 'no-store')
   @HttpCode(HttpStatus.OK)
@@ -77,6 +79,7 @@ export class PairingController {
   }
 
   @Post('browser/confirm')
+  @Authenticated({ public: true })
   @ApiExcludeEndpoint()
   @Header('Cache-Control', 'no-store')
   @HttpCode(HttpStatus.NO_CONTENT)
@@ -86,6 +89,7 @@ export class PairingController {
   }
 
   @Post('browser/finish')
+  @Authenticated({ public: true })
   @ApiExcludeEndpoint()
   @Header('Cache-Control', 'no-store')
   @HttpCode(HttpStatus.OK)
@@ -126,7 +130,9 @@ export class PairingController {
     return this.service.start(auth, details);
   }
 
+  // Phones authenticate with the short-lived invitation and their own claim token until redemption.
   @Post('claim')
+  @Authenticated({ public: true })
   @Header('Cache-Control', 'no-store')
   @HttpCode(HttpStatus.OK)
   @Endpoint({ summary: 'Claim phone pairing invite', history: new HistoryBuilder().added('v3.1.0').alpha('v3.1.0') })
@@ -144,6 +150,7 @@ export class PairingController {
   }
 
   @Post('phone-status')
+  @Authenticated({ public: true })
   @Header('Cache-Control', 'no-store')
   @HttpCode(HttpStatus.OK)
   @Endpoint({ summary: 'Get phone pairing status', history: new HistoryBuilder().added('v3.1.0').alpha('v3.1.0') })
@@ -152,6 +159,7 @@ export class PairingController {
   }
 
   @Post('phone-confirm')
+  @Authenticated({ public: true })
   @Header('Cache-Control', 'no-store')
   @HttpCode(HttpStatus.OK)
   @Endpoint({ summary: 'Confirm pairing on phone', history: new HistoryBuilder().added('v3.1.0').alpha('v3.1.0') })
@@ -169,6 +177,7 @@ export class PairingController {
   }
 
   @Post('redeem')
+  @Authenticated({ public: true })
   @Header('Cache-Control', 'no-store')
   @HttpCode(HttpStatus.OK)
   @Endpoint({ summary: 'Redeem phone pairing invite', history: new HistoryBuilder().added('v3.1.0').alpha('v3.1.0') })

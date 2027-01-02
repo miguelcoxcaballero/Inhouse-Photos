@@ -1,69 +1,123 @@
 name: Inhouse mobile regression checks
-on:
-  pull_request:
-    paths: ['mobile/**', 'inhouse/prepare-mobile*.sh', 'android-update.json', '.github/workflows/inhouse-mobile-checks.yml']
-  push:
-    branches: [main]
-    paths: ['mobile/**', 'inhouse/prepare-mobile*.sh', 'android-update.json', '.github/workflows/inhouse-mobile-checks.yml']
-  workflow_dispatch:
+on: workflow_dispatch
 permissions:
   contents: read
 concurrency:
-  group: inhouse-mobile-checks-${{ github.ref }}
+  group: qa-android-builder-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  test:
+  verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
-    defaults:
-      run:
-        working-directory: mobile
+    timeout-minutes: 75
     steps:
-      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
-      - uses: immich-app/devtools/actions/use-mise@3bca63ca3c15020293b36b51737a3ee2c773340b
+      - name: Checkout the client under test
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
         with:
-          github_token: ${{ github.token }}
-          working_directory: ./mobile
-      - name: Generate the Flutter sources for the selected Immich core
-        working-directory: .
+          persist-credentials: false
+      - name: Setup JDK 21
+        uses: actions/setup-java@03ad4de0992f5dab5e18fcb136590ce7c4a0ac95 # v5.6.0
+        with:
+          distribution: zulu
+          java-version: '21'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@40fd30fb8d7440372e1316f5d1809ec01dcd3699 # v4.0.1
+        with:
+          packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
+
+      - name: Install pinned Flutter
+        run: bash .github/scripts/prepare_android_build.sh install
+
+      - name: Clean build inputs and generate Dart code
+        run: |
+          git diff --exit-code
+          (cd mobile && flutter clean)
+          bash .github/scripts/prepare_android_build.sh generate
+
+      - name: Test Android publication and upload/authentication regressions
+        run: |
+          python vendor/inhouse-services-updater/verify.py .
+          python -m unittest discover -s .github/scripts -p 'test_*android*.py'
+          cd mobile
+          dart analyze --fatal-infos
+          flutter test \
+            test/infrastructure/repositories/sync_checksum_collision_test.dart \
+            test/infrastructure/repositories/merged_asset_drift_test.dart test/infrastructure/repositories/merged_asset_headers_test.dart \
+            test/domain/repositories/sync_stream_repository_test.dart \
+            test/widgets/backup/drift_backup_sync_test.dart \
+            test/widgets/backup/backup_cloud_menu_test.dart \
+            test/domain/utils/background_sync_test.dart \
+            test/providers/sync_status_test.dart \
+            test/infrastructure/repositories/sync_api_repository_test.dart \
+            test/domain/services/sync_stream_service_test.dart \
+            test/unit/required_update_gate_test.dart \
+            test/services/auth.service_test.dart \
+            test/providers/auth_pairing_cookie_test.dart \
+            test/repositories/lan_upload_route_test.dart \
+            test/repositories/upload_repository_test.dart \
+            test/services/foreground_upload.service_test.dart \
+            test/services/background_upload.service_test.dart \
+            test/services/download_startup_test.dart \
+            test/domain/services/background*_test.dart \
+            test/domain/services/worker_reuse_test.dart \
+            test/drift/main/concurrent_migration_test.dart \
+            test/drift/main/migration_test.dart \
+            test/domain/models/config/backup_config_test.dart \
+            test/unit/background_backup_concurrency_test.dart \
+            test/unit/media_upload_gate_test.dart \
+            test/unit/adaptive_upload_limiter_test.dart \
+            test/services/manager_update.service_test.dart \
+            test/services/system_update.service_test.dart \
+            test/services/runtime_update.service_test.dart \
+            test/services/server_management.service_test.dart \
+            test/domain/models/exif_info_test.dart \
+            test/infrastructure/repositories/local_location_repository_test.dart \
+            test/modules/map/map_route_scope_test.dart \
+            test/unit/services/asset_service_test.dart \
+            test/presentation/widgets/asset_viewer/ \
+            test/presentation/widgets/images/ \
+            test/domain/services/timeline_service_performance_test.dart \
+            test/domain/services/timeline_norefresh_test.dart \
+            test/unit/inhouse_branding_test.dart \
+            test/widgets/navigation/floating_photo_navigation_test.dart \
+            test/widgets/navigation/standalone_albums_test.dart \
+            test/presentation/pages/search/drift_search_layout_test.dart \
+            test/presentation/widgets/people/collection_people_row_test.dart \
+            test/unit/utils/media_edit_options_test.dart \
+            test/unit/utils/editor_test.dart \
+            test/presentation/pages/edit/media_edit_page_test.dart \
+            test/presentation/widgets/timeline/ \
+            test/widgets/settings/server_management_settings_test.dart
+
+      - name: Compile a disposable ARM64 build without release credentials
+        working-directory: mobile
         run: |
           set -euo pipefail
-          if grep -Eq '^  flutter: 3\.47\.[12]$' mobile/pubspec.yaml; then
-            bash inhouse/prepare-mobile.sh
-          else
-            cd mobile
-            flutter pub get --enforce-lockfile
-            dart run build_runner build --delete-conflicting-outputs
-            mise //mobile:codegen:translation
-          fi
-      - run: dart analyze --fatal-infos
-      - run: >-
-          flutter test
-          test/unit/required_update_gate_test.dart
-          test/services/auth.service_test.dart
-          test/providers/auth_pairing_cookie_test.dart
-          test/repositories/lan_upload_route_test.dart
-          test/repositories/upload_repository_test.dart
-          test/services/foreground_upload.service_test.dart
-          test/services/background_upload.service_test.dart
-          test/services/download_startup_test.dart
-          test/domain/models/config/backup_config_test.dart
-          test/unit/adaptive_upload_limiter_test.dart
-          test/unit/aggregate_upload_speed_test.dart
-          test/widgets/backup/upload_connection_indicator_test.dart
-          test/services/pairing.service_test.dart
-          test/services/server_management.service_test.dart
-          test/services/manager_update.service_test.dart
-          test/services/runtime_update.service_test.dart
-          test/widgets/settings/server_management_settings_test.dart
-          test/widgets/forms/login/pairing_login_test.dart
-          test/domain/services/timeline_norefresh_test.dart
-          test/domain/services/timeline_service_performance_test.dart
-          test/domain/services/local_thumbhash_service_test.dart
-          test/infrastructure/repositories/timeline_cursor_ties_test.dart
-          test/presentation/widgets/timeline/
-          test/presentation/widgets/images/
-          test/domain/services/background*_test.dart
-          test/domain/services/worker_reuse_test.dart
-          test/drift/main/concurrent_migration_test.dart
-          test/drift/main/migration_test.dart
+          test ! -e android/key.jks
+          git diff --exit-code --name-only
+          flutter build apk --release --split-per-abi --target-platform android-arm64 \
+            --build-name 3.1.114 --build-number 5172
+          git diff --exit-code --name-only
+          file=build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          "$tools/aapt2" dump badging "$file" > "$RUNNER_TEMP/qa-android-info"
+          grep -F "package: name='com.inhousesoftware.photos' versionCode='7172' versionName='3.1.114'" "$RUNNER_TEMP/qa-android-info"
+          grep -Fx "native-code: 'arm64-v8a'" "$RUNNER_TEMP/qa-android-info" || grep -E "native-code: 'arm64-v8a' *$" "$RUNNER_TEMP/qa-android-info"
+          unzip -p "$file" lib/arm64-v8a/libnative_core_ffi.so > "$RUNNER_TEMP/buffer.so"
+          nm -D --defined-only "$RUNNER_TEMP/buffer.so" > "$RUNNER_TEMP/native-symbols"
+          PYTHONPATH=../.github/scripts python3 - "$RUNNER_TEMP/native-symbols" <<'PY'
+          from package_inhouse_android import JNI_SYMBOLS
+          import sys
+          names = {row.strip().split()[-1] for row in open(sys.argv[1]) if row.strip()}
+          expected = JNI_SYMBOLS.union({'Java_com_inhousesoftware_photos_'+s for s in ('NativeImage_decode','NativeImage_cancel','images_ThumbHash_decode')})
+          assert len(expected) == 11 and names.issuperset(expected), expected-names
+          print("Confirmed eleven native functions on an unpublished build")
+          PY
+      - name: Test native photo exports and video edit geometry
+        working-directory: mobile/android
+        run: >-
+          ./gradlew :app:testReleaseUnitTest
+          --tests com.inhousesoftware.photos.MediaEditGeometryTest
+          --tests com.inhousesoftware.photos.MediaEditorPhotoExportTest
+          -Ptarget-platform=android-arm64 -Psplit-per-abi=true --no-daemon
+

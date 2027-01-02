@@ -1,11 +1,11 @@
 <script lang="ts">
-  import { page } from '$app/state';
-  import { Route } from '$lib/route';
-  import { featureFlagsManager } from '$lib/managers/feature-flags-manager.svelte';
-  import { sidebarStore } from '$lib/stores/sidebar.svelte';
+  import { featureFlagsManager } from '#lib/managers/feature-flags-manager.svelte.ts';
+  import { Route } from '#lib/route.ts';
+  import { sidebarStore } from '#lib/stores/sidebar.svelte.ts';
   import { Icon } from '@immich/ui';
   import { mdiImageAlbum, mdiImageMultiple, mdiImageMultipleOutline, mdiMagnify, mdiViewGridOutline } from '@mdi/js';
   import { t } from 'svelte-i18n';
+  import { page } from '$app/state';
 
   const isPhotos = $derived(page.url.pathname === Route.photos() || page.url.pathname.startsWith('/photos/'));
   const isSearch = $derived(page.url.pathname.startsWith(Route.search()));

@@ -5,15 +5,13 @@ import 'package:immich_mobile/domain/models/asset/base_asset.model.dart';
 import 'package:immich_mobile/extensions/build_context_extensions.dart';
 import 'package:immich_mobile/extensions/theme_extensions.dart';
 import 'package:immich_mobile/presentation/widgets/images/image_provider.dart';
-import 'package:immich_mobile/presentation/widgets/images/sharp_preview_cache.dart';
 import 'package:immich_mobile/presentation/widgets/images/remote_image_provider.dart';
+import 'package:immich_mobile/presentation/widgets/images/sharp_preview_cache.dart';
 import 'package:immich_mobile/presentation/widgets/images/thumb_hash_provider.dart';
 import 'package:immich_mobile/presentation/widgets/timeline/constants.dart';
 import 'package:logging/logging.dart';
 
 final log = Logger('ThumbnailWidget');
-
-enum ThumbhashMode { enabled, disabled, only }
 
 class Thumbnail extends StatefulWidget {
   final Object? previewKey;
@@ -42,7 +40,7 @@ class Thumbnail extends StatefulWidget {
     this.repaintBoundary = true,
     super.key,
   }) : previewKey = null,
-       imageProvider = RemoteImageProvider.thumbnail(assetId: remoteId, thumbhash: thumbhash),
+       imageProvider = RemoteImageProvider.thumbnail(assetId: remoteId, thumbhash: thumbhash, size: size),
        thumbhashProvider = null;
 
   Thumbnail.fromAsset({

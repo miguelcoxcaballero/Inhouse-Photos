@@ -1,9 +1,11 @@
+import 'dart:async';
+
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:immich_mobile/domain/models/memory.model.dart';
 import 'package:immich_mobile/extensions/translate_extensions.dart';
-import 'package:immich_mobile/presentation/pages/drift_memory.page.dart';
+import 'package:immich_mobile/presentation/pages/memory.page.dart';
 import 'package:immich_mobile/presentation/widgets/images/thumbnail.widget.dart';
 import 'package:immich_mobile/providers/haptic_feedback.provider.dart';
 import 'package:immich_mobile/providers/infrastructure/memory.provider.dart';
@@ -12,15 +14,15 @@ import 'package:immich_mobile/routing/router.dart';
 /// Includes the space between the carousel and the first grid row.
 double memoryLaneHeightForWidth(double width) => (width * 0.58).clamp(224.0, 280.0) + 24;
 
-class DriftMemoryLane extends ConsumerWidget {
-  const DriftMemoryLane({super.key});
+class MemoryLane extends ConsumerWidget {
+  const MemoryLane({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final memoryLaneProvider = ref.watch(driftMemoryFutureProvider);
+    final memoryState = ref.watch(memoryLaneProvider);
     // A partially synchronized memory may temporarily have no assets. Hiding
     // it keeps the lane stable instead of letting an empty card crash or flash.
-    final memories = (memoryLaneProvider.value ?? const <DriftMemory>[])
+    final memories = (memoryState.value ?? const <Memory>[])
         .where((memory) => memory.assets.isNotEmpty)
         .toList(growable: false);
     if (memories.isEmpty) {
@@ -46,10 +48,10 @@ class DriftMemoryLane extends ConsumerWidget {
               child: InkWell(
                 onTap: () {
                   ref.read(hapticFeedbackProvider.notifier).heavyImpact();
-                  DriftMemoryPage.setMemory(ref, memory);
-                  context.pushRoute(DriftMemoryRoute(memories: memories, memoryIndex: index));
+                  MemoryPage.setMemory(ref, memory);
+                  unawaited(context.pushRoute(MemoryRoute(memories: memories, memoryIndex: index)));
                 },
-                child: DriftMemoryCard(key: Key(memory.id), memory: memory),
+                child: MemoryCard(key: Key(memory.id), memory: memory),
               ),
             ),
           );
@@ -59,10 +61,10 @@ class DriftMemoryLane extends ConsumerWidget {
   }
 }
 
-class DriftMemoryCard extends ConsumerWidget {
-  const DriftMemoryCard({super.key, required this.memory});
+class MemoryCard extends ConsumerWidget {
+  const MemoryCard({super.key, required this.memory});
 
-  final DriftMemory memory;
+  final Memory memory;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

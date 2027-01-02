@@ -18,6 +18,7 @@ import com.inhousesoftware.photos.images.LocalImageApi
 import com.inhousesoftware.photos.images.LocalImagesImpl
 import com.inhousesoftware.photos.images.RemoteImageApi
 import com.inhousesoftware.photos.images.RemoteImagesImpl
+import com.inhousesoftware.photos.passkey.PasskeyPlugin
 import com.inhousesoftware.photos.permission.PermissionApi
 import com.inhousesoftware.photos.permission.PermissionApiImpl
 import com.inhousesoftware.photos.sync.NativeSyncApi
@@ -52,6 +53,7 @@ class MainActivity : FlutterFragmentActivity() {
   override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
     super.configureFlutterEngine(flutterEngine)
     registerPlugins(this, flutterEngine)
+    flutterEngine.plugins.add(PasskeyPlugin())
     updateInstaller = UpdateInstaller(this, flutterEngine.dartExecutor.binaryMessenger)
   }
 

@@ -1,7 +1,8 @@
 <script lang="ts">
-  import { t } from 'svelte-i18n';
   import { Icon } from '@immich/ui';
   import { mdiPlus } from '@mdi/js';
+  import { t } from 'svelte-i18n';
+
   let { onAdd }: { onAdd: () => void } = $props();
 </script>
 

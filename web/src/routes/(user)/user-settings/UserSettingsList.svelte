@@ -1,16 +1,10 @@
 <script lang="ts">
-  import { page } from '$app/stores';
-  import ChangePinCodeSettings from './PinCodeSettings.svelte';
-  import DownloadSettings from './DownloadSettings.svelte';
-  import FeatureSettings from './FeatureSettings.svelte';
-  import NotificationsSettings from './NotificationsSettings.svelte';
-  import UserUsageStatistic from './UserUsageStatistic.svelte';
-  import { OpenQueryParam, QueryParameter } from '$lib/constants';
-  import { featureFlagsManager } from '$lib/managers/feature-flags-manager.svelte';
-  import { oauth } from '$lib/utils';
-  import { type ApiKeyResponseDto, type SessionResponseDto } from '@immich/sdk';
+  import SettingAccordion from '#lib/components/shared-components/settings/SettingAccordion.svelte';
+  import { OpenQueryParam, QueryParameter } from '#lib/constants.ts';
+  import { createPreloadedQuery } from '#lib/queries/client.ts';
+  import { getUserConfigQuery } from '#lib/queries/config-user.query.ts';
+  import { oauth } from '#lib/utils.ts';
   import {
-    mdiAccountGroupOutline,
     mdiAccountOutline,
     mdiApi,
     mdiBellOutline,
@@ -21,27 +15,28 @@
     mdiFormTextboxPassword,
     mdiLockSmart,
     mdiServerOutline,
+    mdiShieldKeyOutline,
     mdiTwoFactorAuthentication,
   } from '@mdi/js';
   import { t } from 'svelte-i18n';
-  import SettingAccordion from '$lib/components/shared-components/settings/SettingAccordion.svelte';
+  import { page } from '$app/state';
   import AppSettings from './AppSettings.svelte';
   import ChangePasswordSettings from './ChangePasswordSettings.svelte';
   import DeviceList from './DeviceList.svelte';
-  import OauthSettings from './OauthSettings.svelte';
-  import PartnerSettings from './PartnerSettings.svelte';
+  import DownloadSettings from './DownloadSettings.svelte';
+  import FeatureSettings from './FeatureSettings.svelte';
+  import NotificationsSettings from './NotificationsSettings.svelte';
+  import OAuthSettings from './OAuthSettings.svelte';
+  import ChangePinCodeSettings from './PinCodeSettings.svelte';
   import UserApiKeyList from './UserApiKeyList.svelte';
+  import UserPasskeyList from './UserPasskeyList.svelte';
   import UserProfileSettings from './UserProfileSettings.svelte';
+  import UserUsageStatistic from './UserUsageStatistic.svelte';
 
-  interface Props {
-    keys?: ApiKeyResponseDto[];
-    sessions?: SessionResponseDto[];
-  }
-
-  let { keys = $bindable([]), sessions = $bindable([]) }: Props = $props();
-
+  const query = createPreloadedQuery(getUserConfigQuery);
+  const config = $derived(query.data);
   let oauthOpen =
-    oauth.isCallback(location) || $page.url.searchParams.get(QueryParameter.OPEN_SETTING) === OpenQueryParam.OAUTH;
+    oauth.isCallback(location) || page.url.searchParams.get(QueryParameter.OPEN_SETTING) === OpenQueryParam.OAUTH;
 </script>
 
 <SettingAccordion
@@ -67,7 +62,7 @@
 </SettingAccordion>
 
 <SettingAccordion icon={mdiApi} key="api-keys" title={$t('api_keys')} subtitle={$t('manage_your_api_keys')}>
-  <UserApiKeyList bind:keys />
+  <UserApiKeyList />
 </SettingAccordion>
 
 <SettingAccordion
@@ -76,7 +71,7 @@
   title={$t('authorized_devices')}
   subtitle={$t('manage_your_devices')}
 >
-  <DeviceList bind:devices={sessions} />
+  <DeviceList />
 </SettingAccordion>
 
 <SettingAccordion
@@ -106,7 +101,7 @@
   <NotificationsSettings />
 </SettingAccordion>
 
-{#if featureFlagsManager.value.oauth}
+{#if config.oauth.enabled}
   <SettingAccordion
     icon={mdiTwoFactorAuthentication}
     key={OpenQueryParam.OAUTH}
@@ -114,7 +109,18 @@
     subtitle={$t('manage_your_oauth_connection')}
     isOpen={oauthOpen || undefined}
   >
-    <OauthSettings />
+    <OAuthSettings />
+  </SettingAccordion>
+{/if}
+
+{#if config.passkey.enabled}
+  <SettingAccordion
+    icon={mdiShieldKeyOutline}
+    key="passkeys"
+    title={$t('passkeys', { values: { count: 5 } })}
+    subtitle={$t('manage_your_passkeys')}
+  >
+    <UserPasskeyList />
   </SettingAccordion>
 {/if}
 
@@ -125,15 +131,6 @@
   subtitle={$t('change_your_password')}
 >
   <ChangePasswordSettings />
-</SettingAccordion>
-
-<SettingAccordion
-  icon={mdiAccountGroupOutline}
-  key="partner-sharing"
-  title={$t('partner_sharing')}
-  subtitle={$t('manage_sharing_with_partners')}
->
-  <PartnerSettings />
 </SettingAccordion>
 
 <SettingAccordion

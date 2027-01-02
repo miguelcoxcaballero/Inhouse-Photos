@@ -9,6 +9,7 @@ import 'package:immich_mobile/domain/models/asset/asset_metadata.model.dart';
 import 'package:immich_mobile/domain/models/asset/base_asset.model.dart' hide AssetVisibility;
 import 'package:immich_mobile/domain/models/config/backup_config.dart';
 import 'package:immich_mobile/domain/models/store.model.dart';
+import 'package:immich_mobile/domain/services/asset.service.dart';
 import 'package:immich_mobile/entities/store.entity.dart';
 import 'package:immich_mobile/extensions/network_capability_extensions.dart';
 import 'package:immich_mobile/extensions/platform_extensions.dart';
@@ -17,6 +18,8 @@ import 'package:immich_mobile/infrastructure/repositories/backup.repository.dart
 import 'package:immich_mobile/infrastructure/repositories/settings.repository.dart';
 import 'package:immich_mobile/infrastructure/repositories/storage.repository.dart';
 import 'package:immich_mobile/platform/connectivity_api.g.dart';
+import 'package:immich_mobile/providers/infrastructure/asset.provider.dart';
+import 'package:immich_mobile/providers/infrastructure/db.provider.dart';
 import 'package:immich_mobile/providers/infrastructure/platform.provider.dart';
 import 'package:immich_mobile/providers/infrastructure/storage.provider.dart';
 import 'package:immich_mobile/repositories/asset_media.repository.dart';
@@ -141,9 +144,10 @@ final foregroundUploadServiceProvider = Provider((ref) {
   return ForegroundUploadService(
     ref.watch(uploadRepositoryProvider),
     ref.watch(storageRepositoryProvider),
-    ref.watch(backupRepositoryProvider),
+    ref.watch(driftProvider).backupRepository,
     ref.watch(connectivityApiProvider),
     ref.watch(assetMediaRepositoryProvider),
+    ref.watch(assetServiceProvider),
   );
 });
 
@@ -169,13 +173,15 @@ class ForegroundUploadService {
     this._backupRepository,
     this._connectivityApi,
     this._assetMediaRepository,
+    this._assetService,
   );
 
   final UploadRepository _uploadRepository;
   final StorageRepository _storageRepository;
-  final DriftBackupRepository _backupRepository;
+  final BackupRepository _backupRepository;
   final ConnectivityApi _connectivityApi;
   final AssetMediaRepository _assetMediaRepository;
+  final AssetService _assetService;
   final Logger _logger = Logger('ForegroundUploadService');
 
   bool shouldAbortUpload = false;
@@ -321,10 +327,7 @@ class ForegroundUploadService {
         if (!session.current) {
           return;
         }
-        final onSuccess = callbacks.onSuccess;
-        if (onSuccess != null) {
-          await Future<void>.value(onSuccess(acknowledgement.item.asset.localId!, acknowledgement.remoteAssetId));
-        }
+        await _handleUploadSuccess(acknowledgement.item.asset, acknowledgement.remoteAssetId, callbacks);
       } catch (error, stackTrace) {
         _logger.severe(() => 'Error recording uploaded asset: $error', stackTrace);
         callbacks.onError?.call(acknowledgement.item.asset.localId!, error.toString());
@@ -587,13 +590,19 @@ class ForegroundUploadService {
         enforceBackupNetworkPolicy: enforceBackupNetworkPolicy,
       );
       if (session.current && acknowledgement != null) {
-        final onSuccess = callbacks.onSuccess;
-        if (onSuccess != null) {
-          await Future<void>.value(onSuccess(acknowledgement.item.asset.localId!, acknowledgement.remoteAssetId));
-        }
+        await _handleUploadSuccess(acknowledgement.item.asset, acknowledgement.remoteAssetId, callbacks);
       }
     } finally {
       await _cleanupPreparedAsset(item);
+    }
+  }
+
+  Future<void> _handleUploadSuccess(LocalAsset asset, String remoteId, UploadCallbacks callbacks) async {
+    await callbacks.onSuccess?.call(asset.localId!, remoteId);
+    try {
+      await _assetService.stackEditedUpload(asset.localId!, remoteId, asset.checksum);
+    } catch (error) {
+      _logger.warning("Failed to stack the upload of ${asset.localId}: $error");
     }
   }
 
@@ -606,6 +615,12 @@ class ForegroundUploadService {
     File? temporaryLivePhotoFile;
 
     try {
+      final remoteId = (await _assetService.getLocalAsset(asset.id))?.remoteId;
+      if (remoteId != null) {
+        await _handleUploadSuccess(asset, remoteId, callbacks);
+        return null;
+      }
+
       // These media-provider/database lookups are independent. Start them
       // together so preparation can keep up with a high-bandwidth connection.
       final (entity, isAvailableLocally, originalFilename) = await (
@@ -681,13 +696,13 @@ class ForegroundUploadService {
       final fileName = originalFilename ?? asset.name;
       // Some apps (e.g. DJI/Fusion) return names without an extension; fall back to the asset name for those.
       final extension = p.extension(file.path).isNotEmpty ? p.extension(file.path) : p.extension(asset.name);
-      var originalFileName = p.setExtension(fileName, extension);
+      final originalFileName = p.setExtension(fileName, extension);
 
       // Storage saver is deliberately performed by the server. The phone only
       // reads and uploads the source file, avoiding a CPU/thermal-heavy encode
       // before every transfer.
       final storageSaver = SettingsRepository.instance.appConfig.backup.quality == BackupQuality.storageSaver;
-      final originalBytes = await file.length().onError((_, __) => 0);
+      final originalBytes = await file.length().onError((_, _) => 0);
       if (storageSaver) {
         callbacks.onServerCompressionExpected?.call(asset.localId!, originalFileName, originalBytes);
       }
@@ -737,7 +752,7 @@ class ForegroundUploadService {
         sourceLivePhotoFile: sourceLivePhotoFile,
       );
     } catch (error, stackTrace) {
-      _logger.severe(() => "Error backup asset: ${error.toString()}", stackTrace);
+      _logger.severe(() => "Error backup asset: $error", stackTrace);
       callbacks.onError?.call(asset.localId!, error.toString());
       await _cleanupFiles(
         temporaryFile: temporaryFile,
@@ -862,7 +877,7 @@ class ForegroundUploadService {
   }) async {
     try {
       final session = _UploadSession();
-      final stats = await file.stat();
+      final stats = await FileStat.stat(file.path);
       if (!session.current) {
         return UploadResult.cancelled();
       }

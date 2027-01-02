@@ -4,15 +4,14 @@ import 'dart:io';
 
 import 'package:background_downloader/background_downloader.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:http/http.dart';
 import 'package:immich_mobile/constants/constants.dart';
 import 'package:immich_mobile/domain/models/store.model.dart';
 import 'package:immich_mobile/entities/store.entity.dart';
 import 'package:immich_mobile/infrastructure/repositories/network.repository.dart';
-import 'package:logging/logging.dart';
-import 'package:http/http.dart';
-import 'package:immich_mobile/utils/debug_print.dart';
-
 import 'package:immich_mobile/repositories/lan_upload_route.dart';
+import 'package:immich_mobile/utils/debug_print.dart';
+import 'package:logging/logging.dart';
 
 final localUploadRouteActiveProvider = StateProvider<bool>((ref) => false);
 final activeUploadRouteProvider = StateProvider<LanUploadRoute?>((ref) => null);

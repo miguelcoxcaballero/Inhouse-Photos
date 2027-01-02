@@ -1,15 +1,15 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:http/http.dart' as http;
 import 'package:immich_mobile/domain/models/store.model.dart';
 import 'package:immich_mobile/entities/store.entity.dart';
 import 'package:immich_mobile/extensions/build_context_extensions.dart';
 import 'package:immich_mobile/providers/auth.provider.dart';
-import 'package:immich_mobile/services/server_management.service.dart';
 import 'package:immich_mobile/services/manager_update.service.dart';
 import 'package:immich_mobile/services/runtime_update.service.dart';
+import 'package:immich_mobile/services/server_management.service.dart';
 import 'package:immich_mobile/services/system_update.service.dart';
 import 'package:immich_mobile/utils/bytes_units.dart';
 import 'package:immich_mobile/widgets/settings/server_updates_settings.dart';

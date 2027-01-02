@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -44,7 +46,7 @@ class _IosLiquidGlassNavigationIslandState extends State<IosLiquidGlassNavigatio
     if (oldWidget.selectedIndex != widget.selectedIndex ||
         !listEquals(oldLabels, labels) ||
         !listEquals(oldEnabled, enabled)) {
-      _sendState();
+      unawaited(_sendState());
     }
   }
 

@@ -1,13 +1,14 @@
 <script lang="ts">
+  import { locale } from '#lib/stores/preferences.store.ts';
   import { BasicModal } from '@immich/ui';
-  import { locale } from '$lib/stores/preferences.store';
   import { t } from 'svelte-i18n';
-  interface Props {
+
+  type Props = {
     onClose: () => void;
-  }
+  };
   let { onClose }: Props = $props();
   const downloadsUrl = 'https://fotos.miguelcoxcaballero.com/descargas/';
-  const spanish = $derived($locale?.startsWith('es'));
+  const spanish = $derived(($locale ?? '').startsWith('es'));
 </script>
 
 <BasicModal title={$t('app_download_links')} size="small" {onClose}>
@@ -19,7 +20,12 @@
           ? 'Descarga la aplicación de Inhouse Photos para Android desde nuestra página.'
           : 'Download the Inhouse Photos Android app from our download page.'}
       </p>
-      <a class="mt-2 inline-block font-semibold text-primary underline" href={downloadsUrl} target="_blank" rel="noreferrer">
+      <a
+        class="mt-2 inline-block font-semibold text-primary underline"
+        href={downloadsUrl}
+        target="_blank"
+        rel="noreferrer"
+      >
         {spanish ? 'Abrir descargas' : 'Open downloads'}
       </a>
     </div>

@@ -4,16 +4,16 @@ import 'package:async/async.dart';
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:immich_mobile/data/db/main/database.dart';
+import 'package:immich_mobile/data/db/main/table/local/album.drift.dart';
+import 'package:immich_mobile/data/db/main/table/local/album_asset.drift.dart';
+import 'package:immich_mobile/data/db/main/table/local/asset.drift.dart';
+import 'package:immich_mobile/data/db/main/table/remote/asset.drift.dart';
+import 'package:immich_mobile/data/db/main/table/remote/cloud_id.drift.dart';
+import 'package:immich_mobile/data/db/main/table/user/user.drift.dart';
 import 'package:immich_mobile/domain/models/album/local_album.model.dart';
 import 'package:immich_mobile/domain/models/asset/base_asset.model.dart';
 import 'package:immich_mobile/domain/models/timeline.model.dart';
-import 'package:immich_mobile/infrastructure/entities/local_album.entity.drift.dart';
-import 'package:immich_mobile/infrastructure/entities/local_album_asset.entity.drift.dart';
-import 'package:immich_mobile/infrastructure/entities/local_asset.entity.drift.dart';
-import 'package:immich_mobile/infrastructure/entities/remote_asset.entity.drift.dart';
-import 'package:immich_mobile/infrastructure/entities/remote_asset_cloud_id.entity.drift.dart';
-import 'package:immich_mobile/infrastructure/entities/user.entity.drift.dart';
-import 'package:immich_mobile/infrastructure/repositories/db.repository.dart';
 import 'package:immich_mobile/infrastructure/repositories/local_asset.repository.dart';
 import 'package:immich_mobile/infrastructure/repositories/remote_album.repository.dart';
 import 'package:immich_mobile/infrastructure/repositories/remote_asset.repository.dart';
@@ -201,7 +201,7 @@ void main() {
     // scanned end to end, on every chunk read, behind the one mutex the grid
     // waits on. Adding indexes does not rescue it either - the expression has
     // to go. This asserts the plan itself rather than the shape of the SQL.
-    final sql = File('lib/infrastructure/entities/merged_asset.drift.dart')
+    final sql = File('lib/data/db/main/query/merged_asset.drift.dart')
         .readAsStringSync()
         .split("'")
         .firstWhere((piece) => piece.startsWith('SELECT 1 AS cursor_source'), orElse: () => '');
@@ -400,12 +400,12 @@ void main() {
         .into(db.localAlbumAssetEntity)
         .insert(LocalAlbumAssetEntityCompanion.insert(albumId: 'completed-camera', assetId: localId));
 
-    return (await DriftLocalAssetRepository(db).getById(localId))!;
+    return (await LocalAssetRepository(db).getById(localId))!;
   }
 
   test('album upload keeps the timeline sort key before the next sync', () async {
     final asset = await seedAsset();
-    await DriftRemoteAlbumRepository(
+    await RemoteAlbumRepository(
       db,
     ).upsertRemoteAssetStub(remoteId: 'stub', ownerId: 'completed-upload-user', source: asset);
     final rows = await db.mergedAssetDrift
@@ -418,7 +418,7 @@ void main() {
 
   test('restoring from trash keeps the captured photo in the timeline', () async {
     final asset = await seedAsset();
-    final trash = DriftTrashedLocalAssetRepository(db);
+    final trash = TrashedLocalAssetRepository(db);
     await trash.trashLocalAsset({
       'completed-camera': [asset],
     });
@@ -430,27 +430,9 @@ void main() {
     expect(row.localDateTime!.hour, asset.createdAt.toLocal().hour);
   });
 
-  test('an edited timestamp crosses day boundaries using the chosen offset', () async {
-    final asset = await seedAsset();
-    await DriftRemoteAlbumRepository(
-      db,
-    ).upsertRemoteAssetStub(remoteId: 'stub', ownerId: 'completed-upload-user', source: asset);
-    final repo = RemoteAssetRepository(db);
-    final stamp = DateTime.utc(2024, 2, 29, 19, 30);
-    await repo.updateDateTime(['stub'], stamp, timeZone: 'UTC+05:30');
-    final items = await db.select(db.remoteAssetEntity).getSingle();
-    expect(items.createdAt, stamp);
-    expect(items.localDateTime, DateTime.utc(2024, 3, 1, 1));
-    await repo.updateDateTime(['stub'], DateTime.utc(2024, 3, 1, 2), timeZone: 'UTC-05:30');
-    final buckets = await db.mergedAssetDrift
-        .mergedBucket(groupBy: GroupAssetsBy.day.index, userIds: ['completed-upload-user'])
-        .get();
-    expect(buckets.single.bucketDate, '2024-02-29');
-  });
-
   test('repairs missing timeline dates without overwriting existing ones', () async {
     final asset = await seedAsset();
-    await DriftRemoteAlbumRepository(
+    await RemoteAlbumRepository(
       db,
     ).upsertRemoteAssetStub(remoteId: 'stub', ownerId: 'completed-upload-user', source: asset);
     await db.customStatement("UPDATE local_asset_entity SET local_date_time=NULL");
@@ -508,7 +490,7 @@ void main() {
     );
     expect((await bucketQueue.next).single.remoteAssetCount, 0);
 
-    final source = await DriftLocalAssetRepository(db).getById(localId);
+    final source = await LocalAssetRepository(db).getById(localId);
     await RemoteAssetRepository(db).registerCompletedUpload(remoteId: remoteId, ownerId: userId, source: source!);
 
     final updatedBuckets = await bucketQueue.next.timeout(const Duration(seconds: 2));

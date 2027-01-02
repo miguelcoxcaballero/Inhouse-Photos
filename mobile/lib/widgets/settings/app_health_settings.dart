@@ -12,7 +12,7 @@ import 'package:immich_mobile/extensions/build_context_extensions.dart';
 import 'package:immich_mobile/infrastructure/repositories/settings.repository.dart';
 import 'package:immich_mobile/models/server_info/server_info.model.dart';
 import 'package:immich_mobile/providers/backup/backup.provider.dart';
-import 'package:immich_mobile/providers/backup/drift_backup.provider.dart';
+import 'package:immich_mobile/providers/backup/backup_server.provider.dart';
 import 'package:immich_mobile/providers/infrastructure/settings.provider.dart';
 import 'package:immich_mobile/providers/server_info.provider.dart';
 import 'package:immich_mobile/providers/user.provider.dart';
@@ -48,8 +48,8 @@ class _AppHealthSettingsState extends ConsumerState<AppHealthSettings> {
     if (refreshRemote) {
       await Future.wait<void>([
         ref.read(serverInfoProvider.notifier).getServerInfo().then<void>((_) {}),
-        ref.read(backupProvider.notifier).updateDiskInfo(),
-        if (user != null) ref.read(driftBackupProvider.notifier).getBackupStatus(user.id),
+        ref.read(backupServerProvider.notifier).updateDiskInfo(),
+        if (user != null) ref.read(backupProvider.notifier).getBackupStatus(user.id),
       ]);
     }
     final results = await Future.wait<Object>([PackageInfo.fromPlatform(), LogService.I.getMessages()]);
@@ -80,7 +80,7 @@ class _AppHealthSettingsState extends ConsumerState<AppHealthSettings> {
     if (user == null) {
       return;
     }
-    await ref.read(driftBackupProvider.notifier).retryFailedUploads(user.id);
+    await ref.read(backupProvider.notifier).retryFailedUploads(user.id);
     if (mounted) {
       context.scaffoldMessenger.showSnackBar(
         SnackBar(content: Text(_text('Retrying backup…', 'Reintentando la copia…'))),
@@ -107,8 +107,8 @@ class _AppHealthSettingsState extends ConsumerState<AppHealthSettings> {
 
   Future<void> _exportDiagnostics(_DiagnosticsData data) async {
     final server = ref.read(serverInfoProvider);
-    final disk = ref.read(backupProvider);
-    final backup = ref.read(driftBackupProvider);
+    final disk = ref.read(backupServerProvider);
+    final backup = ref.read(backupProvider);
     final config = SettingsRepository.instance.appConfig;
     final logs = summarizeLogHealth(data.logs);
     final cache = PaintingBinding.instance.imageCache;
@@ -150,8 +150,8 @@ class _AppHealthSettingsState extends ConsumerState<AppHealthSettings> {
   @override
   Widget build(BuildContext context) {
     final server = ref.watch(serverInfoProvider);
-    final disk = ref.watch(backupProvider);
-    final backup = ref.watch(driftBackupProvider);
+    final disk = ref.watch(backupServerProvider);
+    final backup = ref.watch(backupProvider);
     final config = ref.watch(appConfigProvider);
     final endpoint = redactServerEndpoint(Store.tryGet(StoreKey.serverEndpoint));
     final cache = PaintingBinding.instance.imageCache;

@@ -1,10 +1,10 @@
 import { Readable } from 'node:stream';
-import { AssetType, JobName, JobStatus } from 'src/enum';
-import { MediaService } from 'src/services/media.service';
-import { ASSET_CHECKSUM_CONSTRAINT } from 'src/utils/database';
-import { AssetFactory } from 'test/factories/asset.factory';
-import { getForAsset } from 'test/mappers';
-import { newTestService, ServiceMocks } from 'test/utils';
+import { AssetType, JobName, JobStatus } from 'src/enum.js';
+import { MediaService } from 'src/services/media.service.js';
+import { ASSET_CHECKSUM_CONSTRAINT } from 'src/utils/database.js';
+import { AssetFactory } from 'test/factories/asset.factory.js';
+import { getForAsset } from 'test/mappers.js';
+import { ServiceMocks, newTestService } from 'test/utils.js';
 
 describe('Storage Saver commit safety', () => {
   let sut: MediaService;

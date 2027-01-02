@@ -5,6 +5,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart' hide Store;
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:immich_mobile/data/store.dart';
 import 'package:immich_mobile/extensions/build_context_extensions.dart';
 import 'package:immich_mobile/generated/translations.g.dart';
 import 'package:immich_mobile/providers/auth.provider.dart';
@@ -13,13 +14,14 @@ import 'package:immich_mobile/widgets/settings/advanced_settings.dart';
 import 'package:immich_mobile/widgets/settings/app_health_settings.dart';
 import 'package:immich_mobile/widgets/settings/asset_list_settings/asset_list_settings.dart';
 import 'package:immich_mobile/widgets/settings/asset_viewer_settings/asset_viewer_settings.dart';
-import 'package:immich_mobile/widgets/settings/backup_settings/drift_backup_settings.dart';
+import 'package:immich_mobile/widgets/settings/backup_settings/backup_settings.dart';
 import 'package:immich_mobile/widgets/settings/beta_sync_settings/sync_status_and_actions.dart';
 import 'package:immich_mobile/widgets/settings/free_up_space_settings.dart';
 import 'package:immich_mobile/widgets/settings/inhouse_updates_settings.dart';
 import 'package:immich_mobile/widgets/settings/language_settings.dart';
 import 'package:immich_mobile/widgets/settings/networking_settings/networking_settings.dart';
 import 'package:immich_mobile/widgets/settings/notification_setting.dart';
+import 'package:immich_mobile/widgets/settings/passkey_settings.dart';
 import 'package:immich_mobile/widgets/settings/preference_settings/preference_setting.dart';
 import 'package:immich_mobile/widgets/settings/server_management_settings.dart';
 import 'package:immich_mobile/widgets/settings/settings_card.dart';
@@ -34,7 +36,7 @@ enum SettingSection {
   timeline(Icons.grid_view_rounded),
   assetViewer(Icons.photo_outlined),
   languages(Icons.language_rounded),
-
+  passkeys(Icons.key_outlined),
   networking(Icons.wifi_rounded),
   beta(Icons.sync_rounded),
   health(Icons.monitor_heart_outlined),
@@ -55,7 +57,7 @@ enum SettingSection {
       timeline => 'asset_list_settings_title'.tr(),
       assetViewer => es ? 'Visor de fotos' : 'asset_viewer_settings_title'.tr(),
       languages => 'language'.tr(),
-
+      passkeys => context.t.passkeys(count: 2),
       networking => 'networking_settings'.tr(),
       beta => 'sync_status'.tr(),
       health => es ? 'Diagnóstico' : 'Diagnostics',
@@ -69,11 +71,12 @@ enum SettingSection {
     SettingSection.server => const ServerManagementSettings(),
     SettingSection.advanced => const AdvancedSettings(),
     SettingSection.assetViewer => const AssetViewerSettings(),
-    SettingSection.backup => const DriftBackupSettings(),
+    SettingSection.backup => const BackupSettings(),
     SettingSection.freeUpSpace => const FreeUpSpaceSettings(),
     SettingSection.languages => const LanguageSettings(),
     SettingSection.networking => const NetworkingSettings(),
     SettingSection.notifications => const NotificationSetting(),
+    SettingSection.passkeys => const PasskeySettings(),
     SettingSection.preferences => const PreferenceSetting(),
     SettingSection.timeline => const AssetListSettings(),
     SettingSection.beta => const SyncStatusAndActions(),
@@ -90,9 +93,14 @@ const _secondary = [
   SettingSection.advanced,
 ];
 
-List<List<SettingSection>> settingsGroups({required bool admin, required bool android}) => [
+List<List<SettingSection>> settingsGroups({required bool admin, required bool android, required bool passkeys}) => [
   [SettingSection.backup, if (admin) SettingSection.server, SettingSection.freeUpSpace],
-  [SettingSection.preferences, SettingSection.notifications, if (android) SettingSection.updates],
+  [
+    SettingSection.preferences,
+    SettingSection.notifications,
+    if (passkeys) SettingSection.passkeys,
+    if (android) SettingSection.updates,
+  ],
 ];
 
 @RoutePage()
@@ -102,8 +110,10 @@ class SettingsPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final admin = ref.watch(authProvider.select((user) => user.isAdmin));
-
-    final groups = settingsGroups(admin: admin, android: Platform.isAndroid);
+    final passkeys =
+        ref.watch(authProvider.select((user) => user.isAuthenticated)) &&
+        (ref.watch(Store.passkeys.enabled()).valueOrNull ?? false);
+    final groups = settingsGroups(admin: admin, android: Platform.isAndroid, passkeys: passkeys);
     return Scaffold(
       appBar: AppBar(centerTitle: false, title: const Text('settings').tr()),
       body: SafeArea(

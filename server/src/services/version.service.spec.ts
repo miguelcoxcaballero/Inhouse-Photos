@@ -1,9 +1,14 @@
 import { SemVer } from 'semver';
-import { defaults } from 'src/config';
-import { DatabaseLock, JobStatus } from 'src/enum';
-import { VersionService } from 'src/services/version.service';
-import { factory } from 'test/small.factory';
-import { newTestService, ServiceMocks } from 'test/utils';
+import { defaults } from 'src/dtos/config.dto.js';
+import { DatabaseLock, JobStatus } from 'src/enum.js';
+import { VersionService } from 'src/services/version.service.js';
+import { factory } from 'test/small.factory.js';
+import { newTestService, type ServiceMocks } from 'test/utils.js';
+
+vitest.mock(import('src/constants.js'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  serverVersion: new SemVer('v3.0.0'),
+}));
 
 describe(VersionService.name, () => {
   let sut: VersionService;
@@ -12,11 +17,6 @@ describe(VersionService.name, () => {
   beforeEach(() => {
     ({ sut, mocks } = newTestService(VersionService));
   });
-
-  vitest.mock(import('src/constants.js'), async (importOriginal) => ({
-    ...(await importOriginal()),
-    serverVersion: new SemVer('v3.0.0'),
-  }));
 
   it('disables upstream version checks by default', () => {
     expect(defaults.newVersionCheck.enabled).toBe(false);
@@ -61,12 +61,15 @@ describe(VersionService.name, () => {
 
   describe('getVersion', () => {
     it('should respond the server version', () => {
-      expect(sut.getVersion()).toEqual({
+      const version = sut.getVersion();
+      expect(version).toEqual({
         major: 3,
         minor: 0,
         patch: 0,
         prerelease: null,
+        featureLevel: expect.any(Number),
       });
+      expect(Number.isSafeInteger(version.featureLevel)).toBe(true);
     });
   });
 
@@ -105,6 +108,7 @@ describe(VersionService.name, () => {
         minor: 0,
         patch: 0,
         prerelease: null,
+        featureLevel: expect.any(Number),
       });
       expect(mocks.websocket.clientSend).toHaveBeenCalledTimes(1);
       expect(mocks.systemMetadata.get).not.toHaveBeenCalled();
