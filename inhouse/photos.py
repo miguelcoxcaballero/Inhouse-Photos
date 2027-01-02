@@ -679,11 +679,12 @@ def portal_stamps(repo, previous, current, *, render=False):
                 expected = re.sub(rf'(<small\b[^>]*\bdata-download-version="{platform}"[^>]*>)[^<]*</small>',
                                   rf'\g<1>{label}</small>', expected)
         raw = expected.encode()
-        if raw == data[previous[name].oid]:
-            continue
         if render:
-            changes[name] = Entry("100644", repo.text("hash-object", "-w", "--stdin", data=raw))
-        elif repo.text("hash-object", "--stdin", data=raw) == current[name].oid:
+            # Release staging must distinguish valid, already-current pages
+            # from an invalid receipt (which returns no pages at all).
+            changes[name] = (previous[name] if raw == data[previous[name].oid] else
+                             Entry("100644", repo.text("hash-object", "-w", "--stdin", data=raw)))
+        elif raw != data[previous[name].oid] and repo.text("hash-object", "--stdin", data=raw) == current[name].oid:
             changes[name] = current[name]
     return changes
 

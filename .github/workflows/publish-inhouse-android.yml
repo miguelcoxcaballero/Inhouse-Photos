@@ -72,6 +72,7 @@ jobs:
         run: |
           python vendor/inhouse-services-updater/verify.py .
           python -m unittest discover -s .github/scripts -p 'test_*android*.py'
+          python -m unittest inhouse.tests.test_stage_portal
           cd mobile
           dart analyze --fatal-infos
           flutter test \
@@ -229,18 +230,19 @@ jobs:
           python .github/scripts/verify_android_release.py
 
       # Advertise channel metadata only after the exact APK is public and verified.
-      - name: Commit the APK, ZIP, pubspec version and manifest atomically
+      - name: Commit the signed downloads, release receipts and public links atomically
         id: commit
         run: |
           git fetch --no-tags origin "refs/heads/$GITHUB_REF_NAME"
           python .github/scripts/prepare_android_publication.py \
             --source "$GITHUB_SHA" --target FETCH_HEAD \
             --directory "$RUNNER_TEMP/android-publication"
+          git -C "$RUNNER_TEMP/android-publication" add -- mobile/pubspec.yaml Inhouse-Photos.apk Inhouse-Photos-Android.zip SHA256SUMS.txt android-update.json updates/A.json updates/B.json
+          python -m inhouse.stage_portal "$RUNNER_TEMP/android-publication"
           cd "$RUNNER_TEMP/android-publication"
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           sha256sum --check SHA256SUMS.txt
-          git add -- mobile/pubspec.yaml Inhouse-Photos.apk Inhouse-Photos-Android.zip SHA256SUMS.txt android-update.json updates/A.json updates/B.json
           git commit -m "chore(android): publish verified $ANDROID_RELEASE_VERSION channel A APK"
           git push origin "HEAD:refs/heads/$GITHUB_REF_NAME"
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"

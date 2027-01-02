@@ -12,6 +12,7 @@ ARTIFACTS = ("mobile/pubspec.yaml", "Inhouse-Photos.apk", "Inhouse-Photos-Androi
 PUBLICATION_INPUTS = (
     "inhouse/versions.json",
     "inhouse/photos.py",
+    "inhouse/stage_portal.py",
     "mobile",
     "i18n",
     "server/package.json",

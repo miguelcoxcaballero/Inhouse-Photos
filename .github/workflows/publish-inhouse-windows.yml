@@ -65,6 +65,8 @@ jobs:
         if: steps.existing.outputs.published != 'true'
         run: |
           python -m unittest discover -s .github/scripts -p test_prepare_windows_publication.py
+          if ($LASTEXITCODE) { throw 'Windows publication tests failed' }
+          python -m unittest inhouse.tests.test_stage_portal
           if ($LASTEXITCODE -ne 0) { throw 'Windows publication staging tests failed' }
           node --test portal/downloads.test.mjs
           if ($LASTEXITCODE -ne 0) { throw 'Full-installer download catalog tests failed' }
@@ -247,7 +249,7 @@ jobs:
             if ((Get-FileHash $original -Algorithm SHA256).Hash -ne (Get-FileHash $downloaded -Algorithm SHA256).Hash) { throw "Public Windows download mismatch: $name" }
           }
 
-      - name: Commit only the verified Windows manifest on the latest main branch
+      - name: Commit the verified Windows manifest with its matching public links
         if: steps.existing.outputs.published != 'true'
         run: |
           git fetch --depth=2 --no-tags origin $env:GITHUB_REF_NAME
@@ -256,11 +258,14 @@ jobs:
           $staging = "$env:RUNNER_TEMP\windows-publication"
           python .github/scripts/prepare_windows_publication.py --source $env:GITHUB_SHA --target $latest --directory $staging
           if ($LASTEXITCODE -ne 0) { throw 'Windows inputs changed; the published manifest was not committed' }
+          git -C $staging add -- windows-server-update.json
+          if ($LASTEXITCODE -ne 0) { throw 'Could not stage the verified Windows manifest' }
+          python -m inhouse.stage_portal $staging
+          if ($LASTEXITCODE -ne 0) { throw 'Could not stage both public download pages' }
           Push-Location $staging
           try {
             git config user.name 'github-actions[bot]'
             git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-            git add -- windows-server-update.json
             git commit -m "chore(windows): publish verified manager $env:WINDOWS_VERSION manifest"
             if ($LASTEXITCODE -ne 0) { throw 'Could not commit the verified Windows manifest' }
             git push origin "HEAD:refs/heads/$env:GITHUB_REF_NAME"

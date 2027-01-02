@@ -14,6 +14,7 @@ MANIFEST = "windows-server-update.json"
 PUBLICATION_INPUTS = (
     "inhouse/versions.json",
     "inhouse/photos.py",
+    "inhouse/stage_portal.py",
     "desktop",
     ".github/scripts/live_import",
     ".github/workflows/verify-inhouse-windows-imports.yml",
