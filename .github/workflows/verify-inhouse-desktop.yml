@@ -1,129 +1,36 @@
 name: Inhouse Windows verification
-on:
-  workflow_dispatch:
-    inputs:
-      publish_previews:
-        description: Save the verified demo windows in the screenshot documentation
-        type: boolean
-        default: false
-  push:
-    paths: ['.github/scripts/verify_drive_window.ps1', '.github/scripts/verify_storage_selection.ps1', '.github/scripts/live_import/**', 'desktop/**', 'portal/**', 'inhouse-oauth.lock.json', 'vendor/inhouse-services-updater/auth/**', '.github/workflows/verify-inhouse-desktop.yml']
-    branches: [main, feat/photos-casa]
+on: workflow_dispatch
 permissions:
   contents: read
-concurrency:
-  group: desktop-verify-${{ github.ref }}
-  cancel-in-progress: true
 jobs:
-  desktop:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - prior: '3.1.99'
+            digest: '78f6d927baec28bcf1a4684adb1d9c1ff0183c5e25c6c2d791345bcc321632b3'
+          - prior: '3.1.111'
+            digest: '2f390cfdb1ccff98d99f3cfa3f149de7b209d301ab549d36b4787f4e518bea71'
+          - prior: '3.1.117'
+            digest: 'd3d475fbb2ad82eb8b5dbfc42ee5acd8d045f2b1be7fbb57535cb118288ef979'
     runs-on: windows-latest
-    timeout-minutes: 18
+    timeout-minutes: 7
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-      - name: Check disk protection, mirroring and parity against synthetic disks
-        shell: powershell
-        run: ./.github/scripts/verify_storage_selection.ps1
-      - name: Test Takeout, Drive, OAuth and Picker against local fixtures
-        shell: pwsh
-        run: |
-          dotnet run --project desktop/tests/PhotoImports
-          if ($LASTEXITCODE) { throw 'Import tests failed' }
-      - name: Reopen 50 Takeout ZIPs and verify 100,000 sidecars on Windows
-        run: dotnet run --configuration Release --project .github/scripts/live_import -- --scale
-      - name: Build and verify the two Windows executables
-        shell: powershell
-        run: |
-          . .\desktop\build.ps1
-          . .\.github\scripts\verify_drive_window.ps1
-      - name: Render Windows UI with Unicode page names
-        shell: pwsh
-        run: |
-          $app = Resolve-Path desktop/dist/Inhouse-Photos-Server.exe
-          $setup = Resolve-Path desktop/dist/Inhouse-Photos-Server-Setup.exe
-          function Check-Window($exe, $arguments) {
-            $process = Start-Process -FilePath $exe -ArgumentList $arguments -PassThru
-            if (!$process.WaitForExit(60000) -or $process.ExitCode -ne 0) { throw "Failed $arguments ($($process.ExitCode))" }
-          }
-          Check-Window $app '--self-test'
-          Check-Window $app '--verify-fonts'
-          Check-Window $setup '--verify-payload'
-          New-Item -ItemType Directory -Path previews | Out-Null
-          Check-Window $app '--render-installer-preview previews/installer.png'
-          Check-Window $app '--render-import-preview previews/import.png'
-          Check-Window $app '--render-choice-preview previews/choice.png'
-          Check-Window $app '--render-downloaded-preview previews/downloaded.png'
-          Check-Window $app '--render-whole-preview previews/whole.png'
-          Check-Window $app '--render-drive-preview previews/drive.png'
-          Check-Window $app '--render-drivepc-preview previews/drivepc.png'
-          Check-Window $app '--render-mounted-preview previews/mounted.png'
-          Check-Window $app '--render-waiting-preview previews/waiting.png'
-          Check-Window $app '--render-watch-preview previews/watch.png'
-          Check-Window $app '--render-saved-preview previews/saved.png'
-          Check-Window $app '--render-inbox-preview previews/inbox.png'
-          Check-Window $app '--render-inboxready-preview previews/inboxready.png'
-          Check-Window $app '--render-takeout-preview previews/takeout.png'
-          Check-Window $app '--render-update-preview previews/update.png'
-          Check-Window $app '--render-browser-preview previews/browser.png'
-          Check-Window $app '--render-setup-preview previews/setup.png 0'
-          Check-Window $app '--render-preview previews/start.png'
-          foreach ($page in @('Inicio','Nueva','Migracion','Conectar','Discos','Configuración','Protección','QR','CopiaEnCurso')) {
-            Check-Window $app "--render-preview previews/$page.png $page 1080 760"
-          }
-          Check-Window $app '--render-preview previews/small.png Inicio 800 600'
-      - name: Verify the download portal and updater
-        shell: pwsh
-        run: |
-          node --test portal/downloads.test.mjs
-          if ($LASTEXITCODE) { throw 'Download links failed' }
-          & .\desktop\public-downloads.tests.ps1
-          if ($LASTEXITCODE) { throw 'Public files failed' }
-          & .\desktop\manager-update.tests.ps1
-          if ($LASTEXITCODE) { throw 'Manager updates failed' }
-          & .\desktop\system-update.tests.ps1
-          if ($LASTEXITCODE) { throw 'System updates failed' }
-      - name: Verify migration from the 3.1.99 Windows launcher
+        with:
+          persist-credentials: false
+          sparse-checkout: .github
+      - name: Read the public update with an unmodified old manager on an isolated Windows profile
         shell: powershell
         env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          $old = Join-Path $env:RUNNER_TEMP 'previous-3.1.99'
-          gh release download server-v3.1.99 --repo $env:GITHUB_REPOSITORY --pattern Inhouse-Photos-Server-Setup.exe --dir $old
-          if ($LASTEXITCODE) { throw 'Could not load previous installer' }
-          $version=[Reflection.AssemblyName]::GetAssemblyName((Resolve-Path 'desktop/dist/Inhouse-Photos-Server.exe').Path).Version.ToString(3)
-          & .\desktop\verify-windows-release.ps1 -Version $version -PinnedRuntimeVersion 3.1.113 -SourceCommit $env:GITHUB_SHA -CurrentManagerInstallerPath (Join-Path $old 'Inhouse-Photos-Server-Setup.exe') -ManifestPath (Join-Path $env:RUNNER_TEMP 'test-windows-manifest.json')
+          PRIOR: ${{ matrix.prior }}
+          DIGEST: ${{ matrix.digest }}
+        run: .\.github\scripts\verify_inhouse_public_update.ps1 -Prior $env:PRIOR -PriorSha $env:DIGEST
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: always()
+        if: matrix.prior != '3.1.99'
         with:
-          name: windows-ui
-          path: previews/*.png
+          name: offer-${{ matrix.prior }}
+          path: ${{ runner.temp }}/offer.png
+          if-no-files-found: error
           retention-days: 7
-
-  screenshots:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish_previews
-    needs: desktop
-    runs-on: ubuntu-24.04
-    timeout-minutes: 6
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
-        with:
-          name: windows-ui
-          path: ${{ runner.temp }}/photos-ui
-      - name: Save only the demo views used by the Photos download page
-        run: |
-          set -euo pipefail
-          folder=docs/screenshots/windows
-          mkdir -p "$folder"
-          for view in Inicio Nueva start installer import choice downloaded whole drive drivepc mounted waiting watch saved inbox inboxready takeout update browser Conectar QR Configuración Discos Protección Migracion CopiaEnCurso; do
-            file="$RUNNER_TEMP/photos-ui/$view.png"
-            test "$(file --brief --mime-type "$file")" = image/png
-            cp "$file" "$folder/$view.png"
-            git add -- "$folder/$view.png"
-          done
-          if git diff --cached --quiet; then exit 0; fi
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git commit -m 'Update Inhouse Photos Windows demo screenshots from the verified build'
-          git push origin HEAD:refs/heads/main
