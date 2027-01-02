@@ -20,7 +20,11 @@ cat > AndroidManifest.xml <<'EOF'
 EOF
 cat > Viewer.java <<'EOF'
 package test.inhouse.videoprobe;
-public final class Viewer extends android.app.Activity {
+public final class Viewer extends android.app.Activity implements android.media.MediaPlayer.OnPreparedListener {
+    @Override public void onPrepared(android.media.MediaPlayer player) {
+        player.setLooping(true);
+        player.start();
+    }
     @Override public void onCreate(android.os.Bundle state) {
         super.onCreate(state);
         android.widget.VideoView view = new android.widget.VideoView(this);
@@ -28,7 +32,7 @@ public final class Viewer extends android.app.Activity {
         layout.addView(view, new android.widget.FrameLayout.LayoutParams(-1,-1,android.view.Gravity.CENTER));
         setContentView(layout);
         view.setVideoURI(android.net.Uri.parse("android.resource://test.inhouse.videoprobe/raw/probe"));
-        view.setOnPreparedListener(p -> {p.setLooping(true);p.start();});
+        view.setOnPreparedListener(this);
         view.start();
     }
 }
