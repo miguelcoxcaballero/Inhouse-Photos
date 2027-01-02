@@ -17,6 +17,8 @@ jobs:
           persist-credentials: false
       - name: Read 100,000 synthetic Takeout items across 50 ZIPs after cancellation
         run: dotnet run --configuration Release --project .github/scripts/live_import -- --scale
+      - name: Resume a 512-part Google Takeout export over a simulated read-only Drive connection
+        run: dotnet run --no-build --configuration Release --project .github/scripts/live_import -- --drive-scale
       - name: Generate video and photo fixtures with the system FFmpeg package
         run: |
           if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
