@@ -199,10 +199,49 @@ def grid(name, files):
     return last[4][1]
 
 
+def decoder_details():
+    log=shell("logcat","-d","-t","4500")
+    metrics=shell("dumpsys","media.codec")
+    codecs=sorted(set(re.findall(r"(?:c2|OMX)[.][a-zA-Z0-9._-]{3,48}(?:dec|decoder)[a-zA-Z0-9._-]*",log+"\n"+metrics,re.I)))
+    record("Decoder names "+repr(codecs[:10]))
+    return log
+
+
+def color(p):
+    return next((name for name,rgb in (("red",(228,48,50)),("green",(26,190,75)),("blue",(35,85,220)))
+                 if max(abs(x-y) for x,y in zip(p,rgb))<32),None)
+
+
+def stock_player(directory):
+    shell("logcat","-c")
+    subprocess.run(["bash", str(Path(__file__).with_name("video_probe.sh")),str(directory/"8.mp4")],
+                   check=True,timeout=100)
+    seen=set()
+    start=time.monotonic()
+    try:
+        while time.monotonic()-start<27:
+            screen=picture("reference")
+            pixels=[color(screen.getpixel((x,y))) for x in range(150,950,50) for y in range(940,1381,55)]
+            for name in ("red","green","blue"):
+                if pixels.count(name)>.85*len(pixels) and name not in seen:
+                    seen.add(name)
+                    screen.save(OUT/("reference-"+name+".png"))
+                    record(f"Reference VideoView rendered {name} in {time.monotonic()-start:.1f}s")
+            if len(seen)==3:break
+            time.sleep(.25)
+        record("Reference VideoView count "+str(len(seen)))
+        decoder_details()
+    finally:
+        shell("am","force-stop","test.inhouse.videoprobe")
+        shell("input","keyevent","3")
+        time.sleep(2)
+
+
 def exercise(port, password, directory):
     assert os.getenv('GITHUB_ACTIONS') == 'true' and os.getenv('ANDROID_SERIAL') == 'emulator-5554'
     assert os.getenv('GITHUB_REF') == 'refs/heads/qa/photos-takeout-video'
     assert shell('getprop', 'ro.kernel.qemu') == '1' and re.fullmatch(r'\d+', port)
+    stock_player(directory)
     files=[Image.open(directory/(str(i)+".jpg")).convert('RGB') for i in range(8)]
     assert all(f.size==(418,418) for f in files)
     adb('reverse', 'tcp:2283', 'tcp:' + port)
@@ -241,9 +280,6 @@ def exercise(port, password, directory):
         record("Spanish gallery controls found="+str(done))
         time.sleep(3)
         assert done, "Spanish controls were not localized"
-        def color(p):
-            return next((name for name,rgb in (("red",(228,48,50)),("green",(26,190,75)),("blue",(35,85,220)))
-                         if max(abs(x-y) for x,y in zip(p,rgb))<32),None)
         def video_tile(tag):
             second=grid(tag,files)
             for _ in range(12):
@@ -280,28 +316,14 @@ def exercise(port, password, directory):
                     snapshots.add(step)
                     screen.save(OUT/(f"stage-{step}.png"))
                     record(f"Playback {elapsed:.1f}s, sample colours {[screen.getpixel((228,y)) for y in (660,1030,1450,1890)]}")
-                if elapsed>8 and len(seen)<=1 and not prompted:
+                if elapsed>10 and len(seen)<=1 and not prompted:
                     prompted=True
-                    nodes=dump()
-                    describe(nodes)
-                    for node in nodes:
-                        if label(node) in ("reproducir","play","reproducir vídeo","play video","got it","entendido"):
-                            tap(node)
-                            record("Tapped video play button or dismissed immersive notice")
-                            break
-                    else:
-                        shell("input","tap","265","1242")
-                        time.sleep(.65)
-                        nodes=dump()
-                        describe(nodes)
-                        for node in nodes:
-                            if label(node) in ("reproducir","play","reproducir vídeo","play video"):
-                                tap(node)
-                                record("Tapped video play button")
-                                break
+                    shell("input","tap","265","1242")
+                    time.sleep(.65)
+                    picture("controls")
                 time.sleep(.18)
+            log=decoder_details()
             if len(seen)!=3:
-                log=shell("logcat","-d","-t","4500")
                 record("Decoder events "+str({key:log.lower().count(key.lower()) for key in
                     ("MediaCodec","avc.decoder","ExoPlayer","CodecException","MediaPlayer","ACodec","Playback error","SurfaceView","BufferQueue","Frame available","RenderingBuffer","AndroidRuntime","E/flutter","IllegalStateException","SwiftShader","Skipped","FATAL EXCEPTION")}))
                 record("Player error types "+repr(sorted(set(re.findall(r"[a-zA-Z0-9]+(?:Exception|Error)(?=:|\\s)",log)))[:16]))
