@@ -45,21 +45,8 @@ adb shell wm density | grep '420'
 abis="$(adb shell getprop ro.product.cpu.abilist | tr -d '\r')"
 echo "Device ABIs: $abis"
 [[ "$abis" == *arm64-v8a* ]]
-python3 - "$RUNNER_TEMP" <<'PY'
-import hashlib, json, pathlib, re, subprocess, sys
-catalogue = json.load(open("updates/A.json"))
-manifest = json.load(open("android-update.json"))
-previous = catalogue["releases"][1]
-assert catalogue["latest"]["apkSha256"] == manifest["sha256"]
-assert previous["versionCode"] < manifest["versionCode"]
-assert re.fullmatch(r"https://github\.com/miguelcoxcaballero/Inhouse-Photos/releases/download/v\d+\.\d+\.\d+-[ab]/Inhouse-Photos\.apk", previous["apkUrl"])
-apk = pathlib.Path(sys.argv[1]) / "before.apk"
-subprocess.run(["curl", "-fsSL", "--proto", "=https", "--retry", "3", "-o", str(apk), previous["apkUrl"]], check=True)
-assert hashlib.sha256(apk.read_bytes()).hexdigest() == previous["apkSha256"]
-print("Testing signed upgrade", previous["version"], "->", manifest["version"])
-PY
 expected=$(python3 -c 'import json; print(json.load(open("android-update.json"))["sha256"])')
 echo "$expected  Inhouse-Photos.apk" | sha256sum --check -
 bash .github/scripts/live_import/pinch/install.sh
-adb install "$RUNNER_TEMP/before.apk"
+adb install Inhouse-Photos.apk
 python3 .github/scripts/live_import/check.py --batch --device

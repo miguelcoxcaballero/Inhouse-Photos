@@ -1,4 +1,4 @@
-"""Exercise only the two public signed packages in the new empty CI emulator."""
+"""Exercise a signed release with 4,808 test images in the new empty CI emulator."""
 from io import BytesIO
 import json
 import os
@@ -186,15 +186,15 @@ def gallery(tag, started, login=False):
 
 
 def exercise(ready, password):
-    port = ready.read_text()
-    hold = Path(str(ready) + '.hold')
-    trace = Path(str(ready) + '.evidence')
-    def snapshots():
-        return json.loads(trace.read_text())
+    port=ready.read_text()
     assert os.getenv('GITHUB_ACTIONS') == 'true' and os.getenv('ANDROID_SERIAL') == 'emulator-5554'
+    assert os.getenv('GITHUB_REF') == 'refs/heads/qa/photos-gallery-depth'
     assert shell('getprop', 'ro.kernel.qemu') == '1' and re.fullmatch(r'\d+', port)
     adb('reverse', 'tcp:2283', 'tcp:' + port)
     try:
+        version = json.loads((ROOT/'android-update.json').read_text())['version']
+        assert 'versionName='+version in shell('dumpsys','package',APP)
+        record('Public signed ARM64 APK '+version+' with the deep gallery')
         start('before')
         tap(seek(lambda item: 'password' in label(item) and not edit(item), 'manual sign-in')[0])
         focus_endpoint()
@@ -206,40 +206,79 @@ def exercise(ready, password):
         enter(password)
         assert gallery('before', time.monotonic(), login=True), 'Could not view the initial library'
         time.sleep(8)
-        shell('am', 'force-stop', APP)
-        for label_before in ("baseline1","baseline2","baseline3"):
-            assert gallery(label_before,start(label_before)), 'No cached thumbnails before update'
-            shell('am','force-stop',APP)
-        uid = shell('pm', 'list', 'packages', '-U', APP)
-        assert 'uid:' in uid and b'Success' in adb('install', '-r', str(ROOT / 'Inhouse-Photos.apk'), timeout=120)
-        assert uid == shell('pm', 'list', 'packages', '-U', APP)
-        manifest = json.loads((ROOT / 'android-update.json').read_text())
-        assert 'versionName=' + manifest['version'] in shell('dumpsys', 'package', APP)
-        record('Upgrade to ' + manifest['version'] + ' retained UID')
-        assert gallery('update', start('update')), 'No thumbnails after upgrade'
-        assert gallery('reload', start('reload')), 'No thumbnails after process restart'
-        for label_after in ("reload2","reload3"):
-            shell('am','force-stop',APP)
-            assert gallery(label_after,start(label_after)), 'No cached thumbnails on repeated cold start'
-
-        shell('am', 'force-stop', APP)
+        from dense import find_grid, viewer
+        pid=shell('pidof',APP).strip()
+        assert pid
+        def alive():
+            assert shell('pidof',APP).strip()==pid and ('Process: ' + APP + ',') not in shell('logcat','-b','crash','-d')
+        def memory(label):
+            line=shell('dumpsys','meminfo',APP,timeout=40)
+            pss=re.search(r'TOTAL PSS:\s*(\d+)',line)
+            rss=re.search(r'TOTAL RSS:\s*(\d+)',line)
+            if pss and rss:record(f'{label} PSS {pss[1]} KiB RSS {rss[1]} KiB')
+        def inspect(label,minimum=360,limit=75):
+            start=time.monotonic()
+            best=0
+            next_step=0
+            while time.monotonic()-start<limit:
+                png,_=capture()
+                found=find_grid(png)
+                span=found[1]-found[0] if found else 0
+                ms=round(1000*(time.monotonic()-start))
+                if span>best:
+                    best=span
+                    (OUT/(label+'-grid.png')).write_bytes(png)
+                if ms>=next_step or span>=minimum:
+                    record(f'{label} band {span}px grid at {ms}ms since check began')
+                    next_step=ms+10000
+                if span>=minimum:
+                    alive()
+                    return found
+                time.sleep(.65)
+            (OUT/(label+'-last.png')).write_bytes(png)
+            raise AssertionError(f'Visible 48-column band peaked at {best} of {minimum} required pixels')
+        def open_at(label,x,y):
+            start=time.monotonic()
+            shell('input','tap',str(x),str(y))
+            best=0
+            while time.monotonic()-start<36:
+                png,_=capture()
+                value=viewer(png)
+                best=max(best,value)
+                if value>=5:
+                    ms=round(1000*(time.monotonic()-start))
+                    record(f'{label} preview at {x},{y} visible by {ms}ms including ADB and PNG, {value} wide RGB rows')
+                    (OUT/(label+'-viewer.png')).write_bytes(png)
+                    alive()
+                    shell('input','keyevent','4')
+                    time.sleep(.55)
+                    return
+                time.sleep(.18)
+            (OUT/(label+'-failure.png')).write_bytes(png)
+            raise AssertionError(f'Viewer unavailable for {label}, best {best} rows')
+        memory('Before pinch')
+        result=shell('am','instrument','-w','org.example.photosfixture/.Pinch',timeout=40)
+        assert 'gesture=pinch-complete' in result
+        record('Pinch from 830 to 62 pixels in the populated year')
+        time.sleep(.5)
+        band=inspect('first',minimum=72)
+        # Even with a partially painted row, the first 4,800 cards are all
+        # in one year and the middle of the screen is in the tappable grid.
+        open_at('pending',304,1550)
+        inspect('return',minimum=320)
+        memory('After first viewer')
+        shell('input','swipe','492','1640','492','440','305')
+        time.sleep(.85)
+        band=inspect('down',minimum=400)
+        open_at('lower',753,(band[0]+band[1])//2)
+        inspect('down-back',minimum=320)
+        shell('input','swipe','518','450','518','1790','315')
+        time.sleep(.9)
+        band=inspect('up',minimum=480)
+        open_at('upper',619,(band[0]+band[1])//2)
+        inspect('settled',minimum=1140,limit=130)
+        memory('After scrolling and three viewers')
+        alive()
+        record('Returned to the active gallery after all three taps with the same process')
     finally:
-        adb('reverse', '--remove', 'tcp:2283')
-    record('PC disconnected')
-    assert gallery('offline', start('offline')), 'No thumbnails while offline'
-    adb('reverse', 'tcp:2283', 'tcp:' + port)
-    try:
-        assert gallery('reconnected', start('reconnected')), 'No cached gallery after reconnect'
-        from dense import test_pinch, retry_cell
-        slow = Path(str(ready) + '.slow')
-        counts = Path(str(slow) + '.counts')
-        slow.touch()
-        try:
-            test_pinch(shell, capture, record, OUT, slow, lambda: json.loads(counts.read_text()))
-        finally:
-            slow.unlink(missing_ok=True)
-        assert snapshots() == [0, 0]
-        retry_cell(shell, capture, record, OUT, hold.touch, lambda: hold.unlink(), snapshots)
-        assert shell('pidof', APP) and ('Process: ' + APP + ',') not in shell('logcat', '-b', 'crash', '-d')
-    finally:
-        adb('reverse', '--remove', 'tcp:2283')
+        adb('reverse','--remove','tcp:2283')

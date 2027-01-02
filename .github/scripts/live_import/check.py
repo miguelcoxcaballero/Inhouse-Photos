@@ -205,6 +205,8 @@ def main():
             expected = re.findall(r"^TAKEOUT_DIGEST ([0-9A-F]{64})$", result.stdout, re.MULTILINE)
             verify_sidecars(compose, directory, environment, expected, 211 if batch else 1)
             if options.device:
+                from depth import populate
+                populate(directory,compose,environment,match[1])
                 from device import exercise
                 ready = directory / "stats-port.txt"
                 with subprocess.Popen(["node", str(HERE / "metrics.cjs"), match[1], str(ready)],
