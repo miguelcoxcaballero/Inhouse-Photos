@@ -1,7 +1,7 @@
 import { Column, ForeignKeyColumn, Index, Table } from '@immich/sql-tools';
-import { AssetTable } from 'src/schema/tables/asset.table';
-import { UserTable } from 'src/schema/tables/user.table';
-import { UPLOAD_RECEIPT_CHECKSUM_CONSTRAINT } from 'src/utils/database';
+import { AssetTable } from 'src/schema/tables/asset.table.js';
+import { UserTable } from 'src/schema/tables/user.table.js';
+import { UPLOAD_RECEIPT_CHECKSUM_CONSTRAINT } from 'src/utils/database.js';
 
 @Table('asset_upload_receipt')
 @Index({ name: UPLOAD_RECEIPT_CHECKSUM_CONSTRAINT, columns: ['ownerId', 'checksum'], unique: true })

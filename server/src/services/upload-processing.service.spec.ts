@@ -1,8 +1,8 @@
-import { JobName, JobStatus, QueueName } from 'src/enum';
-import { UploadProcessingService } from 'src/services/upload-processing.service';
-import { newTestService, ServiceMocks } from 'test/utils';
+import { JobName, JobStatus, QueueName } from 'src/enum.js';
+import { UploadProcessingService } from 'src/services/upload-processing.service.js';
+import { ServiceMocks, newTestService } from 'test/utils.js';
 
-const emptyCounts = { active: 0, waiting: 0, paused: 0, delayed: 0, completed: 0, failed: 0 };
+const emptyCounts = { active: 0, waiting: 0, delayed: 0, completed: 0, failed: 0 };
 
 describe(UploadProcessingService.name, () => {
   let sut: UploadProcessingService;
@@ -10,6 +10,7 @@ describe(UploadProcessingService.name, () => {
 
   beforeEach(() => {
     ({ sut, mocks } = newTestService(UploadProcessingService));
+    mocks.job.isPaused.mockResolvedValue(false);
     mocks.job.getJobCounts.mockResolvedValue(emptyCounts);
     mocks.cron.create.mockImplementation(() => {});
     mocks.cron.update.mockImplementation(() => {});
@@ -44,8 +45,25 @@ describe(UploadProcessingService.name, () => {
     expect(mocks.asset.advanceUploadProcessing).not.toHaveBeenCalled();
   });
 
-  it('counts active, paused and delayed work against the bounded Redis window', async () => {
-    mocks.job.getJobCounts.mockResolvedValue({ ...emptyCounts, active: 4, paused: 80, delayed: 10, waiting: 3 });
+  it('keeps durable work in PostgreSQL until the queue is resumed', async () => {
+    mocks.job.isPaused.mockResolvedValue(true);
+    mocks.asset.getPendingUploadProcessing.mockResolvedValue([]);
+
+    await sut.recover();
+
+    expect(mocks.job.getJobCounts).not.toHaveBeenCalled();
+    expect(mocks.asset.getPendingUploadProcessing).not.toHaveBeenCalled();
+    expect(mocks.job.queueAll).not.toHaveBeenCalled();
+    expect(mocks.asset.deferUploadProcessing).not.toHaveBeenCalled();
+
+    mocks.job.isPaused.mockResolvedValue(false);
+    await sut.recover();
+
+    expect(mocks.asset.getPendingUploadProcessing).toHaveBeenCalledWith(JobName.AssetExtractMetadata, 100);
+  });
+
+  it('counts active, waiting and delayed work against the bounded Redis window', async () => {
+    mocks.job.getJobCounts.mockResolvedValue({ ...emptyCounts, active: 4, delayed: 10, waiting: 83 });
 
     await sut.recover();
 

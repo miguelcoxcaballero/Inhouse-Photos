@@ -27,7 +27,11 @@
     <div class="mt-5 flex flex-col gap-2">
       {@render link('https://fotos.miguelcoxcaballero.com/descargas/', mdiInformationOutline, $t('documentation'))}
       {@render link('https://github.com/miguelcoxcaballero/Inhouse-Photos', mdiGithub, $t('source'))}
-      {@render link('https://github.com/miguelcoxcaballero/Inhouse-Photos/issues', mdiBugOutline, $t('bugs_and_feature_requests'))}
+      {@render link(
+        'https://github.com/miguelcoxcaballero/Inhouse-Photos/issues',
+        mdiBugOutline,
+        $t('bugs_and_feature_requests'),
+      )}
     </div>
   </ModalBody>
 </Modal>

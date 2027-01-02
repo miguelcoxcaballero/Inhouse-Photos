@@ -1,22 +1,22 @@
 <script lang="ts">
-  import { page } from '$app/state';
-  import BottomInfo from '$lib/components/shared-components/side-bar/BottomInfo.svelte';
-  import RecentAlbums from '$lib/components/shared-components/side-bar/RecentAlbums.svelte';
-  import Sidebar from '$lib/components/sidebar/Sidebar.svelte';
-  import { authManager } from '$lib/managers/auth-manager.svelte';
-  import { featureFlagsManager } from '$lib/managers/feature-flags-manager.svelte';
-  import { Route } from '$lib/route';
-  import { recentAlbumsDropdown } from '$lib/stores/preferences.store';
+  import BottomInfo from '#lib/components/shared-components/side-bar/BottomInfo.svelte';
+  import RecentAlbums from '#lib/components/shared-components/side-bar/RecentAlbums.svelte';
+  import Sidebar from '#lib/components/sidebar/Sidebar.svelte';
+  import { authManager } from '#lib/managers/auth-manager.svelte.ts';
+  import { createPreloadedQuery } from '#lib/queries/client.ts';
+  import { getUserConfigQuery } from '#lib/queries/config-user.query.ts';
+  import { Route } from '#lib/route.ts';
+  import { recentAlbumsDropdown } from '#lib/stores/preferences.store.ts';
   import { Icon, NavbarItem } from '@immich/ui';
   import {
-    mdiChevronDown,
-    mdiChevronUp,
     mdiAccount,
     mdiAccountMultiple,
     mdiAccountMultipleOutline,
     mdiAccountOutline,
     mdiArchiveArrowDown,
     mdiArchiveArrowDownOutline,
+    mdiChevronDown,
+    mdiChevronUp,
     mdiFolderOutline,
     mdiHeart,
     mdiHeartOutline,
@@ -38,7 +38,10 @@
   } from '@mdi/js';
   import { t } from 'svelte-i18n';
   import { fly } from 'svelte/transition';
+  import { page } from '$app/state';
 
+  const query = createPreloadedQuery(getUserConfigQuery);
+  const config = $derived(query.data);
   let manual = $state<boolean | undefined>();
   const secondary = [
     Route.map(),
@@ -58,9 +61,7 @@
 <Sidebar ariaLabel={$t('primary')}>
   <NavbarItem title={$t('photos')} href={Route.photos()} icon={mdiImageMultipleOutline} activeIcon={mdiImageMultiple} />
 
-  {#if featureFlagsManager.value.search}
-    <NavbarItem title={$t('explore')} href={Route.explore()} icon={mdiMagnify} />
-  {/if}
+  <NavbarItem title={$t('explore')} href={Route.explore()} icon={mdiMagnify} />
 
   <NavbarItem title={$t('favorites')} href={Route.favorites()} icon={mdiHeartOutline} activeIcon={mdiHeart} />
 
@@ -95,7 +96,7 @@
     <span>{$t(expanded ? 'inhouse_less' : 'inhouse_more')}</span>
   </button>
   <div id="other-collections" hidden={!expanded}>
-    {#if featureFlagsManager.value.map}
+    {#if config.map.enabled}
       <NavbarItem title={$t('map')} href={Route.map()} icon={mdiMapOutline} activeIcon={mdiMap} />
     {/if}
 
@@ -134,7 +135,7 @@
 
     <NavbarItem title={$t('locked_folder')} href={Route.locked()} icon={mdiLockOutline} activeIcon={mdiLock} />
 
-    {#if featureFlagsManager.value.trash}
+    {#if config.trash.enabled}
       <NavbarItem title={$t('trash')} href={Route.trash()} icon={mdiTrashCanOutline} activeIcon={mdiTrashCan} />
     {/if}
   </div>

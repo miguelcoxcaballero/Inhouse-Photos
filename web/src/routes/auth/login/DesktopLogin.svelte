@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Route } from '$lib/route';
+  import { Route } from '#lib/route.ts';
   import { onMount } from 'svelte';
   import { t } from 'svelte-i18n';
 

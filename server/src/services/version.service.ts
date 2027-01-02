@@ -1,11 +1,11 @@
 import { Injectable } from '@nestjs/common';
-import semver, { SemVer } from 'semver';
-import { serverVersion } from 'src/constants';
-import { OnEvent, OnJob } from 'src/decorators';
-import { ServerVersionResponseDto } from 'src/dtos/server.dto';
-import { DatabaseLock, ImmichWorker, JobName, JobStatus, QueueName } from 'src/enum';
-import { ArgOf } from 'src/repositories/event.repository';
-import { BaseService } from 'src/services/base.service';
+import { SemVer, lt } from 'semver';
+import { serverVersion } from 'src/constants.js';
+import { OnEvent, OnJob } from 'src/decorators.js';
+import { ServerVersionResponseDto } from 'src/dtos/server.dto.js';
+import { DatabaseLock, ImmichWorker, JobName, JobStatus, QueueName } from 'src/enum.js';
+import type { ArgOf } from 'src/repositories/event.repository.js';
+import { BaseService } from 'src/services/base.service.js';
 
 @Injectable()
 export class VersionService extends BaseService {
@@ -20,16 +20,15 @@ export class VersionService extends BaseService {
         return;
       }
 
-      if (previous.version !== current) {
-        const previousVersion = new SemVer(previous.version);
+      if (previous.version === current) {
+        return;
+      }
 
-        this.logger.log(`Adding ${current} to upgrade history`);
-        await this.versionRepository.create({ version: current });
+      this.logger.log(`Adding ${current} to upgrade history`);
+      await this.versionRepository.create({ version: current });
 
-        const isNeedsNewMemories = semver.lt(previousVersion, '1.129.0');
-        if (isNeedsNewMemories) {
-          await this.jobRepository.queue({ name: JobName.MemoryGenerate });
-        }
+      if (lt(new SemVer(previous.version), '1.129.0')) {
+        await this.jobRepository.queue({ name: JobName.MemoryGenerate });
       }
     });
   }
@@ -44,16 +43,17 @@ export class VersionService extends BaseService {
 
   // Keep the job handler so version-check jobs left in the queue by earlier builds are safely consumed.
   @OnJob({ name: JobName.VersionCheck, queue: QueueName.BackgroundTask })
-  async handleVersionCheck(): Promise<JobStatus> {
-    return JobStatus.Skipped;
+  handleVersionCheck(): Promise<JobStatus> {
+    return Promise.resolve(JobStatus.Skipped);
   }
 
   @OnEvent({ name: 'WebsocketConnect' })
-  async onWebsocketConnection({ userId }: ArgOf<'WebsocketConnect'>) {
+  onWebsocketConnection({ userId }: ArgOf<'WebsocketConnect'>): Promise<void> {
     this.websocketRepository.clientSend(
       'on_server_version',
       userId,
       ServerVersionResponseDto.fromSemVer(serverVersion),
     );
+    return Promise.resolve();
   }
 }

@@ -1,11 +1,11 @@
 import { Injectable } from '@nestjs/common';
-import { OnEvent } from 'src/decorators';
-import { ImmichWorker, JobName, JobStatus, QueueName } from 'src/enum';
-import { ArgOf, ArgsOf } from 'src/repositories/event.repository';
-import { UploadProcessingJob } from 'src/schema/tables/asset-upload-processing.table';
-import { BaseService } from 'src/services/base.service';
-import { JobItem } from 'src/types';
-import { handlePromiseError } from 'src/utils/misc';
+import { OnEvent } from 'src/decorators.js';
+import { ImmichWorker, JobName, JobStatus, QueueName } from 'src/enum.js';
+import type { ArgOf, ArgsOf } from 'src/repositories/event.repository.js';
+import type { UploadProcessingJob } from 'src/schema/tables/asset-upload-processing.table.js';
+import { BaseService } from 'src/services/base.service.js';
+import type { JobItem } from 'src/types.js';
+import { handlePromiseError } from 'src/utils/misc.js';
 
 const RECOVERY_CRON = 'durable-upload-processing';
 const REDIS_WINDOW = 100;
@@ -108,8 +108,12 @@ export class UploadProcessingService extends BaseService {
 
   private async recoverPending() {
     for (const { jobName, queue } of stages) {
+      // Stage work stays in PostgreSQL while the operator has paused a queue.
+      if (await this.jobRepository.isPaused(queue)) {
+        continue;
+      }
       const counts = await this.jobRepository.getJobCounts(queue);
-      const pending = counts.active + counts.waiting + counts.paused + counts.delayed;
+      const pending = counts.active + counts.waiting + counts.delayed;
       const slots = Math.max(0, REDIS_WINDOW - pending);
       if (slots === 0) {
         continue;
