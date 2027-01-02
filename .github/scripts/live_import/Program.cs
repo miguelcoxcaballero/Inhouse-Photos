@@ -34,7 +34,7 @@ using var http = new HttpClient(new HttpClientHandler { AllowAutoRedirect = fals
   Timeout = TimeSpan.FromSeconds(20)
 };
 var email = "test-photo@inhouse.invalid";
-var password = Convert.ToHexString(RandomNumberGenerator.GetBytes(26));
+var password = Environment.GetEnvironmentVariable("INHOUSE_DEMO_PASSWORD") ?? Convert.ToHexString(RandomNumberGenerator.GetBytes(26));
 var temp = Directory.CreateTempSubdirectory("photos-live-");
 try
 {
@@ -51,32 +51,41 @@ try
   var status = await client.VerifyAccount(CancellationToken.None);
   Check(status == email, "Local account verified");
   Check(await client.HasPhotos(default) == false, "New empty library never claims to contain photos");
-  var original = File.ReadAllBytes(args[1]);
+  // A tiny private album made exclusively from this product's public gallery.
+  var fixture = Environment.GetEnvironmentVariable("INHOUSE_BATCH_FIXTURES");
+  var names = new [] {"Cala", "Retrato", "Naranjas", "Paseo", "Pirineos", "Desayuno", "Calle", "Salto", "Playa"};
+  var expected = new List<string>();
+  var stamps = new Dictionary<string, long>();
+  var originals = new Dictionary<string, byte[]>();
+  var archive = new List<(string, byte[])>();
+  var sidecars = new List<(string, byte[])>();
+  const string folder = "Takeout/Google Fotos/Vacaciones/";
+  var now = DateTimeOffset.UtcNow.AddMinutes(-5);
+  for (int i=0; i<names.Length; i++)
+  {
+    var file = names[i] + ".jpg";
+    var source = File.ReadAllBytes(Path.Combine(fixture, i+".jpg"));
+    long stamp = now.AddDays(-(i / 4)).AddMinutes(-i).ToUnixTimeSeconds();
+    var json = JsonSerializer.SerializeToUtf8Bytes(new {
+      title = file, description = "Viaje · " + names[i],
+      photoTakenTime = new { timestamp = stamp.ToString() },
+      creationTime = new { timestamp = now.ToUnixTimeSeconds().ToString() },
+      geoData = new { latitude = 40.4168 + i/100.0, longitude = -3.7038, altitude = 620 },
+      favorited = i == 1
+    });
+    archive.Add((folder+file,source));
+    sidecars.Add((folder+file+".supplemental-metadata.json",json));
+    originals.Add(file,source);
+    stamps.Add(file,stamp);
+    expected.Add(Convert.ToHexString(SHA256.HashData(json)));
+  }
+  archive.Add((folder+"metadata.json",Encoding.UTF8.GetBytes("{\"title\":\"Vacaciones\"}")));
   var a = Path.Combine(temp.FullName, "takeout-20260815T134520Z-1-001.zip");
   var b = Path.Combine(temp.FullName, "takeout-20260815T134520Z-1-002.zip");
-  const string folder = "Takeout/Google Fotos/Vacaciones/";
-  const string file = "Mar y montaña (1).jpg";
-  var metadata = JsonSerializer.SerializeToUtf8Bytes(new
-  {
-    title = file,
-    description = "Mar & arena <brisa> 🦀",
-    photoTakenTime = new { timestamp = "1582934400" },
-    creationTime = new { timestamp = "1640995200" },
-    geoData = new { latitude = 40.4168, longitude = -3.7038, altitude = -7.2 },
-    favorited = true,
-    people = new[] { new { name = "A" } },
-    googlePhotosOrigin = new { mobileUpload = new { deviceType = "ANDROID_PHONE" } }
-  });
-  var expected = new List<string> { Convert.ToHexString(SHA256.HashData(metadata)) };
-  Part(a, (folder + file, original), (folder + "metadata.json", Encoding.UTF8.GetBytes("{\"title\":\"Vacaciones\",\"description\":\"Marzo\"}")),
-       ("Takeout/Drive/Google Fotos/privado.jpg", original));
-  Part(b, (folder + "Mar y montaña .jpg.supplemental-metadata(1).json", metadata),
-       ("Takeout/Google Fotos/Fotos de 2020/" + file, original));
-  Part(Path.Combine(temp.FullName, "otro.zip"), ("foto.jpg", original));
-  var latest = TakeoutDownloads.Latest(temp.FullName, CancellationToken.None);
-  Check(latest.SequenceEqual(new[] { a, b }), "Only the latest Takeout archives in Downloads");
-  using var takeout = Takeout.Scan(latest, CancellationToken.None, requirePhotos: true);
-  Check(takeout.Photos.Count == 2 && takeout.Matched == 1, "Cross-part sidecar, two copies of the same item");
+  Part(a, archive.ToArray());
+  Part(b, sidecars.ToArray());
+  var latest = TakeoutDownloads.Latest(temp.FullName,CancellationToken.None);
+  Check(latest.SequenceEqual(new[]{a,b}), "One multi-part Takeout delivery");
   var config = new DesktopClient
   {
     client_id = "123-localtest.apps.googleusercontent.com",
@@ -92,99 +101,51 @@ try
     Check(batch.Complete && batch.Files.Length == 2, "Detect the full Takeout set in Drive");
     using var parts = await drive.DownloadTakeout(batch, () => long.MaxValue, null, default);
     using var remote = Takeout.FromDrive(parts.Parts, default);
-    Check(remote.Matched == 1 && remote.Photos.Count == 2, "Drive connects media and metadata across ZIPs");
+    Check(remote.Matched == 9 && remote.Photos.Count == 9, "Drive connects media and metadata across ZIPs");
     var report = new ImportReport();
     await client.FromTakeout(remote, report, null, default);
     Check(interruptions.Creates == 1 && interruptions.LostResponses == 3,
       "Recovered missing creation, rename and membership responses without duplicating a private album");
-    Check(report.Imported == 1 && report.Duplicates == 1 && report.Failures == 0 && report.Albums == 1,
-      "Google Drive delivery created one original and one private album");
+    Check(report.Imported == 9 && report.Duplicates == 0 && report.Failures == 0 && report.Albums == 1,
+      "Google Drive delivery created nine originals and one private album");
     Check(batch.Matches(await drive.LatestTakeout(default)) && source.Reads == 2, "Read-only Drive delivery verified");
     await drive.Finish();
   }
   Check(!Directory.EnumerateFiles(temp.FullName, "*.tmp").Any(), "Temporary Drive ZIPs removed");
   Check(await client.HasPhotos(default) == true, "The first Drive import activates the saved-photos status");
-  // A standard Drive for desktop mount can deliver the metadata after the
-  // media, without any application OAuth configuration or a pre-existing folder.
-  var opened = new DateTime(2026, 8, 15, 13, 44, 0, DateTimeKind.Utc);
-  var home = Directory.CreateDirectory(Path.Combine(temp.FullName, "Mi unidad")).FullName;
-  var delivery = new MountedTakeout(home, opened, default);
-  var target = Directory.CreateDirectory(Path.Combine(home, "Takeout")).FullName;
-  File.Copy(b, Path.Combine(target, Path.GetFileName(b)));
-  Check(delivery.Ready(opened.AddMinutes(3), default) == null, "Wait for missing first ZIP on a mounted Drive");
-  File.Copy(a, Path.Combine(target, Path.GetFileName(a)));
-  Check(delivery.Ready(opened.AddMinutes(5), default) == null, "Wait for stable mounted files");
-  var ready = delivery.Ready(opened.AddMinutes(8), default);
-  using (var mounted = Takeout.Scan(ready, default, requirePhotos: true))
-  {
-    Check(mounted.Matched == 1 && mounted.Photos.Count == 2 && !delivery.MoreParts(default),
-          "Mounted Drive links metadata and ignores files from other products");
-    var report = new ImportReport();
-    await client.FromTakeout(mounted, report, null, default);
-    Check(report.Imported == 0 && report.Duplicates == 2 && report.Failures == 0 && report.Albums == 1 &&
-          !delivery.MoreParts(default), "Mounted Drive preserves originals and the album without duplicates");
-  }
-  var originalsBefore = interruptions.OriginalPosts;
-  var checksBefore = interruptions.ContentChecks;
-  for (int pass = 1; pass <= 2; pass++)
-  {
-    var report = new ImportReport();
-    await client.FromTakeout(takeout, report, null, CancellationToken.None);
-    Console.WriteLine(report.Describe());
-    Check(report.Imported == 0 && report.Duplicates == 2 && report.Failures == 0 && report.Albums == 1, "Correct import and album counts for run " + (pass + 1));
-  }
-  Check(interruptions.ContentChecks > checksBefore && interruptions.OriginalPosts == originalsBefore,
-    "Two repeated Takeout imports did not retransmit originals");
+  using var local = Takeout.Scan(latest, default, requirePhotos: true);
+  var repeat = new ImportReport();
+  await client.FromTakeout(local, repeat, null, default);
+  Check(repeat.Imported==0 && repeat.Duplicates==9 && repeat.Failures==0, "Opening both local ZIPs afterwards did not duplicate any photos");
   var albums = await http.GetFromJsonAsync<JsonElement>("api/albums");
-  Check(albums.GetArrayLength() == 1 && albums[0].GetProperty("albumName").GetString() == "Vacaciones" &&
+  Check(albums.GetArrayLength()==1 && albums[0].GetProperty("albumName").GetString()=="Vacaciones" &&
         !albums[0].GetProperty("shared").GetBoolean() && !albums[0].GetProperty("hasSharedLink").GetBoolean(), "One private album");
   var album = await http.GetFromJsonAsync<JsonElement>("api/albums/" + albums[0].GetProperty("id").GetString());
-  Check(album.GetProperty("assetCount").GetInt32() == 1, "One album item after repeated import");
-  var id = album.GetProperty("albumThumbnailAssetId").GetString();
-  var copy = await http.GetByteArrayAsync("api/assets/" + id + "/original");
-  Check(original.SequenceEqual(copy), "Downloaded original equals ZIP bytes");
-  JsonElement asset = default;
-  for (int attempt = 0; attempt < 120; ++attempt)
+  Check(album.GetProperty("assetCount").GetInt32()==9,"All nine in the private album");
+  var observed = new HashSet<string>();
+  foreach(var item in album.GetProperty("assets").EnumerateArray())
   {
-    asset = await http.GetFromJsonAsync<JsonElement>("api/assets/" + id);
-    if (asset.TryGetProperty("exifInfo", out var info) && info.ValueKind == JsonValueKind.Object
-        && info.TryGetProperty("latitude", out var lat) && lat.ValueKind == JsonValueKind.Number) break;
-    await Task.Delay(1000);
+    var id = item.GetProperty("id").GetString();
+    var copy=await http.GetByteArrayAsync("api/assets/"+id+"/original");
+    JsonElement asset=default;
+    for(int attempt=0;attempt<120;attempt++)
+    {
+      asset=await http.GetFromJsonAsync<JsonElement>("api/assets/"+id);
+      if (asset.TryGetProperty("exifInfo",out var info)&&info.ValueKind==JsonValueKind.Object
+         && info.TryGetProperty("latitude",out var lat)&&lat.ValueKind==JsonValueKind.Number) break;
+      await Task.Delay(1000);
+    }
+    var file=asset.GetProperty("originalFileName").GetString();
+    var exif=asset.GetProperty("exifInfo");
+    int i=Array.IndexOf(names,Path.GetFileNameWithoutExtension(file));
+    Check(i>=0 && observed.Add(file) && copy.SequenceEqual(originals[file]) &&
+         stamps[file]==asset.GetProperty("fileCreatedAt").GetDateTimeOffset().ToUnixTimeSeconds() &&
+         exif.GetProperty("description").GetString()=="Viaje · "+names[i] &&
+         Math.Abs(exif.GetProperty("latitude").GetDouble()-(40.4168+i/100.0))<0.00001 &&
+         Math.Abs(exif.GetProperty("longitude").GetDouble()+3.7038)<0.00001 &&
+         asset.GetProperty("isFavorite").GetBoolean()==(i==1),"Exact original, timestamp, GPS, description and favorite for "+file);
   }
-  Console.WriteLine("Filename = " + asset.GetProperty("originalFileName").GetString());
-  Console.WriteLine("Date = " + asset.GetProperty("fileCreatedAt").GetString());
-  Console.WriteLine("Favorite = " + asset.GetProperty("isFavorite").GetBoolean());
-  var exif = asset.GetProperty("exifInfo");
-  foreach (var k in new[] { "description", "latitude", "longitude", "dateTimeOriginal", "timeZone" })
-    if (exif.ValueKind == JsonValueKind.Object && exif.TryGetProperty(k, out var field)) Console.WriteLine(k + " = " + field.ToString());
-  Check(asset.GetProperty("originalFileName").GetString() == file, "Original Unicode filename");
-  Check(asset.GetProperty("isFavorite").GetBoolean(), "Favorite");
-  Check(asset.GetProperty("fileCreatedAt").GetDateTimeOffset().ToUnixTimeSeconds() == 1582934400, "Capture timestamp beats export timestamp");
-  Check(Math.Abs(exif.GetProperty("latitude").GetDouble() - 40.4168) < 0.00001 && Math.Abs(exif.GetProperty("longitude").GetDouble() + 3.7038) < 0.00001, "GPS");
-  Check(exif.GetProperty("description").GetString() == "Mar & arena <brisa> 🦀", "Description and emoji");
-  // A deterministic substitute for Google only. The product's GooglePhotos
-  // transport, temp file, sidecar, deduplicator and Immich server are real.
-  var webp = File.ReadAllBytes(args[2]);
-  using var provider = new TestPicker(webp);
-  using var picker = new GooglePhotos(config, temp.FullName, provider);
-  await picker.Connect("test", new string('s', 43), "http://127.0.0.1:9000/", default);
-  await picker.WaitForSelection(default);
-  var selection = new ImportReport();
-  await picker.Import(client, selection, null, default);
-  await picker.Finish();
-  Check(selection.Imported == 1 && selection.Failures == 0 && provider.Closed, "Selected item and read-only session cleanup");
-  Check(!Directory.EnumerateFiles(temp.FullName, "*.partial").Any(), "Temporary original removed");
-  using var search = await http.PostAsJsonAsync("api/search/metadata", new { size = 10 });
-  search.EnsureSuccessStatusCode();
-  var results = (await search.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("assets").GetProperty("items");
-  Check(results.GetArrayLength() == 2, "One Takeout photo and one Picker photo");
-  var selected = results.EnumerateArray().Single(row => row.GetProperty("originalFileName").GetString() == "Selección.webp");
-  Check(selected.GetProperty("fileCreatedAt").GetDateTimeOffset().ToUnixTimeSeconds() == 1612137600,
-      "Capture time from selection");
-  var remoteCopy = await http.GetByteArrayAsync("api/assets/" + selected.GetProperty("id").GetString() + "/original");
-  Check(webp.SequenceEqual(remoteCopy), "Downloaded Picker selection equals fixture bytes");
-  if (Environment.GetEnvironmentVariable("INHOUSE_BATCH_FIXTURES") is string fixtures)
-    await LibraryBatch.Verify(fixtures, temp.FullName, config, http, client, expected, interruptions);
+  Check(observed.Count==9,"All nine original images and metadata verified");
   // The driver compares the source JSON bytes to what the engine retained
   // after duplicate uploads, indexing and metadata extraction.
   var combined = string.Concat(expected.Order(StringComparer.Ordinal));

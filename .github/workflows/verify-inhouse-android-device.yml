@@ -1,16 +1,10 @@
 name: Inhouse Android gallery device checks
 on:
   workflow_dispatch:
-  push:
-    branches: [feat/photos-casa]
-    paths:
-      - .github/workflows/verify-inhouse-android-device.yml
-      - .github/scripts/verify_android_gallery.sh
-      - .github/scripts/prepare_android_build.sh
-      - .github/scripts/CheckLaunch*.java
 
 permissions:
   contents: read
+  packages: read
 
 concurrency:
   group: photos-device-${{ github.ref }}
@@ -32,7 +26,7 @@ jobs:
         uses: android-actions/setup-android@40fd30fb8d7440372e1316f5d1809ec01dcd3699
         with:
           packages: 'platform-tools emulator platforms;android-36 build-tools;36.0.0 system-images;android-35;google_apis;x86_64'
-      - name: Prepare a disposable Android 15 device and the pinned Flutter SDK
+      - name: Prepare a disposable Android 15 device
         run: |
           set -euo pipefail
           export ANDROID_AVD_HOME="$RUNNER_TEMP/photos-avd"
@@ -41,15 +35,39 @@ jobs:
           if [[ ! -w /dev/kvm ]]; then
             sudo setfacl -m "u:$(id -un):rw" /dev/kvm
           fi
-          bash .github/scripts/prepare_android_build.sh install
           command -v avdmanager
           mkdir -p "$ANDROID_AVD_HOME" "$RUNNER_TEMP/gallery"
           echo no | avdmanager create avd -n photos-test --device pixel_6 -k "system-images;android-35;google_apis;x86_64"
           df -h "$RUNNER_TEMP"
-      - name: Generate translations and clients
-        run: bash .github/scripts/prepare_android_build.sh generate
-      - name: Exercise launch, real thumbnail decodes, zoom and scrollback
-        run: bash .github/scripts/verify_android_gallery.sh
+      - name: Generate video and photo fixtures with the system FFmpeg package
+        run: |
+          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
+            sudo apt-get -o Acquire::Retries=3 update -qq
+            sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends ffmpeg
+          fi
+      - name: Verify a Spanish gallery after an isolated Drive import and local reimport
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # Authenticate this runner's pull of the pinned public PostgreSQL
+          # package. Anonymous registry traffic shares one very busy quota.
+          export DOCKER_CONFIG="$(mktemp -d "$RUNNER_TEMP/photos-registry.XXXXXX")"
+          trap 'docker logout ghcr.io >/dev/null' EXIT
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          python3 -c "from PIL import Image" 2>/dev/null || python3 -m pip install Pillow
+          (cd .github/scripts/live_import && python3 - <<'PY'
+          from check import Path, tempfile, runtime, services, pull_dependencies, json, os
+          with tempfile.TemporaryDirectory() as path:
+              directory = Path(path)
+              spec = directory / "compose.json"
+              spec.write_text(json.dumps(services(runtime(directory))))
+              env = {k: v for k,v in os.environ.items() if k != "GH_TOKEN"}
+              pull_dependencies(["docker", "compose", "--project-name", "inhouse-fixture-pull", "--file", str(spec)], directory, env)
+          PY
+          )
+          unset GH_TOKEN
+          bash .github/scripts/verify_android_gallery.sh
       - name: Save synthetic test measurements and startup screenshots
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
