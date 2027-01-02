@@ -23,6 +23,13 @@ phone. The page supports expiry and cancellation. Manual address-and-password
 connection remains available under a secondary disclosure. New-server setup
 stores its already-verified admin session for this flow when possible.
 
+## Manager 3.1.119
+
+The [Google import](GOOGLE.md) keeps case-sensitive Takeout names and albums
+separate. A different capitalization can still match one unambiguous original
+in the same album. Conflicting metadata is skipped and reported. The change
+applies to new imports. It leaves files already stored on the PC untouched.
+
 ## Manager 3.1.118
 
 For a new Google [Takeout export](GOOGLE.md), Drive for desktop and the
