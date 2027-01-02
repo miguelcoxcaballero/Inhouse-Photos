@@ -2,15 +2,15 @@
   "adapters": {
     "3.2.4": {
       "commit": "db355f79d910bbfc6378117ed10868493c97b922",
-      "sha256": "1b1844738029d2476452c1cb9507f7526b65f331a1f531ca11e4b60f3ea42e15"
+      "sha256": "eb86d61be57166294368a905b77590706f3a5f7777840d73ca67519191412957"
     },
     "3.3.6": {
       "commit": "587f549f46f1cd1822a06e16dcccecef04ea4565",
-      "sha256": "6c49f1c70928c25f76c9bb34f11e274f8bde4f3e26eb18af3ca1137c825cc1dc"
+      "sha256": "c54eaef67c47112f33c568ccff858d86f25ebddc7d6f1666134a5c8327dc53cc"
     },
     "3.4.3": {
       "commit": "3cda48cf1587ab1d7bece6a52418bc78b4f98789",
-      "sha256": "5412e9d96a92a0a380f7c5e207267ec342161cc8903f4e3ed6eb16536fad770b"
+      "sha256": "267ce880fddc6c03f3bb48bbcce7103a11ef8d5f0e47fd358648f033a58fe17e"
     }
   },
   "base": {
@@ -25,7 +25,7 @@
     },
     {
       "path": "windows-server-update.json",
-      "sha256": "c7133ba5682bc34be3b2c19c60cb2bfe432f2d79a10b7cd40c7031dd52d4e698"
+      "sha256": "bfd000ca95626e4a01af8c7d8e42b3bbf189a0bd7fcdb5ee6411ee7f153ba702"
     },
     {
       "path": "ios-update.json",
@@ -806,7 +806,7 @@
     {
       "mode": "100644",
       "path": "downloads/public-site/download-catalogue.js",
-      "sha256": "0ea25c21dacdfe59ff5edb082ab42207d70a9e76c3ee8daa97dae666355a5984"
+      "sha256": "c244af0af45c66b072b395a56d4f1982ef582fa30d56da798d3c623011fcb53b"
     },
     {
       "mode": "100644",
@@ -816,7 +816,7 @@
     {
       "mode": "100644",
       "path": "downloads/public-site/index.html",
-      "sha256": "27c2226e8e7f84caae49e3256b84ea296cb25b4da11afc33c4c71e97cdc7ed1f"
+      "sha256": "427f6f8a7b73e6e6046eeefae792f97715326f32488c12bffaf59dc2e8027d32"
     },
     {
       "mode": "100644",
@@ -851,7 +851,7 @@
     {
       "mode": "100644",
       "path": "downloads/public-site/servidor/index.html",
-      "sha256": "c2c5731e8d2db0f9f04de72bbae89a7170194f7f799b0db48939b95bc4c5c966"
+      "sha256": "bcbe9dc4e22e2fbbce489f065cc729ed9317f9933b50e499002e469a4bd7968d"
     },
     {
       "mode": "100644",
@@ -2256,7 +2256,7 @@
     {
       "mode": "100644",
       "path": "portal/download-catalogue.js",
-      "sha256": "0ea25c21dacdfe59ff5edb082ab42207d70a9e76c3ee8daa97dae666355a5984"
+      "sha256": "c244af0af45c66b072b395a56d4f1982ef582fa30d56da798d3c623011fcb53b"
     },
     {
       "mode": "100644",
@@ -2271,7 +2271,7 @@
     {
       "mode": "100644",
       "path": "portal/index.html",
-      "sha256": "27c2226e8e7f84caae49e3256b84ea296cb25b4da11afc33c4c71e97cdc7ed1f"
+      "sha256": "427f6f8a7b73e6e6046eeefae792f97715326f32488c12bffaf59dc2e8027d32"
     },
     {
       "mode": "100644",
@@ -2306,7 +2306,7 @@
     {
       "mode": "100644",
       "path": "portal/servidor/index.html",
-      "sha256": "c2c5731e8d2db0f9f04de72bbae89a7170194f7f799b0db48939b95bc4c5c966"
+      "sha256": "bcbe9dc4e22e2fbbce489f065cc729ed9317f9933b50e499002e469a4bd7968d"
     },
     {
       "mode": "100644",
@@ -2670,7 +2670,7 @@
     {
       "count": 265,
       "path": "patches/mobile.patch",
-      "sha256": "497d7154dcd18d90a56e0f38a58f584b65cfd3ed4667f14e9b48579636268efd"
+      "sha256": "e73d2698951a2b632a8ba25855c6b8b01d5907b135ad4b7619703fd046c3da14"
     },
     {
       "count": 71,
@@ -2710,7 +2710,7 @@
     "web/src/routes/admin/system-settings/NewVersionCheckSettings.svelte",
     "web/static/feature-panel.png"
   ],
-  "source": "b8841f71a37d789b10ba87c8b3f0edf4bc8e61d5",
-  "tree": "7d08fca42fd744843a5fd0bb78241316f026a126",
-  "version": "1.3.0"
+  "source": "88f00fcc69d260f391997f38e83cc17734cd7ab0",
+  "tree": "a3d50dee59a41b6857f5d8239a8c9c88e4722ab5",
+  "version": "1.3.1"
 }

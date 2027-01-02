@@ -28105,7 +28105,7 @@ index 2d07042bc0953302eb6688db595c89968df126d0..fd9e992e7a1d0783a619f42a1e0b106f
        ));
        createdTimelineServices.add(timelineService);
 diff --git a/mobile/test/services/foreground_upload.service_test.dart b/mobile/test/services/foreground_upload.service_test.dart
-index 8471034ba5d4ddabdbd03ed1f544de8c51711d06..228ea2ba7f0f1a18905c7bac993e73a1310d3b3c 100644
+index 8471034ba5d4ddabdbd03ed1f544de8c51711d06..b4ac9a347070f542b68158b69062e4800208bab6 100644
 --- a/mobile/test/services/foreground_upload.service_test.dart
 +++ b/mobile/test/services/foreground_upload.service_test.dart
 @@ -5,13 +5,19 @@ import 'package:drift/native.dart';
@@ -28172,7 +28172,7 @@ index 8471034ba5d4ddabdbd03ed1f544de8c51711d06..228ea2ba7f0f1a18905c7bac993e73a1
        ),
      ).thenAnswer((invocation) async {
        captured.add(invocation.namedArguments[#originalFileName] as String);
-@@ -99,7 +114,126 @@ void main() {
+@@ -99,7 +114,131 @@ void main() {
      return captured;
    }
  
@@ -28223,6 +28223,7 @@ index 8471034ba5d4ddabdbd03ed1f544de8c51711d06..228ea2ba7f0f1a18905c7bac993e73a1
 +      await notifier.startForegroundBackup('owner').timeout(const Duration(seconds: 5));
 +      expect(captured, hasLength(assets.length));
 +      expect(captured.every((fields) => fields['storageSaver'] == 'true'), isTrue);
++      expect(captured.map((fields) => fields['deviceAssetId']), unorderedEquals(assets.map((asset) => asset.id)));
 +      expect(notifier.state.backupCount, assets.length);
 +      expect(notifier.state.remainderCount, 0);
 +      expect(notifier.state.uploadItems, hasLength(128));
@@ -28236,6 +28237,9 @@ index 8471034ba5d4ddabdbd03ed1f544de8c51711d06..228ea2ba7f0f1a18905c7bac993e73a1
 +        ),
 +      ).called(assets.length);
 +
++      // Preparation is concurrent. The mock assigns remote-200 to the last
++      // request, which may have started from any of the candidate photos.
++      final lastUploadedId = captured.last['deviceAssetId']!;
 +      // The receipt remains complete while late processing events are still
 +      // reflected for recent uploads after the backup pass has returned.
 +      EventStream.shared.emit(
@@ -28247,8 +28251,9 @@ index 8471034ba5d4ddabdbd03ed1f544de8c51711d06..228ea2ba7f0f1a18905c7bac993e73a1
 +        ),
 +      );
 +      await Future<void>.delayed(Duration.zero);
-+      expect(notifier.state.uploadItems['photo-199']?.preparationProgress, 0.5);
-+      expect(notifier.state.uploadItems['photo-199']?.progress, 1);
++      final progressing = notifier.state.uploadItems.entries.where((item) => item.value.preparationProgress == 0.5);
++      expect(progressing.map((item) => item.key), [lastUploadedId]);
++      expect(notifier.state.uploadItems[lastUploadedId]?.progress, 1);
 +      expect(notifier.state.backupCount, assets.length);
 +
 +      // Encoding failure keeps the acknowledged original backed up. It is a
@@ -28257,7 +28262,7 @@ index 8471034ba5d4ddabdbd03ed1f544de8c51711d06..228ea2ba7f0f1a18905c7bac993e73a1
 +        const ServerCompressionProgressEvent(assetId: 'remote-200', progress: 1, state: 'failed', originalBytes: 1024),
 +      );
 +      await Future<void>.delayed(Duration.zero);
-+      final storedItem = notifier.state.uploadItems['photo-199'];
++      final storedItem = notifier.state.uploadItems[lastUploadedId];
 +      expect(storedItem?.compressionState, 'failed');
 +      expect(storedItem?.progress, 1);
 +      expect(storedItem?.isFailed, isNot(true));
@@ -28299,7 +28304,7 @@ index 8471034ba5d4ddabdbd03ed1f544de8c51711d06..228ea2ba7f0f1a18905c7bac993e73a1
      test('should upload the motion part hidden and keep the still image visible', () async {
        final asset = LocalAssetStub.image1;
        final mockEntity = MockAssetEntity();
-@@ -122,6 +256,8 @@ void main() {
+@@ -122,6 +261,8 @@ void main() {
        expect(captured[0].containsKey('livePhotoVideoId'), isFalse);
        expect(captured[1].containsKey('visibility'), isFalse);
        expect(captured[1]['livePhotoVideoId'], equals('remote-1'));
@@ -28308,7 +28313,7 @@ index 8471034ba5d4ddabdbd03ed1f544de8c51711d06..228ea2ba7f0f1a18905c7bac993e73a1
      });
  
      test('should not set visibility for a regular photo', () async {
-@@ -141,6 +277,80 @@ void main() {
+@@ -141,6 +282,80 @@ void main() {
  
        expect(captured, hasLength(1));
        expect(captured[0].containsKey('visibility'), isFalse);
