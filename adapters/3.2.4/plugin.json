@@ -7,7 +7,7 @@
   "catalogue": [
     {
       "path": "android-update.json",
-      "sha256": "fa32db05a214f8ef843cfabcbfc9db303924aa46d747bb9a19ddb0f9c3ffa92b"
+      "sha256": "cc76aecb6d5b0a077feaf3f38e36ccf99a0a17d3199f760ca49830cb80e9739b"
     },
     {
       "path": "windows-server-update.json",
@@ -31,7 +31,7 @@
     "services": 24,
     "translations": 70,
     "web": 68,
-    "windows": 132
+    "windows": 133
   },
   "files": [
     {
@@ -112,7 +112,7 @@
     {
       "mode": "100644",
       "path": "desktop/GOOGLE.md",
-      "sha256": "ba5ebd0659b35b85f7f6c386492e7f9ee052028e9f6958e2fe1be234dbd61caa"
+      "sha256": "b72be53d9c80c48e0687e358c67bbdad5aee580219f28f1f01ac4d95d37be3f0"
     },
     {
       "mode": "100644",
@@ -157,7 +157,7 @@
     {
       "mode": "100644",
       "path": "desktop/ManagedServer.cs",
-      "sha256": "cead1418a228eee44ae62573f33717d514a3a7025cff564f47261ccfc182d20d"
+      "sha256": "f17bfb2181867178aef053694cfea0063cd3c6797dd1c1b453e6b2289e88e6e0"
     },
     {
       "mode": "100644",
@@ -222,7 +222,7 @@
     {
       "mode": "100644",
       "path": "desktop/README.md",
-      "sha256": "1b3d5db58b317c09682df66cb67ecdbc0fb27fa6ae434c3260df57294071c46e"
+      "sha256": "6f2256f7b412611a50743293c9b38dfac294d0a31eba757cfa1f44f2b197f5ee"
     },
     {
       "mode": "100644",
@@ -361,6 +361,11 @@
     },
     {
       "mode": "100644",
+      "path": "desktop/RELEASE-3.1.119.md",
+      "sha256": "a11b825e21ae4231e08f4a987ab145a2f78e53ad72f5272f63436669e2f00b36"
+    },
+    {
+      "mode": "100644",
       "path": "desktop/RELEASE-3.1.96.md",
       "sha256": "ae287c2a86ee539c180092e90d74e8200645eeb1876d984b64ebc2801bf729a6"
     },
@@ -492,7 +497,7 @@
     {
       "mode": "100644",
       "path": "desktop/ServerApp.cs",
-      "sha256": "a2d6ff82a5f6717be84a720f9e118457f92b7a69b8ffee8545a7108633b3a32e"
+      "sha256": "859dbda18f89bc651b80f1c2a9e77aa3d3a96af9efb4fce04cbbce9d9ca225c1"
     },
     {
       "mode": "100644",
@@ -517,7 +522,7 @@
     {
       "mode": "100644",
       "path": "desktop/Takeout.cs",
-      "sha256": "85fc298c3e449b4dbefc3bccbf123ba5762c811e96b2a82a9b3502a79231805a"
+      "sha256": "3ad664386a0cf4cc28b44ac542e31afa73230d188c41060d8294d047afcf6a6b"
     },
     {
       "mode": "100644",
@@ -687,7 +692,7 @@
     {
       "mode": "100644",
       "path": "desktop/tests/PhotoImports/TakeoutChecks.cs",
-      "sha256": "6526c998198cbc0a7ff7c7173d571eb0aa0ca4cfc67c2a877e8ace05440f1970"
+      "sha256": "a72c22c9263828bc9d1e064bfc819b8cb1c537cd4154bfe3b1c1a579537e9ef0"
     },
     {
       "mode": "100644",
@@ -702,7 +707,7 @@
     {
       "mode": "100644",
       "path": "desktop/verify-windows-release.ps1",
-      "sha256": "3e68e450bdf262d435a653bbf52ca0089943be6fa775f01d6473f9669dececbd"
+      "sha256": "49662f460d66a9b82b37fdbc172fb2f6de90b2be358f459ed43bbfa89a6647fd"
     },
     {
       "mode": "100644",
@@ -787,7 +792,7 @@
     {
       "mode": "100644",
       "path": "downloads/public-site/download-catalogue.js",
-      "sha256": "3a66f04a04f589f3623b748a8c12dc6f8b07926a34d9207cf67eccc73e6e62b6"
+      "sha256": "0ea25c21dacdfe59ff5edb082ab42207d70a9e76c3ee8daa97dae666355a5984"
     },
     {
       "mode": "100644",
@@ -797,7 +802,7 @@
     {
       "mode": "100644",
       "path": "downloads/public-site/index.html",
-      "sha256": "7ca179f881c9ec85d844d365fb9791ff6e3a9a6cde14538f445c194baba521a6"
+      "sha256": "27c2226e8e7f84caae49e3256b84ea296cb25b4da11afc33c4c71e97cdc7ed1f"
     },
     {
       "mode": "100644",
@@ -857,7 +862,7 @@
     {
       "mode": "100644",
       "path": "downloads/public-site/vincular.html",
-      "sha256": "6bb25c16daeb6900b90684193dd2b4350722f5df649c775ffb5001151bf468b2"
+      "sha256": "59b79a0f1749269fe69a1c658850f5f803b73f83b874448549043685216d0d74"
     },
     {
       "mode": "100644",
@@ -2222,7 +2227,7 @@
     {
       "mode": "100644",
       "path": "portal/download-catalogue.js",
-      "sha256": "3a66f04a04f589f3623b748a8c12dc6f8b07926a34d9207cf67eccc73e6e62b6"
+      "sha256": "0ea25c21dacdfe59ff5edb082ab42207d70a9e76c3ee8daa97dae666355a5984"
     },
     {
       "mode": "100644",
@@ -2237,7 +2242,7 @@
     {
       "mode": "100644",
       "path": "portal/index.html",
-      "sha256": "7ca179f881c9ec85d844d365fb9791ff6e3a9a6cde14538f445c194baba521a6"
+      "sha256": "27c2226e8e7f84caae49e3256b84ea296cb25b4da11afc33c4c71e97cdc7ed1f"
     },
     {
       "mode": "100644",
@@ -2297,7 +2302,7 @@
     {
       "mode": "100644",
       "path": "portal/vincular.html",
-      "sha256": "6bb25c16daeb6900b90684193dd2b4350722f5df649c775ffb5001151bf468b2"
+      "sha256": "59b79a0f1749269fe69a1c658850f5f803b73f83b874448549043685216d0d74"
     },
     {
       "mode": "100644",
@@ -2646,7 +2651,7 @@
     {
       "count": 249,
       "path": "patches/mobile.patch",
-      "sha256": "0f6a98c7b0e907aa9f4ef05b2bffc8cb41746bec65b6d047c4bb1bc8fd87e38a"
+      "sha256": "0ed3ee5e94c42890bfb3669bf50a9b5895d130fbdd379e3f263697178368cbcf"
     },
     {
       "count": 72,
@@ -2752,6 +2757,7 @@
     "files/desktop/RELEASE-3.1.116.md",
     "files/desktop/RELEASE-3.1.117.md",
     "files/desktop/RELEASE-3.1.118.md",
+    "files/desktop/RELEASE-3.1.119.md",
     "files/desktop/RELEASE-3.1.96.md",
     "files/desktop/RELEASE-3.1.97.md",
     "files/desktop/RELEASE-3.1.98.md",
@@ -3163,7 +3169,7 @@
     "catalogue/ios-update.json",
     "catalogue/windows-server-update.json"
   ],
-  "source": "e3ef53aae1a4e685b3eb8f052f0814ac2e91e830",
-  "tree": "1c3e149b00423bf61646cd735cb12f7cf700a3fc",
-  "version": "1.2.0"
+  "source": "313a1c96c32c75fd4b0ae4397d4a7e94a3d08ef7",
+  "tree": "9005dbfdd7b0446647c85e913061636652da2e42",
+  "version": "1.3.0"
 }

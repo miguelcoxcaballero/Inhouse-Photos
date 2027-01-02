@@ -23,22 +23,31 @@ python3 photos.py assemble ../fotos-local --cache ../clon-immich --offline
 
 ## Montar Inhouse con otra versión de Immich
 
-La versión predeterminada es Immich 3.1.0, la base de las aplicaciones distribuidas. Para probar Immich 3.2.4 o 3.3.6, elige uno de estos comandos en la carpeta del ZIP.
+Las descargas usan Immich 3.1.0. Elige un comando para montar otra versión comprobada en una carpeta nueva.
 
 ```sh
-python3 photos.py assemble ../fotos-324 --core 3.2.4
+python3 photos.py assemble ../fotos-343 --core 3.4.3
 python3 photos.py assemble ../fotos-336 --core 3.3.6
+python3 photos.py assemble ../fotos-324 --core 3.2.4
 ```
 
-El comando verifica la adaptación elegida y los archivos comunes. Para compilar el móvil en Linux usa JDK 21, Bash, curl, patch y sha256sum. Instala Flutter 3.47.2 para 3.3.6 o Flutter 3.47.1 para 3.2.4. En este ejemplo cambia `fotos-336` por `fotos-324` si elegiste 3.2.4.
+El comando verifica los archivos comunes y la adaptación elegida. Para compilar el móvil en Linux, usa JDK 21, Bash, curl, patch y sha256sum.
+
+| Immich | Flutter | Herramientas adicionales |
+| --- | --- | --- |
+| 3.4.3 | 3.47.2 | rustup, compilador de C y enlazador |
+| 3.3.6 | 3.47.2 | |
+| 3.2.4 | 3.47.1 | |
+
+Este ejemplo usa 3.4.3. Para otra versión, cambia el nombre de la carpeta.
 
 ```sh
 preparar="$PWD/prepare-mobile.sh"
-(cd ../fotos-336 && bash "$preparar")
-(cd ../fotos-336/mobile && dart analyze --fatal-infos && flutter test --no-pub)
+(cd ../fotos-343 && bash "$preparar")
+(cd ../fotos-343/mobile && dart analyze --fatal-infos && flutter test --no-pub)
 ```
 
-Este paso obtiene el generador de OpenAPI, comprueba su huella y crea los clientes y esquemas necesarios. El montaje por sí solo no abre bases de datos, sustituye programas instalados ni cambia los canales.
+El script obtiene el generador de OpenAPI, comprueba su huella y crea los clientes y esquemas necesarios. Para 3.4.3 instala Rust 1.99.1 con rustup, lo fija para el módulo nativo y compila ese módulo. Se necesita conexión para la primera descarga de las herramientas. El montaje de las fuentes mantiene intactas las bibliotecas, los programas instalados y los canales.
 
 ## Probar otra versión de Immich
 

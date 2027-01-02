@@ -21,7 +21,7 @@ using System.Windows.Markup;
 using System.Windows.Threading;
 
 [assembly: System.Reflection.AssemblyTitle("Inhouse Photos Server")]
-[assembly: System.Reflection.AssemblyVersion("3.1.118.0")]
+[assembly: System.Reflection.AssemblyVersion("3.1.119.0")]
 
 namespace InhousePhotos {
   public sealed class Preferences {
@@ -539,9 +539,9 @@ namespace InhousePhotos {
           if(!sampleImport.Favorite||sampleImport.Position?.latitude!=-41||
              !Encoding.UTF8.GetString(sampleImport.Sidecar()).Contains("1969-12-31T23:59:59Z"))return 61;
           var checkedAt=DateTime.UtcNow;
-          var reminder=new PostponedUpdate{Version="3.1.117",UntilUtc=checkedAt.AddDays(14).Ticks};
-          if(!reminder.Suppresses("3.1.117",checkedAt)||reminder.Suppresses("3.1.118",checkedAt)||
-             reminder.Suppresses("3.1.117",checkedAt.AddDays(14)))return 62;
+          var reminder=new PostponedUpdate{Version="3.1.118",UntilUtc=checkedAt.AddDays(14).Ticks};
+          if(!reminder.Suppresses("3.1.118",checkedAt)||reminder.Suppresses("3.1.119",checkedAt)||
+             reminder.Suppresses("3.1.118",checkedAt.AddDays(14)))return 62;
           if(RuntimeUpdates.SelfTest()!=0)return 59;
           if(SystemUpdates.SelfTest()!=0)return 60;
           var phoneTest=PrivatePhone.SelfTest();if(phoneTest!=0)return phoneTest;

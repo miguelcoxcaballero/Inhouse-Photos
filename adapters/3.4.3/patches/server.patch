@@ -1,0 +1,3070 @@
+diff --git a/server/Dockerfile b/server/Dockerfile
+index 8133e83cf70752e6598d862c92c722abff7385b8..b6c9f4b2c19c3d827c1100e7a2250c184a6cabf8 100644
+--- a/server/Dockerfile
++++ b/server/Dockerfile
+@@ -90,6 +90,7 @@ FROM ghcr.io/immich-app/base-server-prod:202610291416@sha256:6211bec52cbccc19076
+ 
+ WORKDIR /usr/src/app
+ ENV NODE_ENV=production \
++  UV_THREADPOOL_SIZE=16 \
+   NVIDIA_DRIVER_CAPABILITIES=all \
+   NVIDIA_VISIBLE_DEVICES=all
+ 
+diff --git a/server/bin/start.sh b/server/bin/start.sh
+index 97d515fbb1a8b55e9ed82a78e232e18dc7c06b98..58ddc88529fed70fc1614670689e2d0183ee99fe 100755
+--- a/server/bin/start.sh
++++ b/server/bin/start.sh
+@@ -43,7 +43,7 @@ read_file_and_export "REDIS_PASSWORD_FILE" "REDIS_PASSWORD"
+ 
+ if CPU_CORES="${CPU_CORES:=$(get-cpus.sh 2>/dev/null)}"; then
+   log_message "Detected CPU Cores: $CPU_CORES"
+-  if [ "$CPU_CORES" -gt 4 ]; then
++  if [ "$CPU_CORES" -gt 4 ] && [ -z "${UV_THREADPOOL_SIZE:-}" ]; then
+     export UV_THREADPOOL_SIZE=$CPU_CORES
+   fi
+ else
+diff --git a/server/src/commands/list-users.command.ts b/server/src/commands/list-users.command.ts
+index 98c8bf1632569e58f317e45066387aed8edd324a..236811bcf6321049bc73e6e2cc268f0fb67d8984 100644
+--- a/server/src/commands/list-users.command.ts
++++ b/server/src/commands/list-users.command.ts
+@@ -3,7 +3,7 @@ import { CliService } from 'src/services/cli.service.js';
+ 
+ @Command({
+   name: 'list-users',
+-  description: 'List Immich users',
++  description: 'List Inhouse Photos users',
+ })
+ export class ListUsersCommand extends CommandRunner {
+   constructor(private service: CliService) {
+diff --git a/server/src/commands/version.command.ts b/server/src/commands/version.command.ts
+index feeef18d87e5c7b5acccf02c5a0421c1251f76a4..059a798a382e53287fa4d8e8405c7d1b07c20b0c 100644
+--- a/server/src/commands/version.command.ts
++++ b/server/src/commands/version.command.ts
+@@ -3,7 +3,7 @@ import { VersionService } from 'src/services/version.service.js';
+ 
+ @Command({
+   name: 'version',
+-  description: 'Print Immich version',
++  description: 'Print Inhouse Photos version',
+ })
+ export class VersionCommand extends CommandRunner {
+   constructor(private service: VersionService) {
+diff --git a/server/src/constants.ts b/server/src/constants.ts
+index a0b19d75414fc2f1382d5ae95c500b3fd82a0467..378f1bc94993abbab9f864ba101af6012651a19d 100644
+--- a/server/src/constants.ts
++++ b/server/src/constants.ts
+@@ -11,7 +11,7 @@ import {
+   VideoCodec,
+ } from 'src/enum.js';
+ 
+-export const IMMICH_SERVER_START = 'Immich Server is listening';
++export const IMMICH_SERVER_START = 'Inhouse Photos Server is listening';
+ 
+ export const ErrorMessages = {
+   InconsistentMediaLocation:
+@@ -148,8 +148,8 @@ export const ORIENTATION_TO_SHARP_ROTATION: Record<ExifOrientation, SharpRotatio
+ export const endpointTags: Record<ApiTag, string> = {
+   [ApiTag.Activities]: 'An activity is a like or a comment made by a user on an asset or album.',
+   [ApiTag.Albums]: 'An album is a collection of assets that can be shared with other users or via shared links.',
+-  [ApiTag.ApiKeys]: 'An api key can be used to programmatically access the Immich API.',
+-  [ApiTag.Assets]: 'An asset is an image or video that has been uploaded to Immich.',
++  [ApiTag.ApiKeys]: 'An api key can be used to programmatically access the Inhouse Photos API.',
++  [ApiTag.Assets]: 'An asset is an image or video that has been uploaded to Inhouse Photos.',
+   [ApiTag.AssetFiles]: 'An asset file is a file associated with an asset, including edited versions, thumbnails, etc.',
+   [ApiTag.Authentication]: 'Endpoints related to user authentication, including OAuth.',
+   [ApiTag.AuthenticationAdmin]: 'Administrative endpoints related to authentication.',
+@@ -158,7 +158,7 @@ export const endpointTags: Record<ApiTag, string> = {
+   [ApiTag.ConfigUser]: 'The system configuration properties that are visible to logged in users.',
+   [ApiTag.ConfigAdmin]: 'Endpoints to view and modify the full system configuration.',
+   [ApiTag.ConfigPublic]: 'The system configuration properties that are visible to everyone.',
+-  [ApiTag.DatabaseBackups]: 'Manage backups of the Immich database.',
++  [ApiTag.DatabaseBackups]: 'Manage backups of the Inhouse Photos database.',
+   [ApiTag.Deprecated]: 'Deprecated endpoints that are planned for removal in the next major release.',
+   [ApiTag.Download]: 'Endpoints for downloading assets or collections of assets.',
+   [ApiTag.Duplicates]: 'Endpoints for managing and identifying duplicate assets.',
+@@ -169,13 +169,14 @@ export const endpointTags: Record<ApiTag, string> = {
+     'Queues and background jobs are used for processing tasks asynchronously. Queues can be paused and resumed as needed.',
+   [ApiTag.Libraries]:
+     'An external library is made up of input file paths or expressions that are scanned for asset files. Discovered files are automatically imported. Assets much be unique within a library, but can be duplicated across libraries. Each user has a default upload library, and can have one or more external libraries.',
+-  [ApiTag.Maintenance]: 'Maintenance mode allows you to put Immich in a read-only state to perform various operations.',
++  [ApiTag.Maintenance]:
++    'Maintenance mode allows you to put Inhouse Photos in a read-only state to perform various operations.',
+   [ApiTag.Map]:
+     'Map endpoints include supplemental functionality related to geolocation, such as reverse geocoding and retrieving map markers for assets with geolocation data.',
+   [ApiTag.Memories]:
+     'A memory is a specialized collection of assets with dedicated viewing implementations in the web and mobile clients. A memory includes fields related to visibility and are automatically generated per user via a background job.',
+   [ApiTag.Notifications]:
+-    'A notification is a specialized message sent to users to inform them of important events. Currently, these notifications are only shown in the Immich web application.',
++    'A notification is a specialized message sent to users to inform them of important events. Currently, these notifications are only shown in the Inhouse Photos web application.',
+   [ApiTag.NotificationsAdmin]: 'Notification administrative endpoints.',
+   [ApiTag.Partners]: 'A partner is a link with another user that allows sharing of assets between two users.',
+   [ApiTag.Passkeys]: 'A passkey is a WebAuthn credential that can be used to login without a password.',
+diff --git a/server/src/controllers/database-backup.controller.ts b/server/src/controllers/database-backup.controller.ts
+index 83aba5502b6e47bc2a86de26733ff1ab5e15181b..d0d881022071e84df56475c145b0f8664d3246e4 100644
+--- a/server/src/controllers/database-backup.controller.ts
++++ b/server/src/controllers/database-backup.controller.ts
+@@ -68,7 +68,7 @@ export class DatabaseBackupController {
+   @Post('start-restore')
+   @Endpoint({
+     summary: 'Start database backup restore flow',
+-    description: 'Put Immich into maintenance mode to restore a backup (Immich must not be configured)',
++    description: 'Put Inhouse Photos into maintenance mode to restore a backup (the server must not be configured)',
+     history: new HistoryBuilder().added('v2.5.0').alpha('v2.5.0'),
+   })
+   @Authenticated({ public: true, setup: true })
+diff --git a/server/src/controllers/index.spec.ts b/server/src/controllers/index.spec.ts
+index 2817fa825c74d235dbc6196c23a83735f3134809..5b7f018d498e18e4b59683b3df8e221d75d16775 100644
+--- a/server/src/controllers/index.spec.ts
++++ b/server/src/controllers/index.spec.ts
+@@ -31,6 +31,11 @@ const ADMIN_ROUTES = new Set([
+   'GET system-metadata/reverse-geocoding-state',
+   'GET system-metadata/version-check-state',
+   'PATCH libraries/:id',
++  'POST auth/pairing/browser/start',
++  'POST auth/pairing/cancel',
++  'POST auth/pairing/pc-confirm',
++  'POST auth/pairing/start',
++  'POST auth/pairing/status',
+   'POST jobs',
+   'POST libraries',
+   'POST libraries/:id/scan',
+@@ -108,6 +113,24 @@ describe('controllers', () => {
+     expect(new Set(reachableByNonAdmins)).toEqual(UNAUTHENTICATED_ADMIN_ROUTES);
+   });
+ 
++  it('limits pre-session pairing calls to the browser and phone handshake', () => {
++    const preSession = routes.filter(({ path, auth }) => path.startsWith('auth/pairing/') && auth?.public);
++    expect(new Set(preSession.map(({ id }) => id))).toEqual(
++      new Set([
++        'POST auth/pairing/browser/claim',
++        'POST auth/pairing/browser/confirm',
++        'POST auth/pairing/browser/finish',
++        'POST auth/pairing/claim',
++        'POST auth/pairing/phone-confirm',
++        'POST auth/pairing/phone-status',
++        'POST auth/pairing/redeem',
++      ]),
++    );
++    expect(
++      routes.filter(({ path }) => path.startsWith('auth/pairing/')).every(({ auth }) => auth?.admin || auth?.public),
++    ).toBe(true);
++  });
++
+   it('should declare authentication on every route', () => {
+     const undeclared = routes.filter((route) => route.auth === undefined).map((route) => route.label);
+ 
+diff --git a/server/src/controllers/index.ts b/server/src/controllers/index.ts
+index b34848026d43e084626a8b516b1f0b5e118e010e..6dc264e1b8b163fd80ef9e37530ad7fb436e4d73 100644
+--- a/server/src/controllers/index.ts
++++ b/server/src/controllers/index.ts
+@@ -24,6 +24,7 @@ import { MemoryController } from 'src/controllers/memory.controller.js';
+ import { NotificationAdminController } from 'src/controllers/notification-admin.controller.js';
+ import { NotificationController } from 'src/controllers/notification.controller.js';
+ import { OAuthController } from 'src/controllers/oauth.controller.js';
++import { PairingController } from 'src/controllers/pairing.controller.js';
+ import { PartnerController } from 'src/controllers/partner.controller.js';
+ import { PasskeyController } from 'src/controllers/passkey.controller.js';
+ import { PersonController } from 'src/controllers/person.controller.js';
+@@ -74,6 +75,7 @@ export const controllers = [
+   NotificationAdminController,
+   OAuthController,
+   PartnerController,
++  PairingController,
+   PasskeyController,
+   PersonController,
+   PluginController,
+diff --git a/server/src/controllers/maintenance.controller.ts b/server/src/controllers/maintenance.controller.ts
+index 9715f396de3452d3907504ca0b14d35fe9a8d724..503bc45a0c0434a4c18b943d44fa08094d07d7ec 100644
+--- a/server/src/controllers/maintenance.controller.ts
++++ b/server/src/controllers/maintenance.controller.ts
+@@ -57,7 +57,7 @@ export class MaintenanceController {
+   @Post()
+   @Endpoint({
+     summary: 'Set maintenance mode',
+-    description: 'Put Immich into or take it out of maintenance mode',
++    description: 'Put Inhouse Photos into or take it out of maintenance mode',
+     history: new HistoryBuilder().added('v2.3.0').alpha('v2.3.0'),
+   })
+   @Authenticated({ permission: Permission.Maintenance, admin: true })
+diff --git a/server/src/controllers/server.controller.ts b/server/src/controllers/server.controller.ts
+index 2a07a47523d056c884c40218e297f46a18aabfa3..15bc8eb17fc48faac4d1e79ed5e25c7526e26cf6 100644
+--- a/server/src/controllers/server.controller.ts
++++ b/server/src/controllers/server.controller.ts
+@@ -130,7 +130,7 @@ export class ServerController {
+   @Authenticated({ permission: Permission.ServerStatistics, admin: true })
+   @Endpoint({
+     summary: 'Get statistics',
+-    description: 'Retrieve statistics about the entire Immich instance such as asset counts.',
++    description: 'Retrieve statistics about the entire Inhouse Photos instance such as asset counts.',
+     history: new HistoryBuilder().added('v1').beta('v1').stable('v2'),
+   })
+   getServerStatistics(): Promise<ServerStatsResponseDto> {
+diff --git a/server/src/cores/storage.core.ts b/server/src/cores/storage.core.ts
+index 405e56416a9a090489a20f7b7968062962c9dab2..15e290f0c2c44ed945c85f260bb4585e1d80df6a 100644
+--- a/server/src/cores/storage.core.ts
++++ b/server/src/cores/storage.core.ts
+@@ -264,7 +264,9 @@ export class StorageCore {
+         try {
+           await this.storageRepository.unlink(move.oldPath);
+         } catch (error: any) {
+-          this.logger.warn(`Unable to delete old file, it will now no longer be tracked by Immich: ${error.message}`);
++          this.logger.warn(
++            `Unable to delete old file, it will now no longer be tracked by Inhouse Photos: ${error.message}`,
++          );
+         }
+       }
+     }
+diff --git a/server/src/dtos/asset-media.dto.ts b/server/src/dtos/asset-media.dto.ts
+index d8289e70a0aa2207cc57fc707be14e7f3715be8f..d0bc00238c2445ef015bf811b07f99c652e872cd 100644
+--- a/server/src/dtos/asset-media.dto.ts
++++ b/server/src/dtos/asset-media.dto.ts
+@@ -53,6 +53,7 @@ const AssetMediaBaseSchema = z.object({
+ 
+ const AssetMediaCreateSchema = AssetMediaBaseSchema.extend({
+   isFavorite: stringToBool.optional().describe('Mark as favorite'),
++  storageSaver: stringToBool.optional().describe('Compress this new upload on the server'),
+   visibility: AssetVisibilitySchema.optional(),
+   livePhotoVideoId: z.uuidv4().optional().describe('Live photo video ID'),
+   metadata: JsonParsed.pipe(z.array(AssetMetadataUpsertItemSchema)).optional().describe('Asset metadata items'),
+diff --git a/server/src/dtos/asset-response.dto.ts b/server/src/dtos/asset-response.dto.ts
+index defb2749ed47f0d65d7d25aa91df5ebcbb6b5d60..d07280fcb258faa2928700ed9136cfe89c8ad018 100644
+--- a/server/src/dtos/asset-response.dto.ts
++++ b/server/src/dtos/asset-response.dto.ts
+@@ -64,7 +64,7 @@ export const AssetResponseSchema = SanitizedAssetResponseSchema.extend(
+     createdAt: z
+       .string()
+       .meta({ format: 'date-time' })
+-      .describe('The UTC timestamp when the asset was originally uploaded to Immich.'),
++      .describe('The UTC timestamp when the asset was originally uploaded to Inhouse Photos.'),
+     ownerId: z.uuidv4().describe('Owner user ID'),
+     owner: UserResponseSchema.optional(),
+     libraryId: z
+diff --git a/server/src/dtos/config.dto.ts b/server/src/dtos/config.dto.ts
+index 8854d30d4f84c1f2e0753ac53d23ff9603b16129..9284d706c71d4899f192a08aa48b365f6c5cfed7 100644
+--- a/server/src/dtos/config.dto.ts
++++ b/server/src/dtos/config.dto.ts
+@@ -761,7 +761,7 @@ export const defaults = Object.freeze<SystemConfig>({
+     },
+   },
+   newVersionCheck: {
+-    enabled: true,
++    enabled: false,
+     channel: ReleaseChannel.Stable,
+   },
+   nightlyTasks: {
+diff --git a/server/src/dtos/queue-legacy.dto.ts b/server/src/dtos/queue-legacy.dto.ts
+index d6d05e95c385bb2a94421971e0461e28f0cef5af..3a6f8b2c8f89436b585bb53cbc6ae93f1cb9a897 100644
+--- a/server/src/dtos/queue-legacy.dto.ts
++++ b/server/src/dtos/queue-legacy.dto.ts
+@@ -38,6 +38,8 @@ const QueuesResponseLegacySchema = z
+     [QueueName.Workflow]: QueueResponseLegacySchema,
+     [QueueName.Editor]: QueueResponseLegacySchema,
+     [QueueName.IntegrityCheck]: QueueResponseLegacySchema,
++    [QueueName.StorageSaverCompression]: QueueResponseLegacySchema,
++    [QueueName.StorageSaverVideoCompression]: QueueResponseLegacySchema,
+   })
+   .meta({ id: 'QueuesResponseLegacyDto' });
+ 
+diff --git a/server/src/dtos/sync.dto.ts b/server/src/dtos/sync.dto.ts
+index 117bfef6d2a5ba1635e6d50572cd502155844ce5..967f703690b721670b4b4ccd72fd1070deba5da4 100644
+--- a/server/src/dtos/sync.dto.ts
++++ b/server/src/dtos/sync.dto.ts
+@@ -70,7 +70,7 @@ const SyncAssetV1Schema = z
+     checksum: z.string().describe('Checksum'),
+     fileCreatedAt: isoDatetimeToDate.nullable().describe('File created at'),
+     fileModifiedAt: isoDatetimeToDate.nullable().describe('File modified at'),
+-    createdAt: isoDatetimeToDate.nullable().describe('Uploaded to Immich at'),
++    createdAt: isoDatetimeToDate.nullable().describe('Uploaded to Inhouse Photos at'),
+     localDateTime: isoDatetimeToDate.nullable().describe('Local date time'),
+     duration: z.string().nullable().describe('Duration'),
+     type: AssetTypeSchema,
+@@ -95,7 +95,7 @@ const SyncAssetV2Schema = z
+     checksum: z.string().describe('Checksum'),
+     fileCreatedAt: isoDatetimeToDate.nullable().describe('File created at'),
+     fileModifiedAt: isoDatetimeToDate.nullable().describe('File modified at'),
+-    createdAt: isoDatetimeToDate.nullable().describe('Uploaded to Immich at'),
++    createdAt: isoDatetimeToDate.nullable().describe('Uploaded to Inhouse Photos at'),
+     localDateTime: isoDatetimeToDate.nullable().describe('Local date time'),
+     duration: z.int32().min(0).nullable().describe('Duration'),
+     type: AssetTypeSchema,
+diff --git a/server/src/dtos/time-bucket.dto.ts b/server/src/dtos/time-bucket.dto.ts
+index d60fddf9c38805e5ae10b9ccdceaae4809831418..7b2b7b70e162d1750ff039ccb333d8b986de8c84 100644
+--- a/server/src/dtos/time-bucket.dto.ts
++++ b/server/src/dtos/time-bucket.dto.ts
+@@ -24,7 +24,7 @@ const TimeBucketQueryBaseSchema = z
+       'Sort order for assets within time buckets (ASC for oldest first, DESC for newest first)',
+     ),
+     orderBy: AssetOrderBySchema.optional().describe(
+-      'Date to group and order assets by (takenAt for date taken, createdAt for date added to Immich)',
++      'Date to group and order assets by (takenAt for date taken, createdAt for date added to Inhouse Photos)',
+     ),
+     visibility: AssetVisibilitySchema.optional().describe(
+       'Filter by asset visibility status (ARCHIVE, TIMELINE, HIDDEN, LOCKED)',
+@@ -92,7 +92,7 @@ const TimeBucketAssetResponseSchema = z
+       .describe('Array of BlurHash strings for generating asset previews (base64 encoded)'),
+     createdAt: z
+       .array(z.string())
+-      .describe('Array of UTC timestamps when each asset was originally uploaded to Immich'),
++      .describe('Array of UTC timestamps when each asset was originally uploaded to Inhouse Photos'),
+     fileCreatedAt: z.array(z.string()).describe('Array of file creation timestamps in UTC'),
+     localOffsetHours: z
+       .array(z.number().meta({ format: 'double' }))
+diff --git a/server/src/emails/album-invite.email.tsx b/server/src/emails/album-invite.email.tsx
+index aac3fb5c9adb667ecd03f6d6a7aaa9763dbd9f8a..4860c5c75491b45e6c61e258a11637f04c24364f 100644
+--- a/server/src/emails/album-invite.email.tsx
++++ b/server/src/emails/album-invite.email.tsx
+@@ -74,7 +74,7 @@ export const AlbumInviteEmail = ({
+ };
+ 
+ AlbumInviteEmail.PreviewProps = {
+-  baseUrl: 'https://demo.immich.app',
++  baseUrl: 'https://fotos.miguelcoxcaballero.com',
+   albumName: 'Trip to Europe',
+   albumId: 'b63f6dae-e1c9-401b-9a85-9dbbf5612539',
+   senderName: 'Owner User',
+diff --git a/server/src/emails/album-update.email.tsx b/server/src/emails/album-update.email.tsx
+index ec57579c4985809ce18066d9268164ad98b5b96f..149cda3dfefada3f315b44bcbc0ec23ca54f4443 100644
+--- a/server/src/emails/album-update.email.tsx
++++ b/server/src/emails/album-update.email.tsx
+@@ -77,7 +77,7 @@ export const AlbumUpdateEmail = ({
+ };
+ 
+ AlbumUpdateEmail.PreviewProps = {
+-  baseUrl: 'https://demo.immich.app',
++  baseUrl: 'https://fotos.miguelcoxcaballero.com',
+   albumName: 'Trip to Europe',
+   albumId: 'b63f6dae-e1c9-401b-9a85-9dbbf5612539',
+   recipientName: 'Alan Turing',
+diff --git a/server/src/emails/components/footer.template.tsx b/server/src/emails/components/footer.template.tsx
+index 70ebe313316fdf282acd7efe1cff23265746f57d..f3a5992b063e3ca0c28d9de469f6ad60c7920404 100644
+--- a/server/src/emails/components/footer.template.tsx
++++ b/server/src/emails/components/footer.template.tsx
+@@ -1,35 +1,47 @@
+ import * as React from 'react';
+ import { Column, Img, Link, Row, Text } from 'react-email';
+ 
+-export const ImmichFooter = () => (
+-  <>
+-    <Row className="h-18 w-full">
+-      <Column align="center" className="w-6/12 sm:w-full">
+-        <div>
+-          <Link href="https://play.google.com/store/apps/details?id=app.alextran.immich" className="object-contain">
+-            <Img
+-              alt="Get it on Google Play"
+-              className="max-w-full"
+-              src={`https://immich.app/img/google-play-badge.png`}
+-            />
+-          </Link>
+-        </div>
+-      </Column>
+-      <Column align="center" className="w-6/12 sm:w-full">
+-        <div className="h-full p-6">
+-          <Link href="https://apps.apple.com/sg/app/immich/id1613945652">
+-            <Img
+-              alt="Download on the App Store"
+-              className="max-w-full"
+-              src={`https://immich.app/img/ios-app-store-badge.png`}
+-            />
+-          </Link>
+-        </div>
+-      </Column>
+-    </Row>
++export const ImmichFooter = ({ upstreamLicense = false }: { upstreamLicense?: boolean }) =>
++  upstreamLicense ? (
++    <>
++      <Row className="h-18 w-full">
++        <Column align="center" className="w-6/12 sm:w-full">
++          <div>
++            <Link href="https://play.google.com/store/apps/details?id=app.alextran.immich" className="object-contain">
++              <Img
++                alt="Get it on Google Play"
++                className="max-w-full"
++                src={`https://immich.app/img/google-play-badge.png`}
++              />
++            </Link>
++          </div>
++        </Column>
++        <Column align="center" className="w-6/12 sm:w-full">
++          <div className="h-full p-6">
++            <Link href="https://apps.apple.com/sg/app/immich/id1613945652">
++              <Img
++                alt="Download on the App Store"
++                className="max-w-full"
++                src={`https://immich.app/img/ios-app-store-badge.png`}
++              />
++            </Link>
++          </div>
++        </Column>
++      </Row>
+ 
+-    <Text className="text-center text-sm text-immich-footer">
+-      <Link href="https://immich.app">Immich</Link> project is available under GNU AGPL v3 license.
+-    </Text>
+-  </>
+-);
++      <Text className="text-center text-sm text-immich-footer">
++        <Link href="https://immich.app">Immich</Link> project is available under GNU AGPL v3 license.
++      </Text>
++    </>
++  ) : (
++    <>
++      <Text className="text-center text-sm text-immich-footer">
++        <Link href="https://fotos.miguelcoxcaballero.com/descargas/">Download Inhouse Photos</Link>
++      </Text>
++      <Text className="text-center text-sm text-immich-footer">
++        Inhouse Photos is open source.{' '}
++        <Link href="https://github.com/miguelcoxcaballero/Inhouse-Photos">Source code</Link>
++        {' · '}Based on <Link href="https://github.com/immich-app/immich">Immich</Link> (GNU AGPL v3).
++      </Text>
++    </>
++  );
+diff --git a/server/src/emails/components/futo.layout.tsx b/server/src/emails/components/futo.layout.tsx
+index 216eeb4a84ec936439f7cbfb9e4ed1e0d14deae8..0b79c1cd3bdcda31fb6b857bb12040a5eefb8b3d 100644
+--- a/server/src/emails/components/futo.layout.tsx
++++ b/server/src/emails/components/futo.layout.tsx
+@@ -1,6 +1,6 @@
+ import * as React from 'react';
+ import { Body, Container, Font, Head, Hr, Html, Img, Link, Preview, Section, Tailwind, Text } from 'react-email';
+-// @ts-expect-error
++// @ts-expect-error This preset currently ships without TypeScript declarations.
+ import tailwindPresetEmail from 'tailwindcss-preset-email';
+ import { ImmichFooter } from 'src/emails/components/footer.template.js';
+ 
+@@ -67,7 +67,7 @@ export const FutoLayout = ({ children, preview }: FutoLayoutProps) => (
+ 
+           <Hr className="my-2 text-futo-gray" />
+ 
+-          <ImmichFooter />
++          <ImmichFooter upstreamLicense />
+         </Container>
+       </Body>
+     </Tailwind>
+diff --git a/server/src/emails/components/immich.layout.tsx b/server/src/emails/components/immich.layout.tsx
+index 8fe113c9456a3093f546985db3209e3ed6298a1b..328b18ae0f27baea0a8aa487c8e90dbda7b4c5e1 100644
+--- a/server/src/emails/components/immich.layout.tsx
++++ b/server/src/emails/components/immich.layout.tsx
+@@ -1,6 +1,6 @@
+ import * as React from 'react';
+-import { Body, Container, Font, Head, Hr, Html, Img, Preview, Section, Tailwind, Text } from 'react-email';
+-// @ts-expect-error
++import { Body, Container, Font, Head, Hr, Html, Preview, Section, Tailwind, Text } from 'react-email';
++// @ts-expect-error This preset currently ships without TypeScript declarations.
+ import tailwindPresetEmail from 'tailwindcss-preset-email';
+ import { ImmichFooter } from 'src/emails/components/footer.template.js';
+ 
+@@ -18,7 +18,7 @@ export const ImmichLayout = ({ children, preview }: ImmichLayoutProps) => (
+           extend: {
+             colors: {
+               // Light Theme
+-              'immich-primary': '#4250AF',
++              'immich-primary': '#ED995A',
+               'immich-bg': 'white',
+               'immich-fg': 'black',
+               'immich-gray': '#F6F6F4',
+@@ -45,15 +45,15 @@ export const ImmichLayout = ({ children, preview }: ImmichLayoutProps) => (
+         />
+       </Head>
+       <Preview>{preview}</Preview>
+-      <Body className="bg-[#F4F4f4] my-auto mx-auto px-2 font-sans text-base text-gray-800">
++      <Body className="bg-[#F6F3EF] my-auto mx-auto px-2 font-sans text-base text-gray-800">
+         <Container className="my-[40px] mx-auto max-w-[465px]">
+-          <Section className="my-6 p-12 border border-red-400 rounded-[50px] bg-gray-50">
++          <Section className="my-6 p-12 border border-[#E8DED5] rounded-[24px] bg-white">
+             <Section className="flex justify-center mb-12">
+-              <Img
+-                src="https://immich.app/img/immich-logo-inline-light.png"
+-                className="h-12 antialiased rounded-none w-full"
+-                alt="Immich"
+-              />
++              <Text
++                style={{ color: '#ED995A', fontSize: '30px', fontWeight: 700, letterSpacing: '-0.04em', margin: 0 }}
++              >
++                inhouse photos
++              </Text>
+             </Section>
+ 
+             {children}
+diff --git a/server/src/emails/test.email.tsx b/server/src/emails/test.email.tsx
+index 8332b9dc0d63ccfc5b715233fe930f8ee98d406f..f3322847542975bc5776c89b172471878681a9ca 100644
+--- a/server/src/emails/test.email.tsx
++++ b/server/src/emails/test.email.tsx
+@@ -4,12 +4,12 @@ import ImmichLayout from 'src/emails/components/immich.layout.js';
+ import { TestEmailProps } from 'src/repositories/email.repository.js';
+ 
+ export const TestEmail = ({ baseUrl, displayName }: TestEmailProps) => (
+-  <ImmichLayout preview="This is a test email from Immich.">
++  <ImmichLayout preview="This is a test email from Inhouse Photos.">
+     <Text className="m-0">
+       Hey <strong>{displayName}</strong>!
+     </Text>
+ 
+-    <Text>This is a test email from your Immich Instance!</Text>
++    <Text>This is a test email from your Inhouse Photos server!</Text>
+ 
+     <Row>
+       <Link href={baseUrl}>{baseUrl}</Link>
+@@ -18,7 +18,7 @@ export const TestEmail = ({ baseUrl, displayName }: TestEmailProps) => (
+ );
+ 
+ TestEmail.PreviewProps = {
+-  baseUrl: 'https://demo.immich.app',
++  baseUrl: 'https://fotos.miguelcoxcaballero.com',
+   displayName: 'Alan Turing',
+ } as TestEmailProps;
+ 
+diff --git a/server/src/emails/welcome.email.tsx b/server/src/emails/welcome.email.tsx
+index 14df70ab0147016920d7dd31dcc2a5646c1b32db..3e4e16e0e6a48cf70d6f8bbe5c8e8c14d4eaeb1f 100644
+--- a/server/src/emails/welcome.email.tsx
++++ b/server/src/emails/welcome.email.tsx
+@@ -40,7 +40,7 @@ export const WelcomeEmail = ({ baseUrl, displayName, username, password, customT
+       preview={
+         customTemplate
+           ? templatePreview(customTemplate, usableTemplateVariables)
+-          : 'You have been invited to a new Immich instance.'
++          : 'You have been invited to Inhouse Photos.'
+       }
+     >
+       {customTemplate && (
+@@ -65,9 +65,9 @@ export const WelcomeEmail = ({ baseUrl, displayName, username, password, customT
+ };
+ 
+ WelcomeEmail.PreviewProps = {
+-  baseUrl: 'https://demo.immich.app/auth/login',
++  baseUrl: 'https://fotos.miguelcoxcaballero.com/auth/login',
+   displayName: 'Alan Turing',
+-  username: 'alanturing@immich.app',
++  username: 'alanturing@example.com',
+   password: 'mysuperpassword',
+ } as WelcomeEmailProps;
+ 
+diff --git a/server/src/enum.ts b/server/src/enum.ts
+index de6307e9064b5f02d599a1d80d80ce84bb1af7fb..839d0799fa08d31b62343046ba85654907988e56 100644
+--- a/server/src/enum.ts
++++ b/server/src/enum.ts
+@@ -673,7 +673,7 @@ export enum ImmichEnvironment {
+ 
+ export const ImmichEnvironmentSchema = z
+   .enum(ImmichEnvironment)
+-  .describe('Immich environment')
++  .describe('Inhouse Photos environment')
+   .meta({ id: 'ImmichEnvironment' });
+ 
+ export enum ImmichWorker {
+@@ -869,6 +869,8 @@ export enum QueueName {
+   Workflow = 'workflow',
+   IntegrityCheck = 'integrityCheck',
+   Editor = 'editor',
++  StorageSaverCompression = 'storageSaverCompression',
++  StorageSaverVideoCompression = 'storageSaverVideoCompression',
+ }
+ 
+ export const QueueNameSchema = z.enum(QueueName).describe('Queue name').meta({ id: 'QueueName' });
+@@ -898,6 +900,8 @@ export enum JobName {
+   AssetEmptyTrash = 'AssetEmptyTrash',
+   AssetExtractMetadataQueueAll = 'AssetExtractMetadataQueueAll',
+   AssetExtractMetadata = 'AssetExtractMetadata',
++  AssetCompressStorageSaver = 'AssetCompressStorageSaver',
++  AssetCompressStorageSaverVideo = 'AssetCompressStorageSaverVideo',
+   AssetFileMigration = 'AssetFileMigration',
+   AssetGenerateThumbnailsQueueAll = 'AssetGenerateThumbnailsQueueAll',
+   AssetGenerateThumbnails = 'AssetGenerateThumbnails',
+diff --git a/server/src/maintenance/maintenance-worker.service.spec.ts b/server/src/maintenance/maintenance-worker.service.spec.ts
+index 11e2101467b70d067b22e747024268e7cee0b14c..50d1333ed95af683048cb9c386242fe1336c3b2d 100644
+--- a/server/src/maintenance/maintenance-worker.service.spec.ts
++++ b/server/src/maintenance/maintenance-worker.service.spec.ts
+@@ -107,7 +107,7 @@ describe(MaintenanceWorkerService.name, () => {
+   });
+ 
+   describe('logSecret', () => {
+-    const RE_LOGIN_URL = /https:\/\/my.immich.app\/maintenance\?token=([A-Za-z0-9-_]*\.[A-Za-z0-9-_]*\.[A-Za-z0-9-_]*)/;
++    const RE_LOGIN_URL = /http:\/\/localhost:2283\/maintenance\?token=([A-Za-z0-9-_]*\.[A-Za-z0-9-_]*\.[A-Za-z0-9-_]*)/;
+ 
+     it('should log a valid login URL', async () => {
+       mocks.systemMetadata.get.mockResolvedValue({
+diff --git a/server/src/maintenance/maintenance-worker.service.ts b/server/src/maintenance/maintenance-worker.service.ts
+index a0fb9cbd71beef00aa1d6d0019de7ffdcbb33347..d245ef44f5d9ec418a6d5231b17c30e31f3afd2b 100644
+--- a/server/src/maintenance/maintenance-worker.service.ts
++++ b/server/src/maintenance/maintenance-worker.service.ts
+@@ -215,7 +215,7 @@ export class MaintenanceWorkerService {
+       this.secret,
+     );
+ 
+-    this.logger.log(`\n\n🚧 Immich is in maintenance mode, you can log in using the following URL:\n${url}\n`);
++    this.logger.log(`\n\n🚧 Inhouse Photos is in maintenance mode, you can log in using the following URL:\n${url}\n`);
+   }
+ 
+   async authenticate(headers: IncomingHttpHeaders): Promise<MaintenanceAuthDto> {
+diff --git a/server/src/middleware/file-upload.interceptor.ts b/server/src/middleware/file-upload.interceptor.ts
+index 5c8a3d8d5108670f7b23a474547d1c47ce94e83f..48105998de9930752f15ade6c3024df60158ff28 100644
+--- a/server/src/middleware/file-upload.interceptor.ts
++++ b/server/src/middleware/file-upload.interceptor.ts
+@@ -95,15 +95,6 @@ export class FileUploadInterceptor implements NestInterceptor {
+   }
+ 
+   private handleFile(request: AuthRequest, file: Express.Multer.File, callback: Callback<Partial<ImmichFile>>) {
+-    request.on('error', (error) => {
+-      if ('code' in error && error.code === 'ECONNRESET') {
+-        this.logger.debug('Upload was cancelled');
+-      } else {
+-        this.logger.error(`Upload failed with: ${error}`);
+-      }
+-      this.assetService.onUploadError(request, file).catch(this.logger.error);
+-    });
+-
+     try {
+       (file as ImmichMulterFile).uuid = randomUUID();
+ 
+@@ -116,6 +107,16 @@ export class FileUploadInterceptor implements NestInterceptor {
+ 
+       const writeStream = this.storageRepository.createWriteStream(path);
+       const hash = file.fieldname === UploadFieldName.ASSET_DATA ? createHash('sha1') : null;
++      const onRequestError = (error: Error) => {
++        if ('code' in error && error.code === 'ECONNRESET') {
++          this.logger.debug('Upload was cancelled');
++        } else {
++          this.logger.error(`Upload failed with: ${error}`);
++        }
++        file.stream.destroy(error);
++      };
++
++      request.once('error', onRequestError);
+ 
+       let size = 0;
+ 
+@@ -125,11 +126,16 @@ export class FileUploadInterceptor implements NestInterceptor {
+       });
+ 
+       pipeline(file.stream, writeStream, (error) => {
++        // Once the stream has been flushed and closed, the service owns the
++        // completed upload. A later connection error must not delete it.
++        request.off('error', onRequestError);
+         if (error) {
+           hash?.destroy();
++          this.assetService.onUploadError(request, file).catch((error) => this.logger.error(error));
+           return callback(error);
+         }
+         if (size === 0) {
++          this.assetService.onUploadError(request, file).catch((error) => this.logger.error(error));
+           return callback(new BadRequestException('File is empty'));
+         }
+         callback(null, {
+diff --git a/server/src/middleware/logging.interceptor.ts b/server/src/middleware/logging.interceptor.ts
+index d1cd9c0e410a4a5c88ea70fd6d120468b717b5d4..8616accfb97cb30caec1abfdc7c44405704acbc3 100644
+--- a/server/src/middleware/logging.interceptor.ts
++++ b/server/src/middleware/logging.interceptor.ts
+@@ -5,7 +5,7 @@ import { LoggingRepository } from 'src/repositories/logging.repository.js';
+ 
+ const maxArrayLength = 100;
+ const replacer = (key: string, value: unknown) => {
+-  if (key.toLowerCase().includes('password')) {
++  if (/(password|token|secret|proof|invite|code)/i.test(key)) {
+     return '********';
+   }
+ 
+@@ -37,7 +37,8 @@ export class LoggingInterceptor implements NestInterceptor {
+         const duration = (finish - start).toFixed(2);
+         const { statusCode } = res;
+ 
+-        this.logger.debug(`${method} ${url} ${statusCode} ${duration}ms ${ip}`);
++        const loggedUrl = req.path.startsWith('/api/auth/pairing') ? req.path : url;
++        this.logger.debug(`${method} ${loggedUrl} ${statusCode} ${duration}ms ${ip}`);
+         if (req.body && Object.keys(req.body).length > 0) {
+           this.logger.verbose(JSON.stringify(req.body, replacer));
+         }
+diff --git a/server/src/repositories/asset.repository.ts b/server/src/repositories/asset.repository.ts
+index 6bf649b5c5a7f1a446a7ecad42729c70f4fdf71e..9373a92cb5fc8f074b74b18fc4feb99f57b63c99 100644
+--- a/server/src/repositories/asset.repository.ts
++++ b/server/src/repositories/asset.repository.ts
+@@ -1,4 +1,4 @@
+-import { Injectable } from '@nestjs/common';
++import { BadRequestException, Injectable } from '@nestjs/common';
+ import {
+   sql,
+   type ExpressionBuilder,
+@@ -25,6 +25,7 @@ import {
+   AssetType,
+   AssetVisibility,
+   CalendarHeatmapType,
++  JobName,
+ } from 'src/enum.js';
+ import { DB } from 'src/schema/index.js';
+ import { AssetAudioTable, AssetKeyframeTable, AssetVideoTable } from 'src/schema/tables/asset-av.table.js';
+@@ -32,6 +33,7 @@ import { AssetExifTable } from 'src/schema/tables/asset-exif.table.js';
+ import { AssetFileTable } from 'src/schema/tables/asset-file.table.js';
+ import { AssetJobStatusTable } from 'src/schema/tables/asset-job-status.table.js';
+ import { AssetMetadataTable } from 'src/schema/tables/asset-metadata.table.js';
++import type { UploadProcessingJob } from 'src/schema/tables/asset-upload-processing.table.js';
+ import { AssetTable } from 'src/schema/tables/asset.table.js';
+ import {
+   anyUuid,
+@@ -57,6 +59,14 @@ import {
+ 
+ export type AssetStats = Record<AssetType, number>;
+ 
++export interface UploadProcessingOptions {
++  storageSaver: boolean;
++  fileSize: number;
++  sidecarPath?: string;
++  metadata?: Array<{ key: string; value: Record<string, unknown> }>;
++  sharedLink?: { id: string; albumId: string | null };
++}
++
+ export interface BoundingBox {
+   west: number;
+   south: number;
+@@ -447,6 +457,169 @@ export class AssetRepository {
+     return this.db.insertInto('asset').values(asset).returningAll().executeTakeFirstOrThrow();
+   }
+ 
++  /** Commit the original, its receipt and the processing outbox together. Redis is not part of admission. */
++  createForUpload(asset: Insertable<AssetTable>, options: UploadProcessingOptions) {
++    return this.db.transaction().execute(async (tx) => {
++      // This conditional update also serializes concurrent uploads against the actual quota,
++      // rather than the older quota snapshot in the caller's authentication context.
++      const owner = await tx
++        .updateTable('user')
++        .set({ quotaUsageInBytes: sql`"quotaUsageInBytes" + ${options.fileSize}`, updatedAt: new Date() })
++        .where('id', '=', asset.ownerId)
++        .where('deletedAt', 'is', null)
++        .where((eb) =>
++          eb.or([
++            eb('quotaSizeInBytes', 'is', null),
++            sql<boolean>`"quotaUsageInBytes" + ${options.fileSize} <= "quotaSizeInBytes"`,
++          ]),
++        )
++        .returning('id')
++        .executeTakeFirst();
++      if (!owner) {
++        throw new BadRequestException('Quota has been exceeded!');
++      }
++
++      const created = await tx.insertInto('asset').values(asset).returningAll().executeTakeFirstOrThrow();
++      await tx
++        .insertInto('asset_upload_receipt')
++        .values({
++          assetId: created.id,
++          ownerId: created.ownerId,
++          checksum: created.checksum,
++          originalPath: created.originalPath,
++        })
++        .execute();
++      if (options.metadata?.length) {
++        await tx
++          .insertInto('asset_metadata')
++          .values(options.metadata.map((item) => ({ assetId: created.id, ...item })))
++          .execute();
++      }
++      if (options.sidecarPath) {
++        await tx
++          .insertInto('asset_file')
++          .values({ assetId: created.id, path: options.sidecarPath, type: AssetFileType.Sidecar })
++          .execute();
++      }
++      await tx.insertInto('asset_exif').values({ assetId: created.id, fileSizeInByte: options.fileSize }).execute();
++      if (options.sharedLink) {
++        if (options.sharedLink.albumId) {
++          await tx
++            .insertInto('album_asset')
++            .values({ assetId: created.id, albumId: options.sharedLink.albumId })
++            .execute();
++        } else {
++          await tx
++            .insertInto('shared_link_asset')
++            .values({ assetId: created.id, sharedLinkId: options.sharedLink.id })
++            .execute();
++        }
++      }
++      await tx
++        .insertInto('asset_upload_processing')
++        .values({
++          assetId: created.id,
++          jobName: options.storageSaver
++            ? created.type === AssetType.Video
++              ? JobName.AssetCompressStorageSaverVideo
++              : JobName.AssetCompressStorageSaver
++            : JobName.AssetExtractMetadata,
++        })
++        .execute();
++      return created;
++    });
++  }
++
++  getPendingUploadProcessing(jobName: UploadProcessingJob, limit: number) {
++    return this.db
++      .selectFrom('asset_upload_processing')
++      .select('assetId')
++      .where('jobName', '=', jobName)
++      .where('availableAt', '<=', new Date())
++      .orderBy('availableAt')
++      .orderBy('assetId')
++      .limit(limit)
++      .execute();
++  }
++
++  getUploadReceipt(ownerId: string, checksum: Buffer) {
++    return this.db
++      .selectFrom('asset_upload_receipt')
++      .select(['assetId', 'originalPath'])
++      .where('ownerId', '=', ownerId)
++      .where('checksum', '=', checksum)
++      .executeTakeFirst();
++  }
++
++  async deferUploadProcessing(ids: string[], jobName: UploadProcessingJob, availableAt: Date) {
++    if (ids.length === 0) {
++      return;
++    }
++    await this.db
++      .updateTable('asset_upload_processing')
++      .set({ availableAt })
++      .where('assetId', 'in', ids)
++      .where('jobName', '=', jobName)
++      .execute();
++  }
++
++  async advanceUploadProcessing(id: string, completed: UploadProcessingJob, next?: UploadProcessingJob) {
++    if (next) {
++      await this.db
++        .updateTable('asset_upload_processing')
++        .set({ jobName: next, availableAt: new Date() })
++        .where('assetId', '=', id)
++        .where('jobName', '=', completed)
++        .execute();
++    } else {
++      await this.db
++        .deleteFrom('asset_upload_processing')
++        .where('assetId', '=', id)
++        .where('jobName', '=', completed)
++        .execute();
++    }
++  }
++
++  commitStorageSaver(options: {
++    id: string;
++    sourcePath: string;
++    outputPath: string;
++    originalFileName: string;
++    checksum: Buffer;
++    outputBytes: number;
++    sourceBytes: number;
++  }) {
++    return this.db.transaction().execute(async (tx) => {
++      const asset = await tx
++        .updateTable('asset')
++        .set({
++          originalPath: options.outputPath,
++          originalFileName: options.originalFileName,
++          checksum: options.checksum,
++        })
++        .where('id', '=', options.id)
++        .where('originalPath', '=', options.sourcePath)
++        .returning('ownerId')
++        .executeTakeFirst();
++      if (!asset) {
++        throw new Error(`Storage Saver source changed for asset ${options.id}`);
++      }
++      await tx
++        .updateTable('asset_exif')
++        .set({ fileSizeInByte: options.outputBytes })
++        .where('assetId', '=', options.id)
++        .execute();
++      await tx
++        .updateTable('user')
++        .set({
++          quotaUsageInBytes: sql`"quotaUsageInBytes" + ${options.outputBytes - options.sourceBytes}`,
++          updatedAt: new Date(),
++        })
++        .where('id', '=', asset.ownerId)
++        .execute();
++    });
++  }
++
+   @ChunkedArray({ chunkSize: 4000 })
+   async createAll(assets: Insertable<AssetTable>[]) {
+     if (assets.length === 0) {
+@@ -672,14 +845,26 @@ export class AssetRepository {
+   getByChecksums(userId: string, checksums: Buffer[]) {
+     return this.db
+       .selectFrom('asset')
+-      .select(['id', 'checksum', 'deletedAt'])
+-      .where('ownerId', '=', asUuid(userId))
+-      .where('checksum', 'in', checksums)
++      .select(['asset.id', 'asset.checksum', 'asset.deletedAt'])
++      .where('asset.ownerId', '=', asUuid(userId))
++      .where('asset.checksum', 'in', checksums)
++      .unionAll(
++        this.db
++          .selectFrom('asset_upload_receipt')
++          .innerJoin('asset', 'asset.id', 'asset_upload_receipt.assetId')
++          .select(['asset.id', 'asset_upload_receipt.checksum', 'asset.deletedAt'])
++          .where('asset_upload_receipt.ownerId', '=', asUuid(userId))
++          .where('asset_upload_receipt.checksum', 'in', checksums),
++      )
+       .execute();
+   }
+ 
+   @GenerateSql({ params: [DummyValue.UUID, DummyValue.BUFFER] })
+   async getUploadAssetIdByChecksum(ownerId: string, checksum: Buffer): Promise<string | undefined> {
++    const receipt = await this.getUploadReceipt(ownerId, checksum);
++    if (receipt) {
++      return receipt.assetId;
++    }
+     const asset = await this.db
+       .selectFrom('asset')
+       .select('id')
+diff --git a/server/src/repositories/config.repository.ts b/server/src/repositories/config.repository.ts
+index c0fa6f3368111e90a16d79f313845690e4061c43..014fb3c47a11d9f5188318502275fd1dad76f504 100644
+--- a/server/src/repositories/config.repository.ts
++++ b/server/src/repositories/config.repository.ts
+@@ -72,10 +72,6 @@ export interface EnvData {
+     server: string;
+   };
+ 
+-  versionCheck: {
+-    url: string;
+-  };
+-
+   network: {
+     trustedProxies: string[];
+   };
+@@ -354,10 +350,6 @@ const getEnv = (): EnvData => {
+ 
+     licensePublicKey: isProd ? productionKeys : stagingKeys,
+ 
+-    versionCheck: {
+-      url: isProd ? 'https://version.immich.cloud/version' : 'https://version.dev.immich.cloud/version',
+-    },
+-
+     network: {
+       trustedProxies: dto.IMMICH_TRUSTED_PROXIES ?? ['linklocal', 'uniquelocal'],
+     },
+diff --git a/server/src/repositories/database.repository.ts b/server/src/repositories/database.repository.ts
+index 96b68bc973cd9580e13b9aa487ac92f275f236d1..c970fb7e0b3362ad4bbf36a2ef07f73c42a1884e 100644
+--- a/server/src/repositories/database.repository.ts
++++ b/server/src/repositories/database.repository.ts
+@@ -30,6 +30,7 @@ import 'src/schema/index.js'; // make sure all schema definitions are imported f
+ import { DB } from 'src/schema/index.js';
+ import type { ExtensionVersion, VectorExtension } from 'src/types.js';
+ import { vectorIndexQuery } from 'src/utils/database.js';
++import { isInhouseUploadHistory } from 'src/utils/inhouse-migrations.js';
+ 
+ export let cachedVectorExtension: VectorExtension | undefined;
+ export async function getVectorExtension(runner: Kysely<DB>): Promise<VectorExtension> {
+@@ -223,7 +224,7 @@ export class DatabaseRepository {
+     }>`SELECT column_name as "columnName" FROM information_schema.columns WHERE table_name = ${table}`.execute(this.db);
+     if (rows.length === 0) {
+       this.logger.warn(
+-        `Table ${table} does not exist, skipping reindexing. This is only normal if this is a new Immich instance.`,
++        `Table ${table} does not exist, skipping reindexing. This is only normal if this is a new Inhouse Photos instance.`,
+       );
+       return;
+     }
+@@ -388,7 +389,14 @@ export class DatabaseRepository {
+ 
+     const migrator = this.createMigrator();
+ 
+-    const { error, results = [] } = await migrator.migrateToLatest();
++    let run = await migrator.migrateToLatest();
++    if (run.error && !run.results?.length && isInhouseUploadHistory(run.error, await migrator.getMigrations())) {
++      this.logger.log(
++        'Verified the previous ordering of the Inhouse upload migration. Retaining receipt and queue history.',
++      );
++      run = await this.createMigrator(true).migrateToLatest();
++    }
++    const { error, results = [] } = run;
+ 
+     for (const result of results) {
+       if (result.status === 'Success') {
+@@ -501,11 +509,11 @@ export class DatabaseRepository {
+     await sql`SELECT pg_advisory_unlock(${lock})`.execute(connection);
+   }
+ 
+-  private createMigrator(): Migrator {
++  private createMigrator(verifiedUploadHistory = false): Migrator {
+     return new Migrator({
+       db: this.db,
+       migrationLockTableName: 'kysely_migrations_lock',
+-      allowUnorderedMigrations: this.configRepository.isDev(),
++      allowUnorderedMigrations: this.configRepository.isDev() || verifiedUploadHistory,
+       migrationTableName: 'kysely_migrations',
+       provider: new FileMigrationProvider({
+         fs: { readdir },
+diff --git a/server/src/repositories/event.repository.ts b/server/src/repositories/event.repository.ts
+index 5bcd84e6a5fb33c7e0bfb1515c4f7cb8cbfd47b3..8438f35db351d2610e8b0add6b5fd4f655c7d04f 100644
+--- a/server/src/repositories/event.repository.ts
++++ b/server/src/repositories/event.repository.ts
+@@ -52,7 +52,8 @@ type EventMap = {
+   AssetShow: [{ assetId: string; userId: string }];
+   AssetTrash: [{ assetId: string; userId: string }];
+   AssetDelete: [{ assetId: string; userId: string }];
+-  AssetMetadataExtracted: [{ assetId: string; userId: string; source?: JobSource }];
++  AssetMetadataExtracted: [{ assetId: string; userId: string; source?: JobSource; durableUpload?: boolean }];
++  StorageSaverProgress: [StorageSaverProgressEvent];
+   AssetOcrExtracted: [{ assetId: string; userId: string }];
+ 
+   // asset bulk events
+@@ -116,6 +117,15 @@ export type AppRestartEvent = {
+   isMaintenanceMode: boolean;
+ };
+ 
++export type StorageSaverProgressEvent = {
++  assetId: string;
++  userId: string;
++  progress: number;
++  state: 'queued' | 'compressing' | 'completed' | 'skipped' | 'failed';
++  originalBytes?: number;
++  outputBytes?: number;
++};
++
+ type JobSuccessEvent = { job: JobItem; response?: JobStatus };
+ type JobErrorEvent = { job: JobItem; error: Error | any };
+ 
+diff --git a/server/src/repositories/job.repository.ts b/server/src/repositories/job.repository.ts
+index 0112fdfb6054f28688ffd635309026053a749eb0..f329e6a1a100dec06127b6ef3c2f2a51913d6fd9 100644
+--- a/server/src/repositories/job.repository.ts
++++ b/server/src/repositories/job.repository.ts
+@@ -260,6 +260,14 @@ export class JobRepository {
+ 
+   private getJobOptions(item: JobItem): JobsOptions | null {
+     switch (item.name) {
++      case JobName.AssetCompressStorageSaver:
++      case JobName.AssetCompressStorageSaverVideo: {
++        return { jobId: `upload-${item.data.id}`, removeOnFail: true };
++      }
++      case JobName.AssetExtractMetadata:
++      case JobName.AssetGenerateThumbnails: {
++        return item.data.source === 'upload' ? { jobId: `upload-${item.data.id}`, removeOnFail: true } : null;
++      }
+       case JobName.NotifyAlbumUpdate: {
+         return {
+           jobId: `${item.data.id}/${item.data.recipientId}`,
+@@ -267,7 +275,7 @@ export class JobRepository {
+         };
+       }
+       case JobName.StorageTemplateMigrationSingle: {
+-        return { jobId: item.data.id };
++        return { jobId: item.data.id, ...(item.data.durableUpload && { removeOnFail: true }) };
+       }
+       case JobName.PersonGenerateThumbnail: {
+         return { priority: 1 };
+diff --git a/server/src/repositories/media.repository.ts b/server/src/repositories/media.repository.ts
+index 9f847a147c3c476794310c6e973f56fdcb620835..6554fb7118b36db3ae00bf51a79cbbd5faa1a49f 100644
+--- a/server/src/repositories/media.repository.ts
++++ b/server/src/repositories/media.repository.ts
+@@ -38,6 +38,7 @@ import type {
+   VideoPacketInfo,
+ } from 'src/types.js';
+ import { handlePromiseError } from 'src/utils/misc.js';
++import { getStorageSaverResources, getStorageSaverVideoPreset } from 'src/utils/storage-saver.js';
+ import { createAffineMatrix } from 'src/utils/transform.js';
+ 
+ const probe = (input: string, options: string[]): Promise<FfprobeData> =>
+@@ -191,6 +192,115 @@ export class MediaRepository {
+       .toFile(output);
+   }
+ 
++  /** Encode a newly uploaded photo for Storage Saver without ever touching the phone CPU. */
++  async compressStorageSaverImage(
++    input: string,
++    output: string,
++    inputBytes: number,
++    onProgress?: (progress: number) => void,
++  ): Promise<boolean> {
++    onProgress?.(0.08);
++    const metadata = await sharp(input, { failOn: 'none', limitInputPixels: false, unlimited: true }).metadata();
++    onProgress?.(0.18);
++    const width = metadata.autoOrient?.width ?? metadata.width ?? 0;
++    const height = metadata.autoOrient?.height ?? metadata.height ?? 0;
++    const maxPixels = 16_000_000;
++    const scale = width > 0 && height > 0 && width * height > maxPixels ? Math.sqrt(maxPixels / (width * height)) : 1;
++
++    // Re-encoding a small, already-efficient JPEG often saves only a few KB
++    // while consuming most of a second of CPU. Keep it as-is so large backup
++    // bursts spend their server budget on media where compression matters.
++    if (metadata.format === 'jpeg' && scale === 1 && inputBytes <= 256 * 1024) {
++      onProgress?.(1);
++      return false;
++    }
++
++    await sharp(input, { failOn: 'none', limitInputPixels: false, unlimited: true })
++      .rotate()
++      .resize({
++        width: scale < 1 ? Math.max(1, Math.floor(width * scale)) : undefined,
++        height: scale < 1 ? Math.max(1, Math.floor(height * scale)) : undefined,
++        fit: 'inside',
++        withoutEnlargement: true,
++      })
++      // libjpeg-turbo is substantially faster than mozjpeg and produces the
++      // same visual quality target. The caller still rejects any output that
++      // is not smaller than the source.
++      // Copy EXIF, XMP, IPTC and ICC in the native encoder, avoiding a second
++      // file rewrite through ExifTool. Pixels have already been auto-oriented.
++      .keepMetadata()
++      .withExifMerge({ IFD0: { Orientation: '1' } })
++      .jpeg({ quality: 85, progressive: false, chromaSubsampling: '4:2:0', mozjpeg: false, optimiseCoding: false })
++      .toFile(output);
++    onProgress?.(0.88);
++
++    onProgress?.(0.96);
++    return true;
++  }
++
++  /** Encode a newly uploaded video to a broadly compatible 1080p Storage Saver copy. */
++  async compressStorageSaverVideo(
++    input: string,
++    output: string,
++    onProgress?: (progress: number) => void,
++  ): Promise<boolean> {
++    const info = await probe(input, []);
++    const video = info.streams.find((stream) => stream.codec_type === 'video' && !stream.disposition?.attached_pic);
++    const audio = info.streams.filter((stream) => stream.codec_type === 'audio');
++    const bitrate = Number(video?.bit_rate);
++    // Re-encoding an already small H.264/AAC video often makes it larger.
++    // Keep its bytes and quality, and free its queue slot immediately.
++    if (
++      video?.codec_name === 'h264' &&
++      video.pix_fmt === 'yuv420p' &&
++      (video.width ?? 0) > 0 &&
++      (video.height ?? 0) > 0 &&
++      Math.max(video.width!, video.height!) <= 1920 &&
++      bitrate > 0 &&
++      bitrate <= 2_500_000 &&
++      audio.every(
++        (stream) => stream.codec_name === 'aac' && Number(stream.bit_rate) > 0 && Number(stream.bit_rate) <= 160_000,
++      )
++    ) {
++      onProgress?.(1);
++      return false;
++    }
++
++    const { videoThreads } = getStorageSaverResources();
++    return new Promise((resolve, reject) => {
++      ffmpeg(input, { niceness: 10 })
++        .inputOptions([`-threads ${videoThreads}`])
++        .outputOptions([
++          '-map 0:v:0',
++          '-map 0:a?',
++          '-map_metadata 0',
++          "-vf scale=w='min(1920,iw)':h='min(1920,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2",
++          '-c:v libx264',
++          // Fastest software path at the existing CRF quality target. This can
++          // produce larger files than slower presets; the caller keeps the
++          // original whenever encoding would increase storage usage.
++          `-preset ${getStorageSaverVideoPreset()}`,
++          '-crf 24',
++          `-threads ${videoThreads}`,
++          '-filter_threads 1',
++          '-pix_fmt yuv420p',
++          '-c:a aac',
++          '-b:a 128k',
++          '-movflags +faststart',
++        ])
++        .output(output)
++        .on('start', (command: string) => this.logger.debug(command))
++        .on('progress', (progress: ProgressEvent) => {
++          if (typeof progress.percent === 'number' && Number.isFinite(progress.percent)) {
++            onProgress?.(Math.min(0.97, Math.max(0.01, progress.percent / 100)));
++          }
++        })
++        .on('error', reject)
++        .on('end', () => resolve(true))
++        .run();
++    });
++  }
++
+   private getImageDecodingPipeline(input: string | Buffer, options: DecodeToBufferOptions) {
+     // some invalid images can still be processed by sharp, but we want to fail on them by default to avoid crashes
+     let pipeline = this.encoded(input, options.processInvalidImages ? 'none' : 'error')
+diff --git a/server/src/repositories/server-info.repository.ts b/server/src/repositories/server-info.repository.ts
+index 0b7f1caf6c49e729b59c52efa05c6a8c4078842f..e22b010cfef6c38e0ff55609de93a26c2ac26758 100644
+--- a/server/src/repositories/server-info.repository.ts
++++ b/server/src/repositories/server-info.repository.ts
+@@ -4,15 +4,9 @@ import { exec as execCallback } from 'node:child_process';
+ import { readFile } from 'node:fs/promises';
+ import { promisify } from 'node:util';
+ import sharp from 'sharp';
+-import { ReleaseChannel } from 'src/enum.js';
+ import { ConfigRepository } from 'src/repositories/config.repository.js';
+ import { LoggingRepository } from 'src/repositories/logging.repository.js';
+ 
+-export interface VersionResponse {
+-  version: string;
+-  published_at: string;
+-}
+-
+ export interface ServerBuildVersions {
+   nodejs: string;
+   ffmpeg: string;
+@@ -55,32 +49,6 @@ export class ServerInfoRepository {
+     this.logger.setContext(ServerInfoRepository.name);
+   }
+ 
+-  async getLatestRelease(channel: ReleaseChannel): Promise<VersionResponse> {
+-    try {
+-      const { versionCheck } = this.configRepository.getEnv();
+-      const url = new URL(versionCheck.url);
+-      switch (channel) {
+-        case ReleaseChannel.Stable: {
+-          url.searchParams.append('channel', 'stable');
+-          break;
+-        }
+-        case ReleaseChannel.ReleaseCandidate: {
+-          url.searchParams.append('channel', 'rc');
+-          break;
+-        }
+-      }
+-      const response = await fetch(url);
+-
+-      if (!response.ok) {
+-        throw new Error(`Version check request failed with status ${response.status}: ${await response.text()}`);
+-      }
+-
+-      return response.json();
+-    } catch (error) {
+-      throw new Error('Failed to fetch latest release', { cause: error });
+-    }
+-  }
+-
+   buildVersions?: ServerBuildVersions;
+ 
+   private async retrieveVersionFallback(
+diff --git a/server/src/repositories/storage.repository.ts b/server/src/repositories/storage.repository.ts
+index ef88000919974def144e7e8db4b385acda95f304..143530212da2ceed83ca2f616adda86cfbc3cc5d 100644
+--- a/server/src/repositories/storage.repository.ts
++++ b/server/src/repositories/storage.repository.ts
+@@ -83,6 +83,15 @@ export class StorageRepository {
+     return createWriteStream(filepath, { flags: 'w', flush: true });
+   }
+ 
++  async syncFile(filepath: string): Promise<void> {
++    const handle = await fs.open(filepath, 'r');
++    try {
++      await handle.sync();
++    } finally {
++      await handle.close();
++    }
++  }
++
+   createOrOverwriteFile(filepath: string, buffer: Buffer) {
+     return fs.writeFile(filepath, buffer, { flag: 'w' });
+   }
+diff --git a/server/src/repositories/websocket.repository.ts b/server/src/repositories/websocket.repository.ts
+index 2b9b5ebe382aebb6035ca30dd5cfbf1e5974de37..585de253a54879b118069e2bd92832caa7ea9731 100644
+--- a/server/src/repositories/websocket.repository.ts
++++ b/server/src/repositories/websocket.repository.ts
+@@ -12,7 +12,12 @@ import { AuthDto } from 'src/dtos/auth.dto.js';
+ import { NotificationDto } from 'src/dtos/notification.dto.js';
+ import { ReleaseEventV1, ServerVersionResponseDto } from 'src/dtos/server.dto.js';
+ import { SyncAssetEditV1, SyncAssetExifV1, SyncAssetV2 } from 'src/dtos/sync.dto.js';
+-import { EventRepository, type AppRestartEvent, type ArgsOf } from 'src/repositories/event.repository.js';
++import {
++  EventRepository,
++  type AppRestartEvent,
++  type ArgsOf,
++  type StorageSaverProgressEvent,
++} from 'src/repositories/event.repository.js';
+ import { LoggingRepository } from 'src/repositories/logging.repository.js';
+ import { handlePromiseError } from 'src/utils/misc.js';
+ 
+@@ -28,6 +33,7 @@ export const serverEvents = [
+   'HlsSessionRequest',
+   'HlsSessionResult',
+   'HlsSessionEnd',
++  'StorageSaverProgress',
+ ] as const;
+ export type ServerEvents = (typeof serverEvents)[number];
+ 
+@@ -51,6 +57,7 @@ export interface ClientEventMap {
+   AssetUploadReadyV2: [{ asset: SyncAssetV2; exif: SyncAssetExifV1 }];
+   AppRestartV1: [AppRestartEvent];
+   AssetEditReadyV2: [{ asset: SyncAssetV2; edit: SyncAssetEditV1[] }];
++  StorageSaverProgressV1: [StorageSaverProgressEvent];
+ }
+ 
+ export type AuthFn = (client: Socket) => Promise<AuthDto>;
+diff --git a/server/src/schema/index.ts b/server/src/schema/index.ts
+index 0bd0a197a2fe7fbc4b44834bd6687f174030edc3..137c3af5e9f5fdf7c919b718e45cfc9fa8c042ed 100644
+--- a/server/src/schema/index.ts
++++ b/server/src/schema/index.ts
+@@ -49,6 +49,8 @@ import { AssetMetadataAuditTable } from 'src/schema/tables/asset-metadata-audit.
+ import { AssetMetadataTable } from 'src/schema/tables/asset-metadata.table.js';
+ import { AssetOcrAuditTable } from 'src/schema/tables/asset-ocr-audit.table.js';
+ import { AssetOcrTable } from 'src/schema/tables/asset-ocr.table.js';
++import { AssetUploadProcessingTable } from 'src/schema/tables/asset-upload-processing.table.js';
++import { AssetUploadReceiptTable } from 'src/schema/tables/asset-upload-receipt.table.js';
+ import { AssetTable } from 'src/schema/tables/asset.table.js';
+ import { AuthChallengeTable } from 'src/schema/tables/auth-challenge.table.js';
+ import { ClusterGroupRequestTable } from 'src/schema/tables/cluster-group-request.table.js';
+@@ -123,6 +125,8 @@ export class ImmichDatabase {
+     AssetOcrTable,
+     AssetOcrAuditTable,
+     AssetTable,
++    AssetUploadProcessingTable,
++    AssetUploadReceiptTable,
+     AuthChallengeTable,
+     AssetFileTable,
+     AssetExifTable,
+@@ -226,6 +230,8 @@ export interface DB {
+   api_key: ApiKeyTable;
+ 
+   asset: AssetTable;
++  asset_upload_processing: AssetUploadProcessingTable;
++  asset_upload_receipt: AssetUploadReceiptTable;
+   asset_audit: AssetAuditTable;
+   auth_challenge: AuthChallengeTable;
+   asset_edit: AssetEditTable;
+diff --git a/server/src/schema/migrations/ORDER b/server/src/schema/migrations/ORDER
+index 22ad10006e03e6d409994a7ceee7ebdab2062c01..e5ea35523ae3523df48677ff05db3af3ba9fa384 100644
+--- a/server/src/schema/migrations/ORDER
++++ b/server/src/schema/migrations/ORDER
+@@ -98,6 +98,7 @@
+ 1790587508209-RenameGeoNamesCountries
+ 1790616293884-PersonSharing
+ 1790693088454-AddPersonUserTableSharedBySharedWithConstraint
++1790985600000-DurableUploadProcessing
+ 1792213725597-AddAssetFaceAssetState
+ 1792511451454-AddPasskeyTable
+ 1792517020180-AddUpdateIdIndexes
+diff --git a/server/src/services/asset-media.service.spec.ts b/server/src/services/asset-media.service.spec.ts
+index 1df6dc1a9e48414099bdf5e378224f3d89d80c6f..b8894dba85e5e22fe1298219bd128be51db04b7f 100644
+--- a/server/src/services/asset-media.service.spec.ts
++++ b/server/src/services/asset-media.service.spec.ts
+@@ -315,7 +315,7 @@ describe(AssetMediaService.name, () => {
+         size: 42,
+       };
+ 
+-      mocks.asset.create.mockResolvedValue(assetEntity);
++      mocks.asset.createForUpload.mockRejectedValue(new BadRequestException('Quota has been exceeded!'));
+ 
+       await expect(
+         sut.uploadAsset(
+@@ -325,19 +325,8 @@ describe(AssetMediaService.name, () => {
+         ),
+       ).rejects.toBeInstanceOf(BadRequestException);
+ 
+-      expect(mocks.asset.create).not.toHaveBeenCalled();
+-      expect(mocks.asset.remove).not.toHaveBeenCalled();
+-      expect(mocks.job.queue).toHaveBeenCalledWith({
+-        name: JobName.FileDelete,
+-        data: { files: [file.originalPath, undefined] },
+-      });
+-      expect(mocks.event.emit).not.toHaveBeenCalled();
++      expect(mocks.asset.createForUpload).toHaveBeenCalled();
+       expect(mocks.user.updateUsage).not.toHaveBeenCalledWith(authStub.user1.user.id, file.size);
+-      expect(mocks.storage.utimes).not.toHaveBeenCalledWith(
+-        file.originalPath,
+-        expect.any(Date),
+-        new Date(createDto.fileModifiedAt),
+-      );
+     });
+ 
+     it('should handle a file upload', async () => {
+@@ -350,21 +339,101 @@ describe(AssetMediaService.name, () => {
+         size: 42,
+       };
+ 
+-      mocks.asset.create.mockResolvedValue(assetEntity);
++      mocks.asset.createForUpload.mockResolvedValue(assetEntity);
+ 
+       await expect(sut.uploadAsset(authStub.user1, createDto, file)).resolves.toEqual({
+         id: 'id_1',
+         status: AssetMediaStatus.CREATED,
+       });
+ 
+-      expect(mocks.asset.create).toHaveBeenCalled();
++      expect(mocks.asset.createForUpload).toHaveBeenCalled();
+       expect(mocks.storage.utimes).toHaveBeenCalledWith(
+         file.originalPath,
+         expect.any(Date),
+         new Date(createDto.fileModifiedAt),
+       );
++      expect(mocks.asset.createForUpload).toHaveBeenCalledWith(
++        expect.objectContaining({ originalPath: file.originalPath }),
++        expect.objectContaining({ storageSaver: false, fileSize: file.size }),
++      );
++      expect(mocks.job.queue).not.toHaveBeenCalled();
++    });
++
++    it('acknowledges the durable original without waiting for Redis or workflow hooks', async () => {
++      mocks.asset.createForUpload.mockResolvedValue(assetEntity);
++      mocks.event.emit.mockReturnValue(new Promise(() => {}));
++      mocks.job.queue.mockReturnValue(new Promise(() => {}));
++
++      await expect(sut.uploadAsset(authStub.user1, createDto, fileStub.photo)).resolves.toEqual({
++        id: assetEntity.id,
++        status: AssetMediaStatus.CREATED,
++      });
++      expect(mocks.job.queue).not.toHaveBeenCalled();
++      expect(mocks.event.emit).toHaveBeenCalledWith('AssetCreate', { asset: assetEntity });
++    });
++
++    it('keeps an accepted original if a progress notification fails', async () => {
++      mocks.asset.createForUpload.mockResolvedValue(assetEntity);
++      mocks.websocket.clientSend.mockImplementation(() => {
++        throw new Error('notification unavailable');
++      });
++
++      await expect(
++        sut.uploadAsset(authStub.user1, { ...createDto, storageSaver: true }, fileStub.photo),
++      ).resolves.toEqual({ id: assetEntity.id, status: AssetMediaStatus.CREATED });
++      expect(mocks.job.queue).not.toHaveBeenCalled();
++      expect(mocks.storage.unlink).not.toHaveBeenCalled();
+     });
+ 
++    it('recovers a lost database acknowledgment from the permanent original receipt', async () => {
++      mocks.asset.createForUpload.mockRejectedValue(new Error('commit acknowledgment lost'));
++      mocks.asset.getUploadReceipt.mockResolvedValue({
++        assetId: assetEntity.id,
++        originalPath: fileStub.photo.originalPath,
++      });
++
++      await expect(sut.uploadAsset(authStub.user1, createDto, fileStub.photo)).resolves.toEqual({
++        id: assetEntity.id,
++        status: AssetMediaStatus.CREATED,
++      });
++      expect(mocks.job.queue).not.toHaveBeenCalled();
++      expect(mocks.storage.unlink).not.toHaveBeenCalled();
++    });
++
++    it('preserves an original if database ownership cannot be determined', async () => {
++      mocks.asset.createForUpload.mockRejectedValue(new Error('commit acknowledgment lost'));
++      mocks.asset.getUploadReceipt.mockRejectedValue(new Error('database unavailable'));
++
++      await expect(sut.uploadAsset(authStub.user1, createDto, fileStub.photo)).rejects.toThrow(
++        'commit acknowledgment lost',
++      );
++      expect(mocks.job.queue).not.toHaveBeenCalled();
++      expect(mocks.storage.unlink).not.toHaveBeenCalled();
++    });
++
++    it.each([AssetType.Image, AssetType.Video])(
++      'persists a new Storage Saver %s upload for deferred processing',
++      async (type) => {
++        const file = {
++          uuid: 'random-uuid',
++          originalPath: 'fake_path/asset_1.jpeg',
++          mimeType: 'image/jpeg',
++          checksum: Buffer.from('file hash', 'utf8'),
++          originalName: 'asset_1.jpeg',
++          size: 42,
++        };
++        mocks.asset.createForUpload.mockResolvedValue({ ...assetEntity, type });
++
++        await sut.uploadAsset(authStub.user1, { ...createDto, storageSaver: true }, file);
++
++        expect(mocks.asset.createForUpload).toHaveBeenCalledWith(
++          expect.anything(),
++          expect.objectContaining({ storageSaver: true, fileSize: file.size }),
++        );
++        expect(mocks.job.queue).not.toHaveBeenCalled();
++      },
++    );
++
+     it('should handle a duplicate', async () => {
+       const file = {
+         uuid: 'random-uuid',
+@@ -377,7 +446,7 @@ describe(AssetMediaService.name, () => {
+       const error = new Error('unique key violation');
+       (error as any).constraint_name = ASSET_CHECKSUM_CONSTRAINT;
+ 
+-      mocks.asset.create.mockRejectedValue(error);
++      mocks.asset.createForUpload.mockRejectedValue(error);
+       mocks.asset.getUploadAssetIdByChecksum.mockResolvedValue(assetEntity.id);
+ 
+       await expect(sut.uploadAsset(authStub.user1, createDto, file)).resolves.toEqual({
+@@ -404,7 +473,7 @@ describe(AssetMediaService.name, () => {
+       const error = new Error('unique key violation');
+       (error as any).constraint_name = ASSET_CHECKSUM_CONSTRAINT;
+ 
+-      mocks.asset.create.mockRejectedValue(error);
++      mocks.asset.createForUpload.mockRejectedValue(error);
+ 
+       await expect(sut.uploadAsset(authStub.user1, createDto, file)).rejects.toBeInstanceOf(
+         InternalServerErrorException,
+@@ -424,7 +493,7 @@ describe(AssetMediaService.name, () => {
+       const asset = AssetFactory.create({ livePhotoVideoId: motionAsset.id });
+       mocks.access.asset.checkOwnerAccess.mockResolvedValue(new Set([motionAsset.id]));
+       mocks.asset.getById.mockResolvedValueOnce(getForAsset(motionAsset));
+-      mocks.asset.create.mockResolvedValueOnce(asset);
++      mocks.asset.createForUpload.mockResolvedValueOnce(asset);
+ 
+       await expect(
+         sut.uploadAsset(authStub.user1, { ...createDto, livePhotoVideoId: motionAsset.id }, fileStub.livePhotoStill),
+@@ -442,7 +511,7 @@ describe(AssetMediaService.name, () => {
+       const asset = AssetFactory.create();
+       mocks.access.asset.checkOwnerAccess.mockResolvedValue(new Set([motionAsset.id]));
+       mocks.asset.getById.mockResolvedValueOnce(getForAsset(motionAsset));
+-      mocks.asset.create.mockResolvedValueOnce(asset);
++      mocks.asset.createForUpload.mockResolvedValueOnce(asset);
+ 
+       await expect(
+         sut.uploadAsset(authStub.user1, { ...createDto, livePhotoVideoId: motionAsset.id }, fileStub.livePhotoStill),
+@@ -465,8 +534,7 @@ describe(AssetMediaService.name, () => {
+       mocks.access.asset.checkSharedLinkAccess.mockResolvedValue(new Set([motionAsset.id]));
+       mocks.access.asset.checkOwnerAccess.mockResolvedValue(new Set([motionAsset.id]));
+       mocks.asset.getById.mockResolvedValueOnce(getForAsset(motionAsset));
+-      mocks.asset.create.mockResolvedValueOnce(asset);
+-      mocks.sharedLink.addAssets.mockResolvedValue([]);
++      mocks.asset.createForUpload.mockResolvedValueOnce(asset);
+ 
+       await expect(
+         sut.uploadAsset(auth, { ...createDto, livePhotoVideoId: motionAsset.id }, fileStub.livePhotoStill),
+@@ -482,7 +550,12 @@ describe(AssetMediaService.name, () => {
+       expect(mocks.access.asset.checkOwnerAccess).toHaveBeenCalledWith(auth.user.id, new Set([motionAsset.id]), false);
+       expect(mocks.asset.getById).toHaveBeenCalledWith(motionAsset.id);
+       expect(mocks.asset.update).toHaveBeenCalledWith({ id: motionAsset.id, visibility: AssetVisibility.Hidden });
+-      expect(mocks.asset.create).toHaveBeenCalledWith(expect.objectContaining({ livePhotoVideoId: motionAsset.id }));
++      expect(mocks.asset.createForUpload).toHaveBeenCalledWith(
++        expect.objectContaining({ livePhotoVideoId: motionAsset.id }),
++        expect.objectContaining({
++          sharedLink: { id: auth.sharedLink!.id, albumId: auth.sharedLink!.albumId },
++        }),
++      );
+     });
+ 
+     it('should not link a live photo video that is not in the shared link', async () => {
+@@ -497,7 +570,7 @@ describe(AssetMediaService.name, () => {
+ 
+       expect(mocks.asset.getById).not.toHaveBeenCalled();
+       expect(mocks.asset.update).not.toHaveBeenCalled();
+-      expect(mocks.asset.create).not.toHaveBeenCalled();
++      expect(mocks.asset.createForUpload).not.toHaveBeenCalled();
+     });
+ 
+     it('should not link a live photo video in the shared link that is owned by another user', async () => {
+@@ -512,13 +585,13 @@ describe(AssetMediaService.name, () => {
+ 
+       expect(mocks.asset.getById).not.toHaveBeenCalled();
+       expect(mocks.asset.update).not.toHaveBeenCalled();
+-      expect(mocks.asset.create).not.toHaveBeenCalled();
++      expect(mocks.asset.createForUpload).not.toHaveBeenCalled();
+     });
+ 
+     it('should handle a sidecar file', async () => {
+       const asset = AssetFactory.from().file({ type: AssetFileType.Sidecar }).build();
+       mocks.asset.getById.mockResolvedValueOnce(getForAsset(asset));
+-      mocks.asset.create.mockResolvedValueOnce(asset);
++      mocks.asset.createForUpload.mockResolvedValueOnce(asset);
+ 
+       await expect(sut.uploadAsset(authStub.user1, createDto, fileStub.photo, fileStub.photoSidecar)).resolves.toEqual({
+         status: AssetMediaStatus.CREATED,
+@@ -911,7 +984,8 @@ describe(AssetMediaService.name, () => {
+   });
+ 
+   describe('onUploadError', () => {
+-    it('should queue a job to delete the uploaded file', async () => {
++    it('deletes a failed partial upload without depending on Redis', async () => {
++      mocks.storage.checkFileExists.mockResolvedValue(true);
+       const request = {
+         body: {},
+         user: authStub.user1,
+@@ -930,10 +1004,10 @@ describe(AssetMediaService.name, () => {
+ 
+       await sut.onUploadError(request, file);
+ 
+-      expect(mocks.job.queue).toHaveBeenCalledWith({
+-        name: JobName.FileDelete,
+-        data: { files: [expect.stringContaining('/data/upload/user-id/ra/nd/random-uuid.jpg')] },
+-      });
++      expect(mocks.storage.unlink).toHaveBeenCalledWith(
++        expect.stringContaining('/data/upload/user-id/ra/nd/random-uuid.jpg'),
++      );
++      expect(mocks.job.queue).not.toHaveBeenCalled();
+     });
+   });
+ });
+diff --git a/server/src/services/asset-media.service.ts b/server/src/services/asset-media.service.ts
+index 15d356492b677a4e8770280a45c1d89869d7fa49..b14ffe0496ce6139308390b062cd3f0ffc674818 100644
+--- a/server/src/services/asset-media.service.ts
++++ b/server/src/services/asset-media.service.ts
+@@ -1,7 +1,7 @@
+ import { BadRequestException, Injectable, InternalServerErrorException, NotFoundException } from '@nestjs/common';
+ import sanitize from 'sanitize-filename';
+ import { StorageCore } from 'src/cores/storage.core.js';
+-import { Asset, AuthSharedLink } from 'src/database.js';
++import { AuthSharedLink } from 'src/database.js';
+ import {
+   AssetBulkUploadCheckResponseDto,
+   AssetMediaResponseDto,
+@@ -121,7 +121,9 @@ export class AssetMediaService extends BaseService {
+     const uploadFolder = this.getUploadFolder(asUploadRequest(request, file));
+     const uploadPath = `${uploadFolder}/${uploadFilename}`;
+ 
+-    await this.jobRepository.queue({ name: JobName.FileDelete, data: { files: [uploadPath] } });
++    if (await this.storageRepository.checkFileExists(uploadPath)) {
++      await this.storageRepository.unlink(uploadPath);
++    }
+   }
+ 
+   async uploadAsset(
+@@ -130,7 +132,8 @@ export class AssetMediaService extends BaseService {
+     file: UploadFile,
+     sidecarFile?: UploadFile,
+   ): Promise<AssetMediaResponseDto> {
+-    let asset: Asset | undefined;
++    let acceptedId: string | undefined;
++    let creationAttempted = false;
+     try {
+       await this.requireAccess({
+         auth,
+@@ -139,8 +142,6 @@ export class AssetMediaService extends BaseService {
+         ids: [auth.user.id],
+       });
+ 
+-      this.requireQuota(auth, file.size);
+-
+       if (dto.livePhotoVideoId) {
+         if (auth.sharedLink) {
+           const ids = new Set([dto.livePhotoVideoId]);
+@@ -161,59 +162,95 @@ export class AssetMediaService extends BaseService {
+         );
+       }
+ 
+-      asset = await this.assetRepository.create({
+-        ownerId: auth.user.id,
+-        libraryId: null,
+-
+-        checksum: file.checksum,
+-        checksumAlgorithm: ChecksumAlgorithm.sha1File,
+-        originalPath: file.originalPath,
+-
+-        fileCreatedAt: dto.fileCreatedAt,
+-        fileModifiedAt: dto.fileModifiedAt,
+-        localDateTime: dto.fileCreatedAt,
+-
+-        type: mimeTypes.assetType(file.originalPath),
+-        isFavorite: dto.isFavorite,
+-        duration: dto.duration || null,
+-        visibility: dto.visibility ?? AssetVisibility.Timeline,
+-        livePhotoVideoId: dto.livePhotoVideoId,
+-        originalFileName: dto.filename || file.originalName,
+-      });
+-
+-      if (dto.metadata?.length) {
+-        await this.assetRepository.upsertMetadata(asset.id, dto.metadata);
+-      }
+-
+       if (sidecarFile) {
+-        await this.assetRepository.upsertFile({
+-          assetId: asset.id,
+-          path: sidecarFile.originalPath,
+-          type: AssetFileType.Sidecar,
+-        });
+         await this.storageRepository.utimes(sidecarFile.originalPath, new Date(), new Date(dto.fileModifiedAt));
+       }
+       await this.storageRepository.utimes(file.originalPath, new Date(), new Date(dto.fileModifiedAt));
+-      await this.assetRepository.upsertExif({
+-        exif: { assetId: asset.id, fileSizeInByte: file.size },
+-        lockedPropertiesBehavior: 'override',
+-      });
+ 
+-      await this.jobRepository.queue({ name: JobName.AssetExtractMetadata, data: { id: asset.id, source: 'upload' } });
++      creationAttempted = true;
++      const asset = await this.assetRepository.createForUpload(
++        {
++          ownerId: auth.user.id,
++          libraryId: null,
++
++          checksum: file.checksum,
++          checksumAlgorithm: ChecksumAlgorithm.sha1File,
++          originalPath: file.originalPath,
++
++          fileCreatedAt: dto.fileCreatedAt,
++          fileModifiedAt: dto.fileModifiedAt,
++          localDateTime: dto.fileCreatedAt,
++
++          type: mimeTypes.assetType(file.originalPath),
++          isFavorite: dto.isFavorite,
++          duration: dto.duration || null,
++          visibility: dto.visibility ?? AssetVisibility.Timeline,
++          livePhotoVideoId: dto.livePhotoVideoId,
++          originalFileName: dto.filename || file.originalName,
++        },
++        {
++          storageSaver: dto.storageSaver ?? false,
++          fileSize: file.size,
++          sidecarPath: sidecarFile?.originalPath,
++          metadata: dto.metadata,
++          sharedLink: auth.sharedLink ? { id: auth.sharedLink.id, albumId: auth.sharedLink.albumId } : undefined,
++        },
++      );
++      acceptedId = asset.id;
++
++      // Quota usage and the processing outbox are already committed. Redis and
++      // optional workflow hooks must never hold up the receipt or delete this original.
++      void this.eventRepository.emit('AssetCreate', { asset }).catch((error) => {
++        this.logger.warn(`Asset ${asset.id} was saved, but an upload hook failed: ${error}`);
++      });
++      if (dto.storageSaver) {
++        this.websocketRepository.clientSend('StorageSaverProgressV1', asset.ownerId, {
++          assetId: asset.id,
++          userId: asset.ownerId,
++          progress: 0,
++          state: 'queued',
++          originalBytes: file.size,
++        });
++      }
+ 
+       if (auth.sharedLink) {
+         await this.addToSharedLink(auth.sharedLink, asset.id);
+       }
+ 
+-      await this.eventRepository.emit('AssetCreate', { asset, file });
+-
+       return { id: asset.id, status: AssetMediaStatus.CREATED };
+     } catch (error: any) {
+-      // clean up files
+-      await this.jobRepository.queue({
+-        name: JobName.FileDelete,
+-        data: { files: [file.originalPath, sidecarFile?.originalPath] },
+-      });
++      if (acceptedId) {
++        this.logger.warn(`Asset ${acceptedId} was saved; post-upload notification failed: ${error}`);
++        return { id: acceptedId, status: AssetMediaStatus.CREATED };
++      }
++      // A connection can fail while acknowledging a committed transaction.
++      // Re-check ownership before treating the uploaded bytes as disposable.
++      if (creationAttempted && !isAssetChecksumConstraint(error)) {
++        try {
++          const receipt = await this.assetRepository.getUploadReceipt(auth.user.id, file.checksum);
++          if (receipt?.originalPath === file.originalPath) {
++            return { id: receipt.assetId, status: AssetMediaStatus.CREATED };
++          }
++          const durable = await this.assetRepository.getByChecksum({ ownerId: auth.user.id, checksum: file.checksum });
++          if (durable?.originalPath === file.originalPath) {
++            return { id: durable.id, status: AssetMediaStatus.CREATED };
++          }
++        } catch (lookupError) {
++          this.logger.warn(
++            `Could not verify upload ownership; preserving original ${file.originalPath}: ${lookupError}`,
++          );
++          throw error;
++        }
++      }
++
++      // Only uncommitted temporary files are eligible for cleanup. An unavailable
++      // scheduler must not replace the real upload error or block a duplicate receipt.
++      void this.jobRepository
++        .queue({
++          name: JobName.FileDelete,
++          data: { files: [file.originalPath, sidecarFile?.originalPath] },
++        })
++        .catch((cleanupError) => this.logger.warn(`Upload cleanup scheduling failed: ${cleanupError}`));
+ 
+       // handle duplicates with a success response
+       if (isAssetChecksumConstraint(error)) {
+@@ -231,11 +268,6 @@ export class AssetMediaService extends BaseService {
+         return { status: AssetMediaStatus.DUPLICATE, id: duplicateId };
+       }
+ 
+-      // clean up the asset row if one was created
+-      if (asset) {
+-        await this.assetRepository.remove({ id: asset.id });
+-      }
+-
+       this.logger.error(`Error uploading file ${error}`, error?.stack);
+       throw error;
+     }
+@@ -367,10 +399,4 @@ export class AssetMediaService extends BaseService {
+       recipientIds: userIds,
+     });
+   }
+-
+-  private requireQuota(auth: AuthDto, size: number) {
+-    if (auth.user.quotaSizeInBytes !== null && auth.user.quotaSizeInBytes < auth.user.quotaUsageInBytes + size) {
+-      throw new BadRequestException('Quota has been exceeded!');
+-    }
+-  }
+ }
+diff --git a/server/src/services/cli.service.spec.ts b/server/src/services/cli.service.spec.ts
+index 4f948a4bc5f752e9448058872041b5bae8769ca5..5b84f3ab8b315256d991e95f3f449c369264e491 100644
+--- a/server/src/services/cli.service.spec.ts
++++ b/server/src/services/cli.service.spec.ts
+@@ -168,7 +168,7 @@ describe(CliService.name, () => {
+       });
+     });
+ 
+-    const RE_LOGIN_URL = /https:\/\/my.immich.app\/maintenance\?token=([A-Za-z0-9-_]*\.[A-Za-z0-9-_]*\.[A-Za-z0-9-_]*)/;
++    const RE_LOGIN_URL = /http:\/\/localhost:2283\/maintenance\?token=([A-Za-z0-9-_]*\.[A-Za-z0-9-_]*\.[A-Za-z0-9-_]*)/;
+ 
+     it('should return a valid login URL', async () => {
+       mocks.systemMetadata.get.mockResolvedValue({
+diff --git a/server/src/services/database.service.spec.ts b/server/src/services/database.service.spec.ts
+index 9da35bdc60963c06a662421fd7fd32077c0bc8a6..3a0919e93db572ee1ce538d3b803cd7d53681149 100644
+--- a/server/src/services/database.service.spec.ts
++++ b/server/src/services/database.service.spec.ts
+@@ -111,7 +111,7 @@ describe(DatabaseService.name, () => {
+         ]);
+ 
+         await expect(sut.onBootstrap()).rejects.toThrow(
+-          `The ${extensionName} extension version is ${versionBelowRange}, but Immich only supports ${extensionRange}`,
++          `The ${extensionName} extension version is ${versionBelowRange}, but Inhouse Photos only supports ${extensionRange}`,
+         );
+ 
+         expect(mocks.database.runMigrations).not.toHaveBeenCalled();
+@@ -231,7 +231,7 @@ describe(DatabaseService.name, () => {
+         ]);
+ 
+         await expect(sut.onBootstrap()).rejects.toThrow(
+-          `The ${extensionName} extension version is ${versionAboveRange}, but Immich only supports`,
++          `The ${extensionName} extension version is ${versionAboveRange}, but Inhouse Photos only supports ${extensionRange}`,
+         );
+ 
+         expect(mocks.database.updateVectorExtension).not.toHaveBeenCalled();
+diff --git a/server/src/services/database.service.ts b/server/src/services/database.service.ts
+index 67316b526aa4e29cf70e332f53a86bd77f52c973..ffa15134ee58b47c827405442d97d59dd109499a 100644
+--- a/server/src/services/database.service.ts
++++ b/server/src/services/database.service.ts
+@@ -23,32 +23,32 @@ const messages = {
+     Please run 'DROP EXTENSION IF EXISTS ${extension}' and switch to a release version.
+     See https://docs.immich.app/guides/database-queries for how to query the database.`,
+   outOfRange: ({ name, version, range }: OutOfRangeArgs) =>
+-    `The ${name} extension version is ${version}, but Immich only supports ${range}.
++    `The ${name} extension version is ${version}, but Inhouse Photos only supports ${range}.
+     Please change ${name} to a compatible version in the Postgres instance.`,
+   createFailed: ({ name, extension }: CreateFailedArgs) =>
+     `Failed to activate ${name} extension.
+     Please ensure the Postgres instance has ${name} installed.
+ 
+-    If the Postgres instance already has ${name} installed, Immich may not have the necessary permissions to activate it.
++    If the Postgres instance already has ${name} installed, Inhouse Photos may not have the necessary permissions to activate it.
+     In this case, please run 'CREATE EXTENSION IF NOT EXISTS ${extension} CASCADE' manually as a superuser.
+     See https://docs.immich.app/guides/database-queries for how to query the database.`,
+   updateFailed: ({ name, extension, availableVersion }: UpdateFailedArgs) =>
+     `The ${name} extension can be updated to ${availableVersion}.
+-    Immich attempted to update the extension, but failed to do so.
+-    This may be because Immich does not have the necessary permissions to update the extension.
++    Inhouse Photos attempted to update the extension, but failed to do so.
++    This may be because Inhouse Photos does not have the necessary permissions to update the extension.
+ 
+     Please run 'ALTER EXTENSION ${extension} UPDATE' manually as a superuser.
+     See https://docs.immich.app/guides/database-queries for how to query the database.`,
+   dropFailed: ({ name, extension }: DropFailedArgs) =>
+     `The ${name} extension is no longer needed, but could not be dropped.
+-    This may be because Immich does not have the necessary permissions to drop the extension.
++    This may be because Inhouse Photos does not have the necessary permissions to drop the extension.
+ 
+     Please run 'DROP EXTENSION ${extension};' manually as a superuser.
+     See https://docs.immich.app/guides/database-queries for how to query the database.`,
+   invalidDowngrade: ({ name, installedVersion, availableVersion }: InvalidDowngradeArgs) =>
+     `The database currently has ${name} ${installedVersion} activated, but the Postgres instance only has ${availableVersion} available.
+     This most likely means the extension was downgraded.
+-    If ${name} ${installedVersion} is compatible with Immich, please ensure the Postgres instance has this available.`,
++    If ${name} ${installedVersion} is compatible with Inhouse Photos, please ensure the Postgres instance has this available.`,
+ };
+ 
+ @Injectable()
+diff --git a/server/src/services/index.ts b/server/src/services/index.ts
+index 0599fa4c519a7b00e13f665d89bbd541b53a6755..d860989a7fecf1943ee003aa25693a81c480bf74 100644
+--- a/server/src/services/index.ts
++++ b/server/src/services/index.ts
+@@ -26,6 +26,7 @@ import { MetadataService } from 'src/services/metadata.service.js';
+ import { NotificationAdminService } from 'src/services/notification-admin.service.js';
+ import { NotificationService } from 'src/services/notification.service.js';
+ import { OcrService } from 'src/services/ocr.service.js';
++import { PairingService } from 'src/services/pairing.service.js';
+ import { PartnerService } from 'src/services/partner.service.js';
+ import { PasskeyService } from 'src/services/passkey.service.js';
+ import { PersonService } from 'src/services/person.service.js';
+@@ -47,6 +48,7 @@ import { TelemetryService } from 'src/services/telemetry.service.js';
+ import { TimelineService } from 'src/services/timeline.service.js';
+ import { TranscodingService } from 'src/services/transcoding.service.js';
+ import { TrashService } from 'src/services/trash.service.js';
++import { UploadProcessingService } from 'src/services/upload-processing.service.js';
+ import { UserAdminService } from 'src/services/user-admin.service.js';
+ import { UserService } from 'src/services/user.service.js';
+ import { VersionService } from 'src/services/version.service.js';
+@@ -84,6 +86,7 @@ export const services = [
+   OcrService,
+   ClusterGroupService,
+   PartnerService,
++  PairingService,
+   PasskeyService,
+   PersonService,
+   PluginService,
+@@ -104,6 +107,7 @@ export const services = [
+   TimelineService,
+   TranscodingService,
+   TrashService,
++  UploadProcessingService,
+   UserAdminService,
+   UserService,
+   VersionService,
+diff --git a/server/src/services/job.service.ts b/server/src/services/job.service.ts
+index 374881015ceaf644a40981ffec3c90ddb5c78070..f60f3f2eae2ed790193ccddd45a2a7f6d9fe9951 100644
+--- a/server/src/services/job.service.ts
++++ b/server/src/services/job.service.ts
+@@ -115,6 +115,9 @@ export class JobService extends BaseService {
+       }
+ 
+       case JobName.StorageTemplateMigrationSingle: {
++        if (item.data.durableUpload) {
++          break;
++        }
+         if (item.data.source === 'upload' || item.data.source === 'copy') {
+           await this.jobRepository.queue({ name: JobName.AssetGenerateThumbnails, data: item.data });
+         }
+diff --git a/server/src/services/maintenance.service.spec.ts b/server/src/services/maintenance.service.spec.ts
+index d00881377766b5ae1403f55d9c6038bc59260f75..1ffe92e9b939d97c512562ac6d5aa9a7b70f7b4b 100644
+--- a/server/src/services/maintenance.service.spec.ts
++++ b/server/src/services/maintenance.service.spec.ts
+@@ -176,7 +176,7 @@ describe(MaintenanceService.name, () => {
+         }),
+       ).resolves.toEqual(
+         expect.stringMatching(
+-          /^https:\/\/my.immich.app\/maintenance\?token=[A-Za-z0-9-_]*\.[A-Za-z0-9-_]*\.[A-Za-z0-9-_]*$/,
++          /^http:\/\/localhost:2283\/maintenance\?token=[A-Za-z0-9-_]*\.[A-Za-z0-9-_]*\.[A-Za-z0-9-_]*$/,
+         ),
+       );
+ 
+diff --git a/server/src/services/media.service.ts b/server/src/services/media.service.ts
+index 3d86381188a2bbdd6bd3e16732f33ca8d80f3a16..2f260e408550ccdcd10bbb3d1e1170d42afc9dde 100644
+--- a/server/src/services/media.service.ts
++++ b/server/src/services/media.service.ts
+@@ -1,4 +1,6 @@
+ import { Injectable } from '@nestjs/common';
++import { createHash } from 'node:crypto';
++import path from 'node:path';
+ import { FACE_THUMBNAIL_SIZE, THUMBNAIL_DECODING_TIER } from 'src/constants.js';
+ import { ImagePathOptions, StorageCore, ThumbnailPathEntity } from 'src/cores/storage.core.js';
+ import { AssetFile } from 'src/database.js';
+@@ -25,6 +27,7 @@ import {
+   VideoContainer,
+ } from 'src/enum.js';
+ import { AssetJobRepository } from 'src/repositories/asset-job.repository.js';
++import type { ArgOf } from 'src/repositories/event.repository.js';
+ import { BoundingBox } from 'src/repositories/machine-learning.repository.js';
+ import { BaseService } from 'src/services/base.service.js';
+ import type {
+@@ -39,7 +42,7 @@ import type {
+   VideoStreamInfo,
+ } from 'src/types.js';
+ import { getAssetFile, getDimensions } from 'src/utils/asset.util.js';
+-import { tokenizeForSearch } from 'src/utils/database.js';
++import { ASSET_CHECKSUM_CONSTRAINT, tokenizeForSearch } from 'src/utils/database.js';
+ import { checkFaceVisibility, checkOcrVisibility } from 'src/utils/editor.js';
+ import { BaseConfig, ThumbnailConfig } from 'src/utils/media.js';
+ import { mimeTypes } from 'src/utils/mime-types.js';
+@@ -66,6 +69,194 @@ export class MediaService extends BaseService {
+     this.videoInterfaces = await this.storageCore.getVideoInterfaces();
+   }
+ 
++  @OnEvent({ name: 'StorageSaverProgress', server: true, workers: [ImmichWorker.Api] })
++  handleStorageSaverProgress(event: ArgOf<'StorageSaverProgress'>) {
++    this.websocketRepository.clientSend('StorageSaverProgressV1', event.userId, event);
++  }
++
++  @OnJob({ name: JobName.AssetCompressStorageSaver, queue: QueueName.StorageSaverCompression })
++  handleStorageSaverCompression(data: JobOf<JobName.AssetCompressStorageSaver>): Promise<JobStatus> {
++    return this.compressStorageSaverAsset(data, false);
++  }
++
++  @OnJob({ name: JobName.AssetCompressStorageSaverVideo, queue: QueueName.StorageSaverVideoCompression })
++  handleStorageSaverVideoCompression(data: JobOf<JobName.AssetCompressStorageSaverVideo>): Promise<JobStatus> {
++    return this.compressStorageSaverAsset(data, true);
++  }
++
++  private async compressStorageSaverAsset(
++    { id, durableUpload }: JobOf<JobName.AssetCompressStorageSaver>,
++    videoWorker: boolean,
++  ): Promise<JobStatus> {
++    const asset = await this.assetRepository.getById(id);
++    if (!asset?.originalPath) {
++      return JobStatus.Failed;
++    }
++
++    // Drain videos already waiting in the old mixed queue without encoding
++    // them there. New uploads go directly to the appropriate queue.
++    if (asset.type === AssetType.Video && !videoWorker) {
++      await this.jobRepository.queue({ name: JobName.AssetCompressStorageSaverVideo, data: { id } });
++      return JobStatus.Success;
++    }
++
++    const sourcePath = asset.originalPath;
++    // A previous attempt may have committed the new path and then failed while
++    // updating usage or scheduling cleanup. Never transcode the committed file
++    // again (or delete it on a retry).
++    if (/\.storage-saver\.(?:jpg|mp4)$/i.test(sourcePath)) {
++      const previousPath = sourcePath.replace(/\.storage-saver\.(?:jpg|mp4)$/i, '');
++      await this.jobRepository.queue({ name: JobName.UserSyncUsage });
++      if (await this.storageRepository.checkFileExists(previousPath)) {
++        await this.jobRepository.queue({ name: JobName.FileDelete, data: { files: [previousPath] } });
++      }
++      if (!durableUpload) {
++        await this.jobRepository.queue({ name: JobName.AssetExtractMetadata, data: { id, source: 'upload' } });
++      }
++      return JobStatus.Success;
++    }
++    const isGif = asset.originalFileName.toLowerCase().endsWith('.gif');
++    const extension = asset.type === AssetType.Video ? '.mp4' : '.jpg';
++    const outputPath = `${sourcePath}.storage-saver${extension}`;
++    const sourceStats = await this.storageRepository.stat(sourcePath);
++    let lastReportedProgress = -1;
++    let pathCommitted = false;
++    let committedBytes: number | undefined;
++    let processingComplete = false;
++    let lastReportedState: ArgOf<'StorageSaverProgress'>['state'] | undefined;
++    const report = (progress: number, state: ArgOf<'StorageSaverProgress'>['state'], outputBytes?: number) => {
++      if (state === 'completed' || state === 'skipped') {
++        processingComplete = true;
++      }
++      const normalizedProgress = Math.min(1, Math.max(0, progress));
++      if (
++        state === 'compressing' &&
++        lastReportedState === state &&
++        normalizedProgress < 1 &&
++        normalizedProgress - lastReportedProgress < 0.01
++      ) {
++        return;
++      }
++      lastReportedProgress = normalizedProgress;
++      lastReportedState = state;
++      this.websocketRepository.serverSend('StorageSaverProgress', {
++        assetId: id,
++        userId: asset.ownerId,
++        progress: normalizedProgress,
++        state,
++        originalBytes: sourceStats.size,
++        outputBytes,
++      });
++    };
++
++    try {
++      report(0.01, 'compressing');
++      if (asset.type === AssetType.Video) {
++        const encoded = await this.mediaRepository.compressStorageSaverVideo(sourcePath, outputPath, (progress) =>
++          report(progress, 'compressing'),
++        );
++        if (!encoded) {
++          report(1, 'skipped', sourceStats.size);
++          return JobStatus.Skipped;
++        }
++      } else if (asset.type === AssetType.Image && !isGif) {
++        const encoded = await this.mediaRepository.compressStorageSaverImage(
++          sourcePath,
++          outputPath,
++          sourceStats.size,
++          (progress) => report(progress, 'compressing'),
++        );
++        if (!encoded) {
++          report(1, 'skipped', sourceStats.size);
++          return JobStatus.Skipped;
++        }
++      } else {
++        report(1, 'skipped', sourceStats.size);
++        return JobStatus.Skipped;
++      }
++
++      const outputStats = await this.storageRepository.stat(outputPath);
++      if (outputStats.size === 0 || outputStats.size >= sourceStats.size) {
++        await this.storageRepository.unlink(outputPath);
++        report(1, 'skipped', sourceStats.size);
++        return JobStatus.Skipped;
++      }
++
++      const checksum = createHash('sha1');
++      for await (const chunk of this.storageRepository.createPlainReadStream(outputPath)) {
++        checksum.update(chunk);
++      }
++
++      const originalFileName = `${path.parse(asset.originalFileName).name}${extension}`;
++      await this.storageRepository.utimes(outputPath, new Date(), sourceStats.mtime);
++      await this.storageRepository.syncFile(outputPath);
++      committedBytes = outputStats.size;
++      await this.assetRepository.commitStorageSaver({
++        id,
++        sourcePath,
++        outputPath,
++        originalFileName,
++        checksum: checksum.digest(),
++        outputBytes: outputStats.size,
++        sourceBytes: sourceStats.size,
++      });
++      pathCommitted = true;
++      await this.jobRepository.queue({ name: JobName.FileDelete, data: { files: [sourcePath] } });
++      this.logger.log(`Storage Saver reduced asset ${id} from ${sourceStats.size} to ${outputStats.size} bytes`);
++      report(1, 'completed', outputStats.size);
++      return JobStatus.Success;
++    } catch (error: any) {
++      this.logger.error(`Storage Saver failed for asset ${id}: ${error}`, error?.stack);
++      // An interrupted database acknowledgment can throw even after its
++      // transaction committed. Re-read the durable reference before cleanup.
++      let sourceOwned = false;
++      if (!pathCommitted) {
++        try {
++          const durableAsset = await this.assetRepository.getById(id);
++          pathCommitted = durableAsset?.originalPath === outputPath;
++          sourceOwned = durableAsset?.originalPath === sourcePath;
++        } catch {
++          // An unavailable database is not proof that the file is disposable.
++          // Keep both files and retry; it is not proof the source can be deleted either.
++          report(1, 'failed', sourceStats.size);
++          return JobStatus.Failed;
++        }
++      }
++      if (!pathCommitted && (await this.storageRepository.checkFileExists(outputPath))) {
++        await this.storageRepository.unlink(outputPath);
++      }
++      // Distinct originals can encode to the same canonical bytes. Keep the
++      // uploaded original rather than repeatedly re-encoding a uniqueness conflict.
++      if (!pathCommitted && sourceOwned && error?.constraint_name === ASSET_CHECKSUM_CONSTRAINT) {
++        report(1, 'skipped', sourceStats.size);
++        return JobStatus.Skipped;
++      }
++      // BullMQ does not retry a JobStatus.Failed result in this project. Repair
++      // bookkeeping explicitly and consider the asset complete once its durable
++      // path is switched; the old source is safer left behind than the new one
++      // deleted. A manual requeue also reaches the idempotent branch above.
++      if (pathCommitted) {
++        try {
++          await this.jobRepository.queue({ name: JobName.UserSyncUsage });
++          await this.jobRepository.queue({ name: JobName.FileDelete, data: { files: [sourcePath] } });
++        } catch (repairError: any) {
++          this.logger.warn(`Storage Saver repair scheduling failed for asset ${id}: ${repairError}`);
++          report(1, 'failed', committedBytes);
++          return JobStatus.Failed;
++        }
++        report(1, 'completed', committedBytes);
++        return JobStatus.Success;
++      }
++      report(1, 'failed', sourceStats.size);
++      return JobStatus.Failed;
++    } finally {
++      // Metadata and thumbnails are generated only after the final file exists.
++      if (processingComplete && !durableUpload) {
++        await this.jobRepository.queue({ name: JobName.AssetExtractMetadata, data: { id, source: 'upload' } });
++      }
++    }
++  }
++
+   @OnJob({ name: JobName.AssetGenerateThumbnailsQueueAll, queue: QueueName.ThumbnailGeneration })
+   async handleQueueGenerateThumbnails({ force }: JobOf<JobName.AssetGenerateThumbnailsQueueAll>): Promise<JobStatus> {
+     const config = await this.getConfig({ withCache: true });
+diff --git a/server/src/services/metadata.service.spec.ts b/server/src/services/metadata.service.spec.ts
+index 255889eae6c895a5516ed619b576cec041d28f97..d2457a5e07e9189cf32517eed86db5adc7664889 100644
+--- a/server/src/services/metadata.service.spec.ts
++++ b/server/src/services/metadata.service.spec.ts
+@@ -447,24 +447,57 @@ describe(MetadataService.name, () => {
+       });
+     });
+ 
+-    it('should discard latitude and longitude on null island', async () => {
++    it.each([
++      [0, 0],
++      [0, 24],
++      [51, 0],
++      [-90, -180],
++      [90, 180],
++    ])('should preserve valid GPS coordinates %s, %s', async (latitude, longitude) => {
+       const asset = AssetFactory.create();
+       mocks.assetJob.getForMetadataExtraction.mockResolvedValue(getForMetadataExtraction(asset));
++      mocks.map.reverseGeocode.mockResolvedValue({ country: null, state: null, city: null });
+       mockReadTags({
+-        GPSLatitude: 0,
+-        GPSLongitude: 0,
++        GPSLatitude: latitude,
++        GPSLongitude: longitude,
+       });
+ 
+       await sut.handleMetadataExtraction({ id: asset.id });
+       expect(mocks.assetJob.getForMetadataExtraction).toHaveBeenCalledWith(asset.id);
+       expect(mocks.asset.upsertExif).toHaveBeenCalledWith(
+         expect.objectContaining({
+-          exif: expect.objectContaining({ latitude: null, longitude: null }),
++          exif: expect.objectContaining({ latitude, longitude }),
+           lockedPropertiesBehavior: 'skip',
+         }),
+       );
+     });
+ 
++    it.each([
++      {},
++      { GPSLatitude: 0 },
++      { GPSLongitude: 0 },
++      { GPSLatitude: null, GPSLongitude: 10 },
++      { GPSLatitude: 12, GPSLongitude: null },
++      { GPSLatitude: '', GPSLongitude: 10 },
++      { GPSLatitude: 12, GPSLongitude: ' '.repeat(3) },
++      { GPSLatitude: false, GPSLongitude: 10 },
++      { GPSLatitude: 15, GPSLongitude: [] },
++      { GPSLatitude: NaN, GPSLongitude: 10 },
++      { GPSLatitude: Infinity, GPSLongitude: 10 },
++      { GPSLatitude: 91, GPSLongitude: 10 },
++      { GPSLatitude: 20, GPSLongitude: -181 },
++    ])('should not invent a location for invalid GPS %j', async (tags) => {
++      const asset = AssetFactory.create();
++      mocks.assetJob.getForMetadataExtraction.mockResolvedValue(getForMetadataExtraction(asset));
++      mockReadTags(tags as ImmichTags);
++
++      await sut.handleMetadataExtraction({ id: asset.id });
++
++      expect(mocks.asset.upsertExif).toHaveBeenCalledWith(
++        expect.objectContaining({ exif: expect.objectContaining({ latitude: null, longitude: null }) }),
++      );
++    });
++
+     it('should extract tags from TagsList', async () => {
+       const asset = AssetFactory.create();
+       mocks.assetJob.getForMetadataExtraction.mockResolvedValue(getForMetadataExtraction(asset));
+diff --git a/server/src/services/metadata.service.ts b/server/src/services/metadata.service.ts
+index 1e968eda86b78ed8f1f61c518109d83d99df3d03..eb6af92ebc02ffc053ca40c947138d3dbe7be856 100644
+--- a/server/src/services/metadata.service.ts
++++ b/server/src/services/metadata.service.ts
+@@ -102,6 +102,9 @@ const validate = <T>(value: T): NonNullable<T> | null => {
+   return value ?? null;
+ };
+ 
++const isCoordinateValue = (value: unknown) =>
++  typeof value === 'number' || (typeof value === 'string' && value.trim().length > 0);
++
+ const validateRange = (value: number | undefined, min: number, max: number): NonNullable<number> | null => {
+   // reutilizes the validate function
+   const val = validate(value);
+@@ -227,6 +230,11 @@ export class MetadataService extends BaseService {
+ 
+   @OnJob({ name: JobName.AssetExtractMetadata, queue: QueueName.MetadataExtraction })
+   async handleMetadataExtraction(data: JobOf<JobName.AssetExtractMetadata>) {
++    if (data.source === 'storage-saver-upload') {
++      await this.jobRepository.queue({ name: JobName.AssetCompressStorageSaver, data: { id: data.id } });
++      return JobStatus.Success;
++    }
++
+     const [{ metadata, reverseGeocoding }, asset] = await Promise.all([
+       this.getConfig({ withCache: true }),
+       this.assetJobRepository.getForMetadataExtraction(data.id),
+@@ -414,6 +422,7 @@ export class MetadataService extends BaseService {
+       assetId: asset.id,
+       userId: asset.ownerId,
+       source: data.source,
++      ...(data.durableUpload && { durableUpload: true }),
+     });
+   }
+ 
+@@ -1081,9 +1090,13 @@ export class MetadataService extends BaseService {
+   }
+ 
+   private hasGeo(tags: ImmichTags) {
++    // Do not coerce a missing coordinate to zero or discard a genuine zero.
++    if (!isCoordinateValue(tags.GPSLatitude) || !isCoordinateValue(tags.GPSLongitude)) {
++      return false;
++    }
+     const lat = Number(tags.GPSLatitude);
+     const lng = Number(tags.GPSLongitude);
+-    return !Number.isNaN(lat) && !Number.isNaN(lng) && (lat !== 0 || lng !== 0);
++    return Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
+   }
+ 
+   private getAutoStackId(tags: ImmichTags | null): string | null {
+diff --git a/server/src/services/notification-admin.service.spec.ts b/server/src/services/notification-admin.service.spec.ts
+index 2ffe700f6eba057f83c0421aef5ffdf7b6dbde54..ecace0a4ebca139dd328720f7c49bb371c436080 100644
+--- a/server/src/services/notification-admin.service.spec.ts
++++ b/server/src/services/notification-admin.service.spec.ts
+@@ -57,11 +57,11 @@ describe(NotificationService.name, () => {
+       await expect(sut.sendTestEmail('', smtpTransport.notifications.smtp)).resolves.not.toThrow();
+       expect(mocks.email.renderEmail).toHaveBeenCalledWith({
+         template: EmailTemplate.TEST_EMAIL,
+-        data: { baseUrl: 'https://my.immich.app', displayName: userStub.admin.name },
++        data: { baseUrl: 'http://localhost:2283', displayName: userStub.admin.name },
+       });
+       expect(mocks.email.sendEmail).toHaveBeenCalledWith(
+         expect.objectContaining({
+-          subject: 'Test email from Immich',
++          subject: 'Test email from Inhouse Photos',
+           smtp: smtpTransport.notifications.smtp.transport,
+         }),
+       );
+@@ -81,7 +81,7 @@ describe(NotificationService.name, () => {
+       });
+       expect(mocks.email.sendEmail).toHaveBeenCalledWith(
+         expect.objectContaining({
+-          subject: 'Test email from Immich',
++          subject: 'Test email from Inhouse Photos',
+           smtp: smtpTransport.notifications.smtp.transport,
+         }),
+       );
+@@ -98,11 +98,11 @@ describe(NotificationService.name, () => {
+       ).resolves.not.toThrow();
+       expect(mocks.email.renderEmail).toHaveBeenCalledWith({
+         template: EmailTemplate.TEST_EMAIL,
+-        data: { baseUrl: 'https://my.immich.app', displayName: userStub.admin.name },
++        data: { baseUrl: 'http://localhost:2283', displayName: userStub.admin.name },
+       });
+       expect(mocks.email.sendEmail).toHaveBeenCalledWith(
+         expect.objectContaining({
+-          subject: 'Test email from Immich',
++          subject: 'Test email from Inhouse Photos',
+           smtp: smtpTransport.notifications.smtp.transport,
+           replyTo: 'demo@immich.app',
+         }),
+diff --git a/server/src/services/notification-admin.service.ts b/server/src/services/notification-admin.service.ts
+index 55ee18abcf17f207729dd02b73a87176b2b5e189..325c78a046abe2e14724d0f025cdd1f59e007acc 100644
+--- a/server/src/services/notification-admin.service.ts
++++ b/server/src/services/notification-admin.service.ts
+@@ -45,7 +45,7 @@ export class NotificationAdminService extends BaseService {
+     });
+     const { messageId } = await this.emailRepository.sendEmail({
+       to: user.email,
+-      subject: 'Test email from Immich',
++      subject: 'Test email from Inhouse Photos',
+       html,
+       text,
+       from: dto.from,
+diff --git a/server/src/services/notification.service.spec.ts b/server/src/services/notification.service.spec.ts
+index 971add822bea81845b53f71b18da71cdbbb87d43..57b11ec92a737fd993df68dca45eec810ed5b3d7 100644
+--- a/server/src/services/notification.service.spec.ts
++++ b/server/src/services/notification.service.spec.ts
+@@ -284,7 +284,7 @@ describe(NotificationService.name, () => {
+       await expect(sut.handleUserSignup({ id: '' })).resolves.toBe(JobStatus.Success);
+       expect(mocks.job.queue).toHaveBeenCalledWith({
+         name: JobName.SendMail,
+-        data: expect.objectContaining({ subject: 'Welcome to Immich' }),
++        data: expect.objectContaining({ subject: 'Welcome to Inhouse Photos' }),
+       });
+     });
+   });
+diff --git a/server/src/services/notification.service.ts b/server/src/services/notification.service.ts
+index a6964c0bbfc7b5ee72a12c7cdd4cd01af1478c97..99118d28e0b0338f7c0aa375702c72bc620ce69c 100644
+--- a/server/src/services/notification.service.ts
++++ b/server/src/services/notification.service.ts
+@@ -294,7 +294,7 @@ export class NotificationService extends BaseService {
+     });
+     const { messageId } = await this.emailRepository.sendEmail({
+       to: user.email,
+-      subject: 'Test email from Immich',
++      subject: 'Test email from Inhouse Photos',
+       html,
+       text,
+       from: dto.from,
+@@ -328,7 +328,7 @@ export class NotificationService extends BaseService {
+       name: JobName.SendMail,
+       data: {
+         to: user.email,
+-        subject: 'Welcome to Immich',
++        subject: 'Welcome to Inhouse Photos',
+         html,
+         text,
+       },
+diff --git a/server/src/services/queue.service.spec.ts b/server/src/services/queue.service.spec.ts
+index 0f9549b4a895ef4d76b3d2004cd6ea76de3969cf..8d77de7a72db683fbc2170de02e5d4b15a6e4832 100644
+--- a/server/src/services/queue.service.spec.ts
++++ b/server/src/services/queue.service.spec.ts
+@@ -2,6 +2,7 @@ import { BadRequestException } from '@nestjs/common';
+ import { SystemConfig, defaults } from 'src/dtos/config.dto.js';
+ import { ImmichWorker, JobName, QueueCommand, QueueName } from 'src/enum.js';
+ import { QueueService } from 'src/services/queue.service.js';
++import { getStorageSaverResources } from 'src/utils/storage-saver.js';
+ import { factory } from 'test/small.factory.js';
+ import { ServiceMocks, newTestService } from 'test/utils.js';
+ 
+@@ -23,11 +24,19 @@ describe(QueueService.name, () => {
+     it('should update concurrency', () => {
+       sut.onConfigUpdate({ newConfig: defaults, oldConfig: {} as SystemConfig });
+ 
+-      expect(mocks.job.setConcurrency).toHaveBeenCalledTimes(19);
++      expect(mocks.job.setConcurrency).toHaveBeenCalledTimes(21);
+       expect(mocks.job.setConcurrency).toHaveBeenNthCalledWith(5, QueueName.FacialRecognition, 1);
+       expect(mocks.job.setConcurrency).toHaveBeenNthCalledWith(7, QueueName.DuplicateDetection, 1);
+       expect(mocks.job.setConcurrency).toHaveBeenNthCalledWith(8, QueueName.BackgroundTask, 5);
+       expect(mocks.job.setConcurrency).toHaveBeenNthCalledWith(9, QueueName.StorageTemplateMigration, 1);
++      expect(mocks.job.setConcurrency).toHaveBeenCalledWith(
++        QueueName.StorageSaverCompression,
++        getStorageSaverResources().imageConcurrency,
++      );
++      expect(mocks.job.setConcurrency).toHaveBeenCalledWith(
++        QueueName.StorageSaverVideoCompression,
++        getStorageSaverResources().videoConcurrency,
++      );
+     });
+   });
+ 
+@@ -80,6 +89,8 @@ describe(QueueService.name, () => {
+         [QueueName.Workflow]: expected,
+         [QueueName.IntegrityCheck]: expected,
+         [QueueName.Editor]: expected,
++        [QueueName.StorageSaverCompression]: expected,
++        [QueueName.StorageSaverVideoCompression]: expected,
+       });
+     });
+   });
+diff --git a/server/src/services/queue.service.ts b/server/src/services/queue.service.ts
+index 8fea73843eeadef7f8aeb923273643e1d5550684..f97aa014f3950f9d9c6d56ee3a2fe21279b13abf 100644
+--- a/server/src/services/queue.service.ts
++++ b/server/src/services/queue.service.ts
+@@ -30,6 +30,7 @@ import type { ArgOf } from 'src/repositories/event.repository.js';
+ import { BaseService } from 'src/services/base.service.js';
+ import type { ConcurrentQueueName, JobItem } from 'src/types.js';
+ import { handlePromiseError } from 'src/utils/misc.js';
++import { getStorageSaverResources } from 'src/utils/storage-saver.js';
+ 
+ const asNightlyTasksCron = (config: SystemConfig) => {
+   const [hours, minutes] = config.nightlyTasks.startTime.split(':').map(Number);
+@@ -96,8 +97,16 @@ export class QueueService extends BaseService {
+ 
+   private updateConcurrency(config: SystemConfig) {
+     this.logger.debug(`Updating queue concurrency settings`);
++    const { imageConcurrency, videoConcurrency } = getStorageSaverResources();
+     for (const queueName of Object.values(QueueName)) {
+-      const concurrency = this.isConcurrentQueue(queueName) ? config.job[queueName].concurrency : 1;
++      const concurrency =
++        queueName === QueueName.StorageSaverCompression
++          ? imageConcurrency
++          : queueName === QueueName.StorageSaverVideoCompression
++            ? videoConcurrency
++            : this.isConcurrentQueue(queueName)
++              ? config.job[queueName].concurrency
++              : 1;
+       this.logger.debug(`Setting ${queueName} concurrency to ${concurrency}`);
+       this.jobRepository.setConcurrency(queueName, concurrency);
+     }
+@@ -261,6 +270,8 @@ export class QueueService extends BaseService {
+       QueueName.StorageTemplateMigration,
+       QueueName.DuplicateDetection,
+       QueueName.BackupDatabase,
++      QueueName.StorageSaverCompression,
++      QueueName.StorageSaverVideoCompression,
+     ].includes(name);
+   }
+ 
+diff --git a/server/src/services/shared-link.service.spec.ts b/server/src/services/shared-link.service.spec.ts
+index d36540d3bf9bed1751832369960563e74a184ce2..4697bc932bc2c57e0b738eb27fcc6e4cf92eaafb 100644
+--- a/server/src/services/shared-link.service.spec.ts
++++ b/server/src/services/shared-link.service.spec.ts
+@@ -391,7 +391,7 @@ describe(SharedLinkService.name, () => {
+ 
+       await expect(sut.getMetadataTags(authStub.adminSharedLink)).resolves.toEqual({
+         description: '1 shared photos & videos',
+-        imageUrl: `https://my.immich.app/api/assets/${sharedLink.assets[0].id}/thumbnail?key=${sharedLink.key.toString('base64url')}`,
++        imageUrl: `http://localhost:2283/api/assets/${sharedLink.assets[0].id}/thumbnail?key=${sharedLink.key.toString('base64url')}`,
+         title: 'Public Share',
+       });
+ 
+@@ -402,7 +402,7 @@ describe(SharedLinkService.name, () => {
+       mocks.sharedLink.get.mockResolvedValue({ ...sharedLinkStub.individual, album: null, assets: [] });
+       await expect(sut.getMetadataTags(authStub.adminSharedLink)).resolves.toEqual({
+         description: '0 shared photos & videos',
+-        imageUrl: `https://my.immich.app/feature-panel.png`,
++        imageUrl: `http://localhost:2283/feature-panel.png`,
+         title: 'Public Share',
+       });
+ 
+diff --git a/server/src/services/storage-template.service.ts b/server/src/services/storage-template.service.ts
+index 68a0941c5e15c6e9f03bb6bada1a254776284070..cb7bf6685b4e88fe6557f9c9c1b91f127b2de8a7 100644
+--- a/server/src/services/storage-template.service.ts
++++ b/server/src/services/storage-template.service.ts
+@@ -136,19 +136,27 @@ export class StorageTemplateService extends BaseService {
+   }
+ 
+   @OnEvent({ name: 'AssetMetadataExtracted' })
+-  async onAssetMetadataExtracted({ source, assetId }: ArgOf<'AssetMetadataExtracted'>) {
++  async onAssetMetadataExtracted({ source, assetId, durableUpload }: ArgOf<'AssetMetadataExtracted'>) {
++    if (durableUpload) {
++      return;
++    }
+     await this.jobRepository.queue({ name: JobName.StorageTemplateMigrationSingle, data: { source, id: assetId } });
+   }
+ 
+   @OnJob({ name: JobName.StorageTemplateMigrationSingle, queue: QueueName.StorageTemplateMigration })
+-  async handleMigrationSingle({ id }: JobOf<JobName.StorageTemplateMigrationSingle>): Promise<JobStatus> {
++  async handleMigrationSingle({
++    id,
++    durableUpload,
++  }: JobOf<JobName.StorageTemplateMigrationSingle>): Promise<JobStatus> {
+     const config = await this.getConfig({ withCache: true });
+     const isStorageTemplateEnabled = config.storageTemplate.enabled;
+     if (!isStorageTemplateEnabled) {
+       return JobStatus.Skipped;
+     }
+ 
+-    const asset = await this.assetJobRepository.getForStorageTemplateJob(id);
++    const asset = durableUpload
++      ? await this.assetJobRepository.getForStorageTemplateJob(id, { includeHidden: true })
++      : await this.assetJobRepository.getForStorageTemplateJob(id);
+     if (!asset) {
+       return JobStatus.Failed;
+     }
+diff --git a/server/src/services/system-config.service.spec.ts b/server/src/services/system-config.service.spec.ts
+index 61b1c496575dc4e94401ba158c90335398febf90..eaa746316b24df82c3922452a66caa5171163b48 100644
+--- a/server/src/services/system-config.service.spec.ts
++++ b/server/src/services/system-config.service.spec.ts
+@@ -214,7 +214,7 @@ const updatedConfig = Object.freeze<SystemConfig>({
+     extractEmbedded: false,
+   },
+   newVersionCheck: {
+-    enabled: true,
++    enabled: false,
+     channel: ReleaseChannel.Stable,
+   },
+   trash: {
+diff --git a/server/src/services/system-metadata.service.spec.ts b/server/src/services/system-metadata.service.spec.ts
+index e38fb7aad8e523199e1887b267193ef529d6263a..1c6e6e8b6e4e15221f5fdbe197667b8753907746 100644
+--- a/server/src/services/system-metadata.service.spec.ts
++++ b/server/src/services/system-metadata.service.spec.ts
+@@ -55,4 +55,13 @@ describe(SystemMetadataService.name, () => {
+       });
+     });
+   });
++
++  describe('getVersionCheckState', () => {
++    it('should hide stale upstream version-check data while preserving the response shape', async () => {
++      mocks.systemMetadata.get.mockResolvedValue({ checkedAt: '2024-01-01', releaseVersion: 'v100.0.0' });
++
++      await expect(sut.getVersionCheckState()).resolves.toEqual({ checkedAt: null, releaseVersion: null });
++      expect(mocks.systemMetadata.get).not.toHaveBeenCalled();
++    });
++  });
+ });
+diff --git a/server/src/services/system-metadata.service.ts b/server/src/services/system-metadata.service.ts
+index aab21371e6ed6c04b726fc857a3af436c616563f..54b9d7646c6912f3beef9d8737ce1f5c7fb98a37 100644
+--- a/server/src/services/system-metadata.service.ts
++++ b/server/src/services/system-metadata.service.ts
+@@ -26,8 +26,8 @@ export class SystemMetadataService extends BaseService {
+     return { lastUpdate: null, lastImportFileName: null, ...value };
+   }
+ 
+-  async getVersionCheckState(): Promise<VersionCheckStateResponseDto> {
+-    const value = await this.systemMetadataRepository.get(SystemMetadataKey.VersionCheckState);
+-    return { checkedAt: null, releaseVersion: null, ...value };
++  getVersionCheckState(): Promise<VersionCheckStateResponseDto> {
++    // Keep the API response shape, but do not expose stale upstream release data.
++    return Promise.resolve({ checkedAt: null, releaseVersion: null });
+   }
+ }
+diff --git a/server/src/services/version.service.spec.ts b/server/src/services/version.service.spec.ts
+index 1ee8d7b8d443240ecd1c35f0720c4cdcd88d03e6..0b9b6fe81b63cd828fa840c96805fec90f2caad4 100644
+--- a/server/src/services/version.service.spec.ts
++++ b/server/src/services/version.service.spec.ts
+@@ -1,16 +1,14 @@
+-import { DateTime } from 'luxon';
++import { SemVer } from 'semver';
+ import { defaults } from 'src/dtos/config.dto.js';
+-import { CronJob, JobName, JobStatus, ReleaseChannel, SystemMetadataKey } from 'src/enum.js';
++import { DatabaseLock, JobStatus } from 'src/enum.js';
+ import { VersionService } from 'src/services/version.service.js';
+ import { factory } from 'test/small.factory.js';
+-import { ServiceMocks, newTestService } from 'test/utils.js';
++import { newTestService, type ServiceMocks } from 'test/utils.js';
+ 
+-const mockVersionResponse = (version: string) => ({
+-  version,
+-  published_at: DateTime.utc().toISO(),
+-});
+-
+-vitest.mock('node:fs', () => ({ readFileSync: () => JSON.stringify({ version: 'v3.0.0' }) }));
++vitest.mock(import('src/constants.js'), async (importOriginal) => ({
++  ...(await importOriginal()),
++  serverVersion: new SemVer('v3.0.0'),
++}));
+ 
+ describe(VersionService.name, () => {
+   let sut: VersionService;
+@@ -18,12 +16,10 @@ describe(VersionService.name, () => {
+ 
+   beforeEach(() => {
+     ({ sut, mocks } = newTestService(VersionService));
+-    mocks.cron.create.mockResolvedValue();
+-    mocks.cron.update.mockResolvedValue();
+   });
+ 
+-  it('should work', () => {
+-    expect(sut).toBeDefined();
++  it('disables upstream version checks by default', () => {
++    expect(defaults.newVersionCheck.enabled).toBe(false);
+   });
+ 
+   describe('onBootstrap', () => {
+@@ -47,19 +43,19 @@ describe(VersionService.name, () => {
+       expect(mocks.versionHistory.create).not.toHaveBeenCalled();
+     });
+ 
+-    it('should create a version check cron job when the database lock is acquired', async () => {
+-      mocks.database.tryLock.mockResolvedValue(true);
++    it('should keep version history without scheduling an upstream check', async () => {
+       mocks.versionHistory.getLatest.mockResolvedValue({
+         id: 'version-1',
+         createdAt: new Date(),
+         version: '3.0.0',
+       });
++
+       await sut.onBootstrap();
+-      expect(mocks.cron.create).toHaveBeenCalledWith(
+-        expect.objectContaining({
+-          name: CronJob.VersionCheck,
+-        }),
+-      );
++
++      expect(mocks.database.withLock).toHaveBeenCalledWith(DatabaseLock.VersionHistory, expect.any(Function));
++      expect(mocks.database.tryLock).not.toHaveBeenCalled();
++      expect(mocks.cron.create).not.toHaveBeenCalled();
++      expect(mocks.job.queue).not.toHaveBeenCalled();
+     });
+   });
+ 
+@@ -85,120 +81,28 @@ describe(VersionService.name, () => {
+     });
+   });
+ 
+-  describe('handQueueVersionCheck', () => {
+-    it('should queue a version check job', async () => {
+-      await expect(sut.handleQueueVersionCheck()).resolves.toBeUndefined();
+-      expect(mocks.job.queue).toHaveBeenCalledWith({ name: JobName.VersionCheck, data: {} });
+-    });
+-  });
+-
+-  describe('handVersionCheck', () => {
+-    it('should not run if version check is disabled', async () => {
+-      mocks.systemMetadata.get.mockResolvedValue({ newVersionCheck: { enabled: false } });
+-      await expect(sut.handleVersionCheck()).resolves.toEqual(JobStatus.Skipped);
+-    });
+-
+-    it('should skip if the last check was less than 50 seconds ago', async () => {
+-      mocks.systemMetadata.get.mockResolvedValueOnce(null).mockResolvedValueOnce({
+-        checkedAt: DateTime.utc().minus({ seconds: 30 }).toISO(),
+-        releaseVersion: '1.0.0',
++  describe('handleVersionCheck', () => {
++    it('should skip queued checks without reading persisted enabled config or releasing notices', async () => {
++      mocks.systemMetadata.get.mockResolvedValue({
++        newVersionCheck: { enabled: true },
++        checkedAt: '2024-01-01',
++        releaseVersion: 'v100.0.0',
+       });
+-      await expect(sut.handleVersionCheck()).resolves.toEqual(JobStatus.Skipped);
+-      expect(mocks.serverInfo.getLatestRelease).not.toHaveBeenCalled();
+-    });
+ 
+-    it('should run if the last check was more than 50 seconds ago', async () => {
+-      mocks.systemMetadata.get.mockResolvedValueOnce(null).mockResolvedValueOnce({
+-        checkedAt: DateTime.utc().minus({ seconds: 60 }).toISO(),
+-        releaseVersion: '1.0.0',
+-      });
+-      mocks.serverInfo.getLatestRelease.mockResolvedValue(mockVersionResponse('v3.0.0'));
+-      await expect(sut.handleVersionCheck()).resolves.toEqual(JobStatus.Success);
+-      expect(mocks.serverInfo.getLatestRelease).toHaveBeenCalled();
+-    });
+-
+-    it('should run and notify if a new version is available', async () => {
+-      mocks.serverInfo.getLatestRelease.mockResolvedValue(mockVersionResponse('v100.0.0'));
+-      await expect(sut.handleVersionCheck()).resolves.toEqual(JobStatus.Success);
+-      expect(mocks.systemMetadata.set).toHaveBeenCalled();
+-      expect(mocks.logger.log).toHaveBeenCalled();
+-      expect(mocks.websocket.clientBroadcast).toHaveBeenCalled();
+-    });
+-
+-    it('should not notify if the version is equal', async () => {
+-      mocks.serverInfo.getLatestRelease.mockResolvedValue(mockVersionResponse('v3.0.0'));
+-      await expect(sut.handleVersionCheck()).resolves.toEqual(JobStatus.Success);
+-      expect(mocks.systemMetadata.set).toHaveBeenCalledWith(SystemMetadataKey.VersionCheckState, {
+-        checkedAt: expect.any(String),
+-        releaseVersion: 'v3.0.0',
+-      });
+-      expect(mocks.websocket.clientBroadcast).not.toHaveBeenCalled();
+-    });
++      await expect(sut.handleVersionCheck()).resolves.toEqual(JobStatus.Skipped);
+ 
+-    it('should handle a version check error', async () => {
+-      mocks.serverInfo.getLatestRelease.mockRejectedValue(new Error('Version service is down'));
+-      await expect(sut.handleVersionCheck()).resolves.toEqual(JobStatus.Failed);
++      expect(mocks.systemMetadata.get).not.toHaveBeenCalled();
+       expect(mocks.systemMetadata.set).not.toHaveBeenCalled();
+       expect(mocks.websocket.clientBroadcast).not.toHaveBeenCalled();
+-      expect(mocks.logger.warn).toHaveBeenCalled();
+-    });
+-  });
+-
+-  describe('onConfigUpdate', () => {
+-    it('should queue a version check job when newVersionCheck is enabled', async () => {
+-      await sut.onConfigUpdate({
+-        oldConfig: { ...defaults, newVersionCheck: { enabled: false, channel: ReleaseChannel.Stable } },
+-        newConfig: { ...defaults, newVersionCheck: { enabled: true, channel: ReleaseChannel.Stable } },
+-      });
+-      expect(mocks.job.queue).toHaveBeenCalledWith({ name: JobName.VersionCheck, data: {} });
+-    });
+-
+-    it('should not queue a version check job when newVersionCheck is disabled', async () => {
+-      await sut.onConfigUpdate({
+-        oldConfig: { ...defaults, newVersionCheck: { enabled: true, channel: ReleaseChannel.Stable } },
+-        newConfig: { ...defaults, newVersionCheck: { enabled: false, channel: ReleaseChannel.Stable } },
+-      });
+-      expect(mocks.job.queue).not.toHaveBeenCalled();
+-    });
+-
+-    it('should not queue a version check job when newVersionCheck was already enabled', async () => {
+-      await sut.onConfigUpdate({
+-        oldConfig: { ...defaults, newVersionCheck: { enabled: true, channel: ReleaseChannel.Stable } },
+-        newConfig: { ...defaults, newVersionCheck: { enabled: true, channel: ReleaseChannel.Stable } },
+-      });
+-      expect(mocks.job.queue).not.toHaveBeenCalled();
+     });
+   });
+ 
+   describe('onWebsocketConnection', () => {
+-    it('should send on_server_version client event', async () => {
+-      await sut.onWebsocketConnection({ userId: '42' });
+-      expect(mocks.websocket.clientSend).toHaveBeenCalledWith('on_server_version', '42', {
+-        major: 3,
+-        minor: 0,
+-        patch: 0,
+-        prerelease: null,
+-        featureLevel: expect.any(Number),
+-      });
+-      expect(mocks.websocket.clientSend).toHaveBeenCalledTimes(1);
+-    });
++    it('should send only the server version, even when stale release metadata exists', async () => {
++      mocks.systemMetadata.get.mockResolvedValue({ checkedAt: '2024-01-01', releaseVersion: 'v100.0.0' });
+ 
+-    it('should also send a new release notification', async () => {
+-      mocks.systemMetadata.get.mockResolvedValue({ checkedAt: '2024-01-01', releaseVersion: 'v1.42.0' });
+       await sut.onWebsocketConnection({ userId: '42' });
+-      expect(mocks.websocket.clientSend).toHaveBeenCalledWith('on_server_version', '42', {
+-        major: 3,
+-        minor: 0,
+-        patch: 0,
+-        prerelease: null,
+-        featureLevel: expect.any(Number),
+-      });
+-      expect(mocks.websocket.clientSend).toHaveBeenCalledWith('on_new_release', '42', expect.any(Object));
+-    });
+ 
+-    it('should not send a release notification when the version check is disabled', async () => {
+-      mocks.systemMetadata.get.mockResolvedValueOnce({ newVersionCheck: { enabled: false } });
+-      await sut.onWebsocketConnection({ userId: '42' });
+       expect(mocks.websocket.clientSend).toHaveBeenCalledWith('on_server_version', '42', {
+         major: 3,
+         minor: 0,
+@@ -206,7 +110,8 @@ describe(VersionService.name, () => {
+         prerelease: null,
+         featureLevel: expect.any(Number),
+       });
+-      expect(mocks.websocket.clientSend).not.toHaveBeenCalledWith('on_new_release', '42', expect.any(Object));
++      expect(mocks.websocket.clientSend).toHaveBeenCalledTimes(1);
++      expect(mocks.systemMetadata.get).not.toHaveBeenCalled();
+     });
+   });
+ });
+diff --git a/server/src/services/version.service.ts b/server/src/services/version.service.ts
+index 619c2811c77220dd753e73f6708c9e0cb6d8931b..08e2b9ec0dcb52009e00cc115b16ba2f722f9001 100644
+--- a/server/src/services/version.service.ts
++++ b/server/src/services/version.service.ts
+@@ -1,58 +1,16 @@
+ import { Injectable } from '@nestjs/common';
+-import { DateTime } from 'luxon';
+-import { SemVer, diff, intersects, lt } from 'semver';
++import { SemVer, lt } from 'semver';
+ import { serverVersion } from 'src/constants.js';
+ import { OnEvent, OnJob } from 'src/decorators.js';
+-import { ReleaseEventV1, ReleaseType, ServerVersionResponseDto } from 'src/dtos/server.dto.js';
+-import {
+-  CronJob,
+-  DatabaseLock,
+-  ImmichWorker,
+-  JobName,
+-  JobStatus,
+-  QueueName,
+-  ReleaseChannel,
+-  SystemMetadataKey,
+-} from 'src/enum.js';
++import { ServerVersionResponseDto } from 'src/dtos/server.dto.js';
++import { DatabaseLock, ImmichWorker, JobName, JobStatus, QueueName } from 'src/enum.js';
+ import type { ArgOf } from 'src/repositories/event.repository.js';
+ import { BaseService } from 'src/services/base.service.js';
+-import type { VersionCheckMetadata } from 'src/types.js';
+-import { handlePromiseError } from 'src/utils/misc.js';
+-
+-const asNotification = (
+-  channel: ReleaseChannel,
+-  { checkedAt, releaseVersion }: VersionCheckMetadata,
+-): ReleaseEventV1 => {
+-  return {
+-    // can't use gt because it's broken for release candidates F https://github.com/npm/node-semver/issues/483
+-    isAvailable: intersects(`>${serverVersion}`, releaseVersion, {
+-      includePrerelease: channel === ReleaseChannel.ReleaseCandidate,
+-    }),
+-    checkedAt,
+-    serverVersion: ServerVersionResponseDto.fromSemVer(serverVersion),
+-    releaseVersion: ServerVersionResponseDto.fromSemVer(new SemVer(releaseVersion)),
+-    type: diff(serverVersion, releaseVersion) as ReleaseType,
+-  };
+-};
+ 
+ @Injectable()
+ export class VersionService extends BaseService {
+   @OnEvent({ name: 'AppBootstrap', workers: [ImmichWorker.Microservices] })
+   async onBootstrap(): Promise<void> {
+-    const hasLock = await this.databaseRepository.tryLock(DatabaseLock.VersionCheck);
+-    if (hasLock) {
+-      await this.handleVersionCheck();
+-
+-      const randomMinute = Math.floor(Math.random() * 60);
+-      const expression = `${randomMinute} * * * *`;
+-      this.logger.debug(`Scheduling version check for cron ${expression}`);
+-      this.cronRepository.create({
+-        name: CronJob.VersionCheck,
+-        expression,
+-        onTick: () => handlePromiseError(this.handleQueueVersionCheck(), this.logger),
+-      });
+-    }
+-
+     await this.databaseRepository.withLock(DatabaseLock.VersionHistory, async () => {
+       const previous = await this.versionRepository.getLatest();
+       const current = serverVersion.toString();
+@@ -66,13 +24,10 @@ export class VersionService extends BaseService {
+         return;
+       }
+ 
+-      const previousVersion = new SemVer(previous.version);
+-
+       this.logger.log(`Adding ${current} to upgrade history`);
+       await this.versionRepository.create({ version: current });
+ 
+-      const isNeedsNewMemories = lt(previousVersion, '1.129.0');
+-      if (isNeedsNewMemories) {
++      if (lt(new SemVer(previous.version), '1.129.0')) {
+         await this.jobRepository.queue({ name: JobName.MemoryGenerate });
+       }
+     });
+@@ -86,80 +41,19 @@ export class VersionService extends BaseService {
+     return this.versionRepository.getAll();
+   }
+ 
+-  @OnEvent({ name: 'ConfigUpdate' })
+-  async onConfigUpdate({ oldConfig, newConfig }: ArgOf<'ConfigUpdate'>) {
+-    if (!oldConfig.newVersionCheck.enabled && newConfig.newVersionCheck.enabled) {
+-      await this.handleQueueVersionCheck();
+-    }
+-  }
+-
+-  async handleQueueVersionCheck() {
+-    await this.jobRepository.queue({ name: JobName.VersionCheck, data: {} });
+-  }
+-
++  // Keep the job handler so version-check jobs left in the queue by earlier builds are safely consumed.
+   @OnJob({ name: JobName.VersionCheck, queue: QueueName.BackgroundTask })
+-  async handleVersionCheck(): Promise<JobStatus> {
+-    try {
+-      if (!this.configRepository.isProduction()) {
+-        return JobStatus.Skipped;
+-      }
+-
+-      this.logger.debug('Running version check');
+-
+-      const { newVersionCheck } = await this.getConfig({ withCache: true });
+-      if (!newVersionCheck.enabled) {
+-        return JobStatus.Skipped;
+-      }
+-
+-      const versionCheck = await this.systemMetadataRepository.get(SystemMetadataKey.VersionCheckState);
+-      if (versionCheck?.checkedAt) {
+-        const lastUpdate = DateTime.fromISO(versionCheck.checkedAt);
+-        const elapsedTime = DateTime.now().diff(lastUpdate).as('seconds');
+-        if (elapsedTime < 50) {
+-          return JobStatus.Skipped;
+-        }
+-      }
+-
+-      const { version: releaseVersion, published_at: publishedAt } = await this.serverInfoRepository.getLatestRelease(
+-        newVersionCheck.channel,
+-      );
+-      const metadata: VersionCheckMetadata = { checkedAt: DateTime.utc().toISO(), releaseVersion };
+-
+-      await this.systemMetadataRepository.set(SystemMetadataKey.VersionCheckState, metadata);
+-
+-      // can't use gt because it's broken for release candidates F https://github.com/npm/node-semver/issues/483
+-      if (
+-        intersects(`>${serverVersion}`, releaseVersion, {
+-          includePrerelease: newVersionCheck.channel === ReleaseChannel.ReleaseCandidate,
+-        })
+-      ) {
+-        this.logger.log(`Found ${releaseVersion}, released at ${new Date(publishedAt).toLocaleString()}`);
+-        this.websocketRepository.clientBroadcast('on_new_release', asNotification(newVersionCheck.channel, metadata));
+-      }
+-    } catch (error: Error | any) {
+-      this.logger.warn(`Unable to run version check: ${error}\n${error?.stack}`);
+-      return JobStatus.Failed;
+-    }
+-
+-    return JobStatus.Success;
++  handleVersionCheck(): Promise<JobStatus> {
++    return Promise.resolve(JobStatus.Skipped);
+   }
+ 
+   @OnEvent({ name: 'WebsocketConnect' })
+-  async onWebsocketConnection({ userId }: ArgOf<'WebsocketConnect'>) {
++  onWebsocketConnection({ userId }: ArgOf<'WebsocketConnect'>): Promise<void> {
+     this.websocketRepository.clientSend(
+       'on_server_version',
+       userId,
+       ServerVersionResponseDto.fromSemVer(serverVersion),
+     );
+-
+-    const { newVersionCheck } = await this.getConfig({ withCache: true });
+-    if (!newVersionCheck.enabled) {
+-      return;
+-    }
+-
+-    const metadata = await this.systemMetadataRepository.get(SystemMetadataKey.VersionCheckState);
+-    if (metadata) {
+-      this.websocketRepository.clientSend('on_new_release', userId, asNotification(newVersionCheck.channel, metadata));
+-    }
++    return Promise.resolve();
+   }
+ }
+diff --git a/server/src/types.ts b/server/src/types.ts
+index d6310dc4040cd300d8d4541a5cc4a23c5d5aa029..f67851b72fe1e23cd7754b7ffc499626e092fda8 100644
+--- a/server/src/types.ts
++++ b/server/src/types.ts
+@@ -206,6 +206,8 @@ export type ConcurrentQueueName = Exclude<
+   | QueueName.FacialRecognition
+   | QueueName.DuplicateDetection
+   | QueueName.BackupDatabase
++  | QueueName.StorageSaverCompression
++  | QueueName.StorageSaverVideoCompression
+ >;
+ 
+ export type Jobs = { [K in JobItem['name']]: (JobItem & { name: K })['data'] };
+@@ -220,13 +222,15 @@ export interface IDelayedJob extends IBaseJob {
+   delay?: number;
+ }
+ 
+-export type JobSource = 'upload' | 'sidecar-write' | 'copy' | 'edit';
++export type JobSource = 'upload' | 'storage-saver-upload' | 'sidecar-write' | 'copy' | 'edit';
+ export interface IPersonJob {
+   ownerId: string;
+   personGroupId: string;
+ }
+ 
+ export interface IEntityJob extends IBaseJob {
++  /** Processing admitted through the durable upload outbox. Follow-ups are scheduled by its reconciler. */
++  durableUpload?: boolean;
+   id: string;
+   source?: JobSource;
+   notify?: boolean;
+@@ -371,6 +375,8 @@ export type JobItem =
+   // Metadata Extraction
+   | { name: JobName.AssetExtractMetadataQueueAll; data: IBaseJob }
+   | { name: JobName.AssetExtractMetadata; data: IEntityJob }
++  | { name: JobName.AssetCompressStorageSaver; data: IEntityJob }
++  | { name: JobName.AssetCompressStorageSaverVideo; data: IEntityJob }
+ 
+   // Notifications
+   | { name: JobName.NotificationsCleanup; data?: IBaseJob }
+diff --git a/server/src/utils/database.ts b/server/src/utils/database.ts
+index c93286cf403d7436e48bcb637b21c63b57e59548..15fb3e1b23c7f703ce1bcdb951d965e1dc9877c5 100644
+--- a/server/src/utils/database.ts
++++ b/server/src/utils/database.ts
+@@ -100,10 +100,13 @@ export const removeUndefinedKeys = <T extends object>(update: T, template: unkno
+ };
+ 
+ export const ASSET_CHECKSUM_CONSTRAINT = 'UQ_assets_owner_checksum';
++export const UPLOAD_RECEIPT_CHECKSUM_CONSTRAINT = 'UQ_upload_receipt_owner_checksum';
+ export const VIDEO_STREAM_SESSION_PK_CONSTRAINT = 'video_stream_session_pkey';
+ 
+ export const isAssetChecksumConstraint = (error: unknown) =>
+-  (error as PostgresError)?.constraint_name === ASSET_CHECKSUM_CONSTRAINT;
++  [ASSET_CHECKSUM_CONSTRAINT, UPLOAD_RECEIPT_CHECKSUM_CONSTRAINT].includes(
++    (error as PostgresError)?.constraint_name ?? '',
++  );
+ 
+ export const isVideoStreamSessionPkConstraint = (error: unknown) =>
+   (error as PostgresError)?.constraint_name === VIDEO_STREAM_SESSION_PK_CONSTRAINT;
+diff --git a/server/src/utils/misc.ts b/server/src/utils/misc.ts
+index f25772af7f9b2abde096fbbecdcb079060da1c69..741bcae7641d02f53e21f801212d8a8fa36fccbd 100644
+--- a/server/src/utils/misc.ts
++++ b/server/src/utils/misc.ts
+@@ -49,7 +49,7 @@ export const getMethodNames = (instance: any) => {
+   return methods;
+ };
+ 
+-export const getExternalDomain = (server: SystemConfig['server'], defaultDomain = 'https://my.immich.app') =>
++export const getExternalDomain = (server: SystemConfig['server'], defaultDomain = 'http://localhost:2283') =>
+   server.externalDomain || defaultDomain;
+ 
+ /** @returns a list of strings representing the keys of the object in dot notation */
+@@ -319,8 +319,8 @@ const patchOpenAPI = (document: OpenAPIObject) => {
+ 
+ export const useSwagger = (app: INestApplication, { write }: { write: boolean }) => {
+   const builder = new DocumentBuilder()
+-    .setTitle('Immich')
+-    .setDescription('Immich API')
++    .setTitle('Inhouse Photos')
++    .setDescription('Inhouse Photos API')
+     .setVersion(serverVersion.toString())
+     .addBearerAuth({
+       type: 'http',
+@@ -358,7 +358,7 @@ export const useSwagger = (app: INestApplication, { write }: { write: boolean })
+     },
+     jsonDocumentUrl: '/api/spec.json',
+     yamlDocumentUrl: '/api/spec.yaml',
+-    customSiteTitle: 'Immich API Documentation',
++    customSiteTitle: 'Inhouse Photos API Documentation',
+   };
+ 
+   SwaggerModule.setup('doc', app, openApiDoc, customOptions);
+diff --git a/server/src/workers/microservices.ts b/server/src/workers/microservices.ts
+index 0ba1174a4180741201c195cdfb1c0849772cd09a..0a86059dff9a736d415defa7d3b5b35669c5b265 100644
+--- a/server/src/workers/microservices.ts
++++ b/server/src/workers/microservices.ts
+@@ -28,7 +28,7 @@ export async function bootstrap() {
+ 
+   await (host ? app.listen(0, host) : app.listen(0));
+ 
+-  logger.log(`Immich Microservices is running [v${serverVersion}] [${environment}] `);
++  logger.log(`Inhouse Photos Microservices is running [v${serverVersion}] [${environment}] `);
+ }
+ 
+ if (!isMainThread) {
+diff --git a/server/test/repositories/asset.repository.mock.ts b/server/test/repositories/asset.repository.mock.ts
+index e00e05458ba138ffb456e11d5569f2f7cb54fd67..7044ea807e68148280bf25361857a93609b81b61 100644
+--- a/server/test/repositories/asset.repository.mock.ts
++++ b/server/test/repositories/asset.repository.mock.ts
+@@ -5,6 +5,12 @@ import type { RepositoryInterface } from 'src/types.js';
+ export const newAssetRepositoryMock = (): Mocked<RepositoryInterface<AssetRepository>> => {
+   return {
+     create: vitest.fn(),
++    createForUpload: vitest.fn(),
++    getUploadReceipt: vitest.fn(),
++    getPendingUploadProcessing: vitest.fn().mockResolvedValue([]),
++    deferUploadProcessing: vitest.fn(),
++    advanceUploadProcessing: vitest.fn(),
++    commitStorageSaver: vitest.fn(),
+     createAll: vitest.fn(),
+     upsertExif: vitest.fn(),
+     updateAllExif: vitest.fn(),
+diff --git a/server/test/repositories/config.repository.mock.ts b/server/test/repositories/config.repository.mock.ts
+index 91e0e1939656759fd51cd274af3b01e3f5ba561a..68b5d580756ebde34be466fa8e2a1390876407e5 100644
+--- a/server/test/repositories/config.repository.mock.ts
++++ b/server/test/repositories/config.repository.mock.ts
+@@ -43,10 +43,6 @@ export const envData: EnvData = {
+     server: 'server-public-key',
+   },
+ 
+-  versionCheck: {
+-    url: 'https://version.immich.cloud/version',
+-  },
+-
+   network: {
+     trustedProxies: [],
+   },
+diff --git a/server/test/repositories/media.repository.mock.ts b/server/test/repositories/media.repository.mock.ts
+index e63d8c054a6d297f16cc43cbf65c8026695199a7..5ddeea2062d08c8edbadffbccfa137f352b78d8f 100644
+--- a/server/test/repositories/media.repository.mock.ts
++++ b/server/test/repositories/media.repository.mock.ts
+@@ -5,6 +5,8 @@ import type { RepositoryInterface } from 'src/types.js';
+ export const newMediaRepositoryMock = (): Mocked<RepositoryInterface<MediaRepository>> => {
+   return {
+     generateThumbnail: vitest.fn().mockImplementation(() => Promise.resolve()),
++    compressStorageSaverImage: vitest.fn().mockImplementation(() => Promise.resolve(true)),
++    compressStorageSaverVideo: vitest.fn().mockImplementation(() => Promise.resolve()),
+     writeExif: vitest.fn().mockImplementation(() => Promise.resolve()),
+     copyTagGroup: vitest.fn().mockImplementation(() => Promise.resolve()),
+     generateThumbhash: vitest.fn().mockResolvedValue(Buffer.from('')),
+diff --git a/server/test/repositories/storage.repository.mock.ts b/server/test/repositories/storage.repository.mock.ts
+index f53f8310211baf743435b53b38269d332b22da17..1e724243c96245e596cedb3cd871bc2a73341928 100644
+--- a/server/test/repositories/storage.repository.mock.ts
++++ b/server/test/repositories/storage.repository.mock.ts
+@@ -57,6 +57,7 @@ export const newStorageRepositoryMock = (): Mocked<RepositoryInterface<StorageRe
+     readdirWithTypes: vitest.fn(),
+     createFile: vitest.fn(),
+     createWriteStream: vitest.fn(),
++    syncFile: vitest.fn(),
+     createOrOverwriteFile: vitest.fn(),
+     existsSync: vitest.fn(),
+     overwriteFile: vitest.fn(),

@@ -1,7 +1,74 @@
 using InhousePhotos;
 
 static partial class Tests {
+static void DistinguishOriginals(string root) {
+    var originals=Path.Combine(root,"originals.zip");
+    var sidecars=Path.Combine(root,"sidecars.zip");
+    const string p="Takeout/Google Fotos/Verano/";
+    const string q="Takeout/Google Fotos/verano/";
+    Part(originals,(p+"IMG.jpg","first"),(p+"img.jpg","second"),(p+"Solo.jpg","third"),(p+"solo.jpg","fourth"),
+         (p+"Barca.JPG","fifth"),(q+"Paisaje.jpg","sixth"),(p+"Paisaje.jpg","seventh"),(p+"viento.png","eighth"));
+    Part(sidecars,
+         (p+"IMG.jpg.supplemental-metadata.json","{\"title\":\"IMG.jpg\",\"photoTakenTime\":{\"timestamp\":\"1000000000\"}}"),
+         (p+"img.jpg.json","{\"title\":\"img.jpg\",\"photoTakenTime\":{\"timestamp\":\"1100000000\"}}"),
+         (p+"solo.jpg.json","{\"title\":\"solo.jpg\",\"geoData\":{\"latitude\":42,\"longitude\":-5}}"),
+         (p+"Barca.jpg.json","{\"title\":\"Barca.jpg\",\"description\":\"barca\"}"),
+         (p+"Paisaje.jpg.json","{\"title\":\"Paisaje.jpg\",\"description\":\"montaña\"}"),
+         (q+"Paisaje.jpg.json","{\"title\":\"Paisaje.jpg\",\"description\":\"río\"}"),
+         (p+"metadata.json","{\"title\":\"Vacaciones\"}"),(q+"metadata.json","{\"title\":\"Río\"}"),
+         (p+"shortened.supplemental-metadata.json","{\"title\":\"VIENTO.PNG\",\"description\":\"viento\"}"));
+    foreach(var parts in new[]{new[]{originals,sidecars},new[]{sidecars,originals}}) {
+      using var photos=Takeout.Scan(parts,default,null,true);
+      PhotoSource Find(string name,string folder="Verano")=>photos.Photos.Single(x=>x.Folder==folder&&x.Name==name);
+      Check(Find("Solo.jpg").Metadata().Position==null,"never assign GPS to a different photo with the same spelling");
+      Check(Find("solo.jpg").Metadata().Position?.latitude==42,"exact lower-case GPS stays on its original");
+      Check(Find("IMG.jpg").Metadata().Taken?.ToUnixTimeSeconds()==1000000000,"first photo keeps its own capture date");
+      Check(Find("img.jpg").Metadata().Taken?.ToUnixTimeSeconds()==1100000000,"second photo keeps its own capture date");
+      Check(Find("Barca.JPG").Metadata().Description=="barca","a single differing extension still matches");
+      Check(Find("viento.png").Metadata().Description=="viento","a unique title still repairs a shortened JSON name");
+      Check(Find("Paisaje.jpg").Album?.Title=="Vacaciones"&&Find("Paisaje.jpg").Metadata().Description=="montaña","keep the first album separate");
+      Check(Find("Paisaje.jpg","verano").Album?.Title=="Río"&&Find("Paisaje.jpg","verano").Metadata().Description=="río","keep the second album separate");
+      Check(photos.Matched==7&&photos.Photos.Count==8,"seven metadata records for eight different photos");
+    }
+  }
+
+static void AmbiguousOriginals(string root) {
+    var a=Path.Combine(root,"originals-ambiguous-1.zip");
+    var b=Path.Combine(root,"originals-ambiguous-2.zip");
+    const string p="Takeout/Google Photos/Fotos/";
+    const string q="Takeout/Google Photos/fotos/";
+    Part(a,(p+"same.jpg","first"),(p+"Same.jpg","other case"),(p+"Café.png","NFC"),
+         (p+"espejo.mov","movie"),(p+"VIAJE.heic","one"),(p+"viaje.heic","two"),
+         (p+"playa.JPG","extension"),(p+"cerrado.mp4","private"),(p+"metadata.json","{\"title\":\"A\"}"));
+    Part(b,(p+"same.jpg","different bytes"),(p+"same.jpg.json","{\"title\":\"same.jpg\",\"description\":\"ambiguous\"}"),
+         (p+"Same.jpg.json","{\"title\":\"Same.jpg\",\"description\":\"unique\"}"),(p+"Cafe\u0301.png","NFD"),
+         (p+"Café.png.json","{\"title\":\"Café.png\",\"description\":\"ambiguous\"}"),
+         (p+"Espejo.mov.json","{\"title\":\"Espejo.mov\",\"description\":\"conflict 1\"}"),
+         (p+"ESPEJO.MOV.json","{\"title\":\"ESPEJO.MOV\",\"description\":\"conflict 2\"}"),
+         (p+"Viaje.heic.json","{\"title\":\"Viaje.heic\",\"description\":\"ambiguous\"}"),
+         (p+"playa.JPG.json","{\"title\":\"playa.JPG\",\"description\":\"exact\"}"),
+         (p+"playa.jpg.json","{\"title\":\"playa.jpg\",\"description\":\"other\"}"),
+         (q+"cerrado.mp4.json","{\"title\":\"cerrado.mp4\",\"description\":\"wrong album\"}"),
+         (p+"album.json","{\"title\":\"B\"}"));
+    foreach(var parts in new[]{new[]{a,b},new[]{b,a}}) {
+      using var photos=Takeout.Scan(parts,default,null,true);
+      Check(photos.Photos.Count==10&&photos.Matched==2,"no guesses on collisions or repeated paths");
+      Check(photos.Photos.Where(x=>x.ReadMetadata!=null).All(x=>x.Name=="Same.jpg"||x.Name=="playa.JPG"),"only the two exact names receive metadata");
+      Check(photos.Photos.Single(x=>x.Name=="Same.jpg").Metadata().Description=="unique","a unique variant is unaffected by repeated siblings");
+      Check(photos.Photos.Single(x=>x.Name=="playa.JPG").Metadata().Description=="exact","an exact match wins over a case alias");
+      Check(photos.Photos.All(x=>x.Album==null),"conflicting album names do not depend on archive order");
+      Check(photos.Warnings>=6,"ambiguous records are reported");
+    }
+    var unknown=Path.Combine(root,"ambiguous-title.zip");
+    Part(unknown,(p+"Granada.jpg","one"),(p+"granada.jpg","two"),
+         (p+"GRANADA.JPG.json","{\"title\":\"GRANADA.JPG\",\"description\":\"ambiguous\"}"));
+    using var check=Takeout.Scan(new[]{unknown},default,null,true);
+    Check(check.Matched==0&&check.Warnings==1,"report ambiguous metadata once instead of applying it to both photos");
+  }
+
   static async Task TakeoutChecks(string root) {
+    DistinguishOriginals(root);
+    AmbiguousOriginals(root);
     const string photos="Takeout/Google Fotos/Familia/";
     var folder=Directory.CreateDirectory(Path.Combine(root,"Descargas")).FullName;
     string Item(string name)=>Path.Combine(folder,name);

@@ -2,6 +2,8 @@
 
 En el PC, abre **Importar → Toda la biblioteca → Conectar con Google**. Tus fotos y vídeos se quedan en Google. [Guía con capturas](https://inhouse.miguelcoxcaballero.com/fotos/google/).
 
+Si hay fotos que solo se distinguen por una mayúscula, importa los ZIP sin descomprimirlos. Así Windows no mezcla archivos con nombres parecidos. Si los datos se pueden atribuir a varias fotos, Fotos guarda los originales y muestra un aviso.
+
 ## Sin instalar Drive
 
 1. Pulsa **Usar el navegador**. En [Google Takeout](https://takeout.google.com/settings/takeout/custom/photos), mantén todos los álbumes seleccionados. Elige el enlace por correo, formato **ZIP** y **Crear exportación**.

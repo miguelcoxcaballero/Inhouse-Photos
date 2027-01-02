@@ -1,0 +1,158 @@
+diff --git a/.dockerignore b/.dockerignore
+index 4d8e2160c28eecad947186afe6f59faf1b1e7003..3c5cc8b87f5cc02a7153cbe33427fc8b5e842d84 100644
+--- a/.dockerignore
++++ b/.dockerignore
+@@ -10,8 +10,12 @@
+ **/node_modules/
+ **/.pnpm-store/
+ **/dist/
++!server/dist/
++!server/dist/**
+ **/coverage/
+ **/build/
++!web/build/
++!web/build/**
+ 
+ design/
+ docker/
+diff --git a/.gitattributes b/.gitattributes
+index e96e0676ca8986651067c6272303209c8f76f68e..ec7e111c25f2e60ff382f5fc1766ac0d192c09b1 100644
+--- a/.gitattributes
++++ b/.gitattributes
+@@ -14,3 +14,6 @@ packages/sdk/fetch-client.ts -diff -merge
+ packages/sdk/fetch-client.ts linguist-generated=true
+ 
+ *.sh text eol=lf
++
++# The canonical OAuth lock covers the original LF bytes on Windows too.
++vendor/inhouse-services-updater/auth/** text eol=lf
+diff --git a/.gitignore b/.gitignore
+index b78a5a1b7daba06cea0c5d0e1f5d4e3ff38e6064..bc760224fc649caecbb6bdf4766bf911249bdd95 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -1,4 +1,6 @@
+ **/node_modules/**
++**/__pycache__/
++*.pyc
+ 
+ .DS_Store
+ .vscode/*
+diff --git a/native/crates/native_core_ffi/src/android.rs b/native/crates/native_core_ffi/src/android.rs
+index 05778e0a41b6469964be2a3c2b90cb7ebbf2cfa4..6e198bf1455a3a8deef19c3c9edd44bcf404329c 100644
+--- a/native/crates/native_core_ffi/src/android.rs
++++ b/native/crates/native_core_ffi/src/android.rs
+@@ -4,7 +4,7 @@ use jni::objects::{JByteBuffer, JClass, JObject};
+ use jni::sys::{jint, jlong, jobject};
+ 
+ #[unsafe(no_mangle)]
+-pub extern "system" fn Java_app_alextran_immich_NativeBuffer_allocate<'caller>(
++pub extern "system" fn Java_com_inhousesoftware_photos_NativeBuffer_allocate<'caller>(
+     _env: EnvUnowned<'caller>,
+     _class: JClass<'caller>,
+     size: jint,
+@@ -14,7 +14,7 @@ pub extern "system" fn Java_app_alextran_immich_NativeBuffer_allocate<'caller>(
+ }
+ 
+ #[unsafe(no_mangle)]
+-pub extern "system" fn Java_app_alextran_immich_NativeBuffer_free<'caller>(
++pub extern "system" fn Java_com_inhousesoftware_photos_NativeBuffer_free<'caller>(
+     _env: EnvUnowned<'caller>,
+     _class: JClass<'caller>,
+     address: jlong,
+@@ -24,7 +24,7 @@ pub extern "system" fn Java_app_alextran_immich_NativeBuffer_free<'caller>(
+ }
+ 
+ #[unsafe(no_mangle)]
+-pub extern "system" fn Java_app_alextran_immich_NativeBuffer_realloc<'caller>(
++pub extern "system" fn Java_com_inhousesoftware_photos_NativeBuffer_realloc<'caller>(
+     _env: EnvUnowned<'caller>,
+     _class: JClass<'caller>,
+     address: jlong,
+@@ -35,7 +35,7 @@ pub extern "system" fn Java_app_alextran_immich_NativeBuffer_realloc<'caller>(
+ }
+ 
+ #[unsafe(no_mangle)]
+-pub extern "system" fn Java_app_alextran_immich_NativeBuffer_wrap<'caller>(
++pub extern "system" fn Java_com_inhousesoftware_photos_NativeBuffer_wrap<'caller>(
+     env: EnvUnowned<'caller>,
+     _class: JClass<'caller>,
+     address: jlong,
+@@ -48,7 +48,7 @@ pub extern "system" fn Java_app_alextran_immich_NativeBuffer_wrap<'caller>(
+ }
+ 
+ #[unsafe(no_mangle)]
+-pub extern "system" fn Java_app_alextran_immich_NativeBuffer_copy<'caller>(
++pub extern "system" fn Java_com_inhousesoftware_photos_NativeBuffer_copy<'caller>(
+     mut env: EnvUnowned<'caller>,
+     _class: JClass<'caller>,
+     buffer: JByteBuffer<'caller>,
+@@ -70,7 +70,7 @@ pub extern "system" fn Java_app_alextran_immich_NativeBuffer_copy<'caller>(
+ }
+ 
+ #[unsafe(no_mangle)]
+-pub extern "system" fn Java_app_alextran_immich_NativeBuffer_createGlobalRef<'caller>(
++pub extern "system" fn Java_com_inhousesoftware_photos_NativeBuffer_createGlobalRef<'caller>(
+     mut env: EnvUnowned<'caller>,
+     _class: JClass<'caller>,
+     obj: JObject<'caller>,
+diff --git a/native/crates/native_core_ffi/src/convert.rs b/native/crates/native_core_ffi/src/convert.rs
+index 57a1a72e61278770a5ffa9510a00929c58289bb3..4f3a1f236815b52ed850f92f87686d82d892fc20 100644
+--- a/native/crates/native_core_ffi/src/convert.rs
++++ b/native/crates/native_core_ffi/src/convert.rs
+@@ -6,7 +6,7 @@ use native_core::convert::convert_1010102;
+ use super::bitmap::{self, FORMAT_RGBA_1010102};
+ 
+ #[unsafe(no_mangle)]
+-pub extern "system" fn Java_app_alextran_immich_NativeImage_convert1010102<'caller>(
++pub extern "system" fn Java_com_inhousesoftware_photos_NativeImage_convert1010102<'caller>(
+     env: EnvUnowned<'caller>,
+     _class: JClass<'caller>,
+     bitmap: JObject<'caller>,
+diff --git a/native/crates/native_core_ffi/src/decode.rs b/native/crates/native_core_ffi/src/decode.rs
+index e09e6f3ad8e3d886000903cd2863b150e70059f2..6c4dbda659fe01bf96f429ac017184622af077e3 100644
+--- a/native/crates/native_core_ffi/src/decode.rs
++++ b/native/crates/native_core_ffi/src/decode.rs
+@@ -107,7 +107,7 @@ pub unsafe extern "C" fn native_core_cancel(flag: *mut bool) {
+ 
+ #[cfg(target_os = "android")]
+ #[unsafe(no_mangle)]
+-pub extern "system" fn Java_app_alextran_immich_NativeImage_decode<'caller>(
++pub extern "system" fn Java_com_inhousesoftware_photos_NativeImage_decode<'caller>(
+     mut env: EnvUnowned<'caller>,
+     _class: JClass<'caller>,
+     data: jlong,
+@@ -150,7 +150,7 @@ pub extern "system" fn Java_app_alextran_immich_NativeImage_decode<'caller>(
+ 
+ #[cfg(target_os = "android")]
+ #[unsafe(no_mangle)]
+-pub extern "system" fn Java_app_alextran_immich_NativeImage_cancel<'caller>(
++pub extern "system" fn Java_com_inhousesoftware_photos_NativeImage_cancel<'caller>(
+     mut env: EnvUnowned<'caller>,
+     _class: JClass<'caller>,
+     flag: JByteBuffer<'caller>,
+diff --git a/native/crates/native_core_ffi/src/rotate.rs b/native/crates/native_core_ffi/src/rotate.rs
+index 978cf26a683ece44fd5ebb8a095139e86c525c50..359a6e82fe68e74ad526c7ec23b6134599b546ca 100644
+--- a/native/crates/native_core_ffi/src/rotate.rs
++++ b/native/crates/native_core_ffi/src/rotate.rs
+@@ -6,7 +6,7 @@ use native_core::rotate::{Orientation, rotate};
+ use super::bitmap::{self, FORMAT_RGBA_8888};
+ 
+ #[unsafe(no_mangle)]
+-pub extern "system" fn Java_app_alextran_immich_NativeImage_rotate<'caller>(
++pub extern "system" fn Java_com_inhousesoftware_photos_NativeImage_rotate<'caller>(
+     env: EnvUnowned<'caller>,
+     _class: JClass<'caller>,
+     bitmap: JObject<'caller>,
+diff --git a/native/crates/native_core_ffi/src/thumbhash.rs b/native/crates/native_core_ffi/src/thumbhash.rs
+index 57b2cc962e948c0da1d52804428d7ff0912cdddb..6500eadb9a2a4bcd639fe7e32e7f515556428421 100644
+--- a/native/crates/native_core_ffi/src/thumbhash.rs
++++ b/native/crates/native_core_ffi/src/thumbhash.rs
+@@ -54,7 +54,7 @@ pub unsafe extern "C" fn native_core_thumbhash(
+ 
+ #[cfg(target_os = "android")]
+ #[unsafe(no_mangle)]
+-pub extern "system" fn Java_app_alextran_immich_images_ThumbHash_decode<'caller>(
++pub extern "system" fn Java_com_inhousesoftware_photos_images_ThumbHash_decode<'caller>(
+     mut env: EnvUnowned<'caller>,
+     _class: JClass<'caller>,
+     hash: JByteArray<'caller>,
