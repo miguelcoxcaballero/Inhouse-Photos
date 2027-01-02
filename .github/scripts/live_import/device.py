@@ -168,7 +168,7 @@ def gallery(tag, started, login=False):
         if score > 1.0 and (not login or signed_in):
             (OUT/(tag + '.png')).write_bytes(png)
             record(f'{tag} test pattern visible by {elapsed}ms min RGB coverage {score}% samples={checks}')
-            time.sleep(2)
+            time.sleep(5.5)
             events = re.findall(r'IH_CLOCK ([0-9]{13}) ([a-z]+)',shell('logcat','-d','-v','brief','-s','flutter:I','IHActivity:I'))
             if events:
                 first=min(int(t) for t,_ in events)
@@ -179,7 +179,12 @@ def gallery(tag, started, login=False):
                 record('STAGES '+tag+' '+' '.join(key+'='+str(t) for key,t in times.items()))
                 if tag.startswith('run'):
                     assert all(k in times for k in ('activity','preset','startpreset','load','sharp','shown','query','buckets','publish')), 'Missing cold launch event'
-                    assert ('prepare' in times) == ('second' in tag) and ('warm' in times) == ('second' in tag)
+                    assert not ('prepare' in times or 'warm' in times)
+                    assert ('async' in times) == ('second' in tag)
+                    assert ('delayed' in times) == ('second' in tag)
+                    assert times['checked'] >= times['ready'] >= times['resumed']
+                    if 'second' in tag: assert times['ready']-times['resumed']>=3790
+                    assert sum(k=='checked' for t,k in events)==1
             assert shell('pidof', APP) and ('Process: ' + APP + ',') not in shell('logcat', '-b', 'crash', '-d')
             return True
         if (login and checks % 2 == 0) or checks % 10 == 0:
