@@ -229,6 +229,14 @@ def exercise(port, password, directory):
         time.sleep(3)
         top=grid("gallery-es",files)
         assert done, "Spanish controls were not localized"
+        def favorite(tag, screen, top):
+            # For this known demo portrait the lower-left pixels are dark.
+            # The only white blob is its overlaid 16 dp favourite heart.
+            occupied=sum(1 for y in range(top+197,top+262) for x in range(275,361)
+                         if min(screen.getpixel((x,y)))>=245)
+            record(f"favorite {tag} white marking pixels={occupied}")
+            return occupied > 300
+        assert favorite("before",picture("favorite-before"),top)
         shell('input','tap','405',str(top+135))
         for _ in range(14):
             screen=picture("portrait-es")
@@ -240,12 +248,30 @@ def exercise(port, password, directory):
         assert err<23,"Selected photo mismatch"
         shell('input','keyevent','4')
         time.sleep(2)
-        grid("back-es",files)
+        first=grid("back-es",files)
+        initial=favorite("return",picture("favorite-return"),first)
+        time.sleep(8)
+        later=favorite("settled",picture("favorite-settled"),first)
+        record("favorite assignment after returning immediately="+str(initial)+" settled="+str(later))
+        # Open another asset and return without touching the star.
+        shell("input","tap","135",str(first+135))
+        for _ in range(14):
+            screen=picture("other-es")
+            err,offset=proof(screen,files[0],0,1080,80,1130)
+            if err<23:
+                break
+            time.sleep(.5)
+        assert err<23
+        shell("input","keyevent","4")
+        time.sleep(3)
+        first=grid("after-other-es",files)
+        favorite("after other photo",picture("favorite-after"),first)
         assert shell('pidof', APP) and ('Process: ' + APP + ',') not in shell('logcat', '-b', 'crash', '-d')
         shell("am","force-stop",APP)
     finally:
         adb("reverse","--remove","tcp:2283")
     start("offline")
     time.sleep(6)
-    grid("offline-es",files)
+    again=grid("offline-es",files)
+    assert favorite("offline",picture("favorite-offline"),again)
     record("Verified the same nine Takeout images on the disconnected phone")
