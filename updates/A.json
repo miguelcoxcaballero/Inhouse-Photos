@@ -2,15 +2,24 @@
   "schemaVersion": 1,
   "channel": "A",
   "latest": {
-    "version": "3.1.113",
-    "versionCode": 7171,
-    "apkUrl": "https://github.com/miguelcoxcaballero/Inhouse-Photos/releases/download/v3.1.113-a/Inhouse-Photos.apk",
-    "apkSha256": "4328d4241bb15b18c498cb11a14d52c8feb888529d493c1eadd88e3d02a97a41",
-    "apkSizeBytes": 75915678,
-    "changelog": "Recupera las miniaturas al volver del visor.",
-    "releasedAt": "2027-01-01T22:04:44+00:00"
+    "version": "3.1.114",
+    "versionCode": 7172,
+    "apkUrl": "https://github.com/miguelcoxcaballero/Inhouse-Photos/releases/download/v3.1.114-a/Inhouse-Photos.apk",
+    "apkSha256": "9091c7aef099ce17236d40f9c9d47214dc04456c8cb78e06bcc93ceb204bd99e",
+    "apkSizeBytes": 75931975,
+    "changelog": "Inicio más rápido y ajustes más sencillos. Puedes volver a abrir una foto si se interrumpe la descarga.",
+    "releasedAt": "2027-01-02T02:30:23+00:00"
   },
   "releases": [
+    {
+      "version": "3.1.114",
+      "versionCode": 7172,
+      "apkUrl": "https://github.com/miguelcoxcaballero/Inhouse-Photos/releases/download/v3.1.114-a/Inhouse-Photos.apk",
+      "apkSha256": "9091c7aef099ce17236d40f9c9d47214dc04456c8cb78e06bcc93ceb204bd99e",
+      "apkSizeBytes": 75931975,
+      "changelog": "Inicio más rápido y ajustes más sencillos. Puedes volver a abrir una foto si se interrumpe la descarga.",
+      "releasedAt": "2027-01-02T02:30:23+00:00"
+    },
     {
       "version": "3.1.113",
       "versionCode": 7171,
