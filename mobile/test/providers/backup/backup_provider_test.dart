@@ -27,7 +27,14 @@ void main() {
   setUp(() {
     foregroundUploadService = MockForegroundUploadService();
     backgroundUploadService = MockBackgroundUploadService();
-    notifier = BackupNotifier(foregroundUploadService, backgroundUploadService, UploadSpeedManager(), MockLocalAssetRepository(), MockRemoteAssetRepository(), MockSettingsRepository());
+    notifier = BackupNotifier(
+      foregroundUploadService,
+      backgroundUploadService,
+      UploadSpeedManager(),
+      MockLocalAssetRepository(),
+      MockRemoteAssetRepository(),
+      MockSettingsRepository(),
+    );
     addTearDown(() {
       if (notifier.mounted) {
         notifier.dispose();
@@ -120,6 +127,29 @@ void main() {
       verify(
         () => foregroundUploadService.uploadCandidates(any(), any(), callbacks: any(named: 'callbacks')),
       ).called(1);
+    });
+
+    test('a pause during the iOS handoff prevents both the count and the upload', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      final cancel = Completer<int>();
+      when(() => backgroundUploadService.cancel()).thenAnswer((_) => cancel.future);
+      final backup = notifier.startForegroundBackup('user-1');
+      await pumpEventQueue();
+      verify(() => backgroundUploadService.cancel()).called(1);
+      notifier.stopForegroundBackup();
+      cancel.complete(0);
+      await backup;
+      verifyNever(() => foregroundUploadService.getBackupCounts(any()));
+      verifyNever(() => foregroundUploadService.uploadCandidates(any(), any(), callbacks: any(named: 'callbacks')));
+    });
+
+    test('Android leaves its background queue alone', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      mockCounts(total: 1, remainder: 1);
+      await startAndCaptureOnSuccess();
+      verifyNever(() => backgroundUploadService.cancel());
     });
 
     test('a late success after dispose does not throw', () async {

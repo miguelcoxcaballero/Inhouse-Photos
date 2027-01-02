@@ -155,6 +155,7 @@ class AssetService {
       isFavorite: isFavorite,
       visibility: visibility,
       createdAt: parsedDateTime,
+      timeZone: offset == null ? parsedDateTime.unwrapOrNull?.timeZoneName : 'UTC$offset',
     );
     await _exifRepository.updateExif(
       remoteIds,

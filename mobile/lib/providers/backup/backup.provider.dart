@@ -9,6 +9,7 @@ import 'package:immich_mobile/domain/models/asset/base_asset.model.dart';
 import 'package:immich_mobile/domain/models/events.model.dart';
 import 'package:immich_mobile/domain/models/settings_key.dart';
 import 'package:immich_mobile/domain/utils/event_stream.dart';
+import 'package:immich_mobile/extensions/platform_extensions.dart';
 import 'package:immich_mobile/extensions/translate_extensions.dart';
 import 'package:immich_mobile/infrastructure/repositories/local_asset.repository.dart';
 import 'package:immich_mobile/infrastructure/repositories/remote_asset.repository.dart';
@@ -430,6 +431,14 @@ class BackupNotifier extends StateNotifier<BackupState> {
   Future<void> _runForegroundBackup(String userId, Completer<void> cancel, int pass) async {
     bool active() => mounted && pass == _pass && !cancel.isCompleted;
     try {
+      // iOS uses the same temporary files for both queues. Finish the
+      // background handoff before a new foreground pass uses that directory.
+      if (CurrentPlatform.isIOS) {
+        await _backgroundUploadService.cancel();
+        if (!active()) {
+          return;
+        }
+      }
       // Automatic startup does not go through the backup status page.
       await getBackupStatus(userId);
       if (!active()) {

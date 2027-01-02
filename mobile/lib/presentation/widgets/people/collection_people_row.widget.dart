@@ -13,23 +13,35 @@ import 'package:immich_mobile/utils/image_url_builder.dart';
 /// A compact, scrollable strip of actual recognized people used by collections
 /// and search. Hidden people are never suggested.
 class CollectionPeopleRow extends ConsumerWidget {
-  const CollectionPeopleRow({super.key, this.showNames = false});
+  const CollectionPeopleRow({super.key, this.showNames = false, this.header});
 
   final bool showNames;
+
+  /// When the parent provides a "view all" header, offer a single shortcut
+  /// instead of an empty portrait strip until real faces are available.
+  final Widget? header;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final people = ref.watch(app.Store.people.all()).valueOrNull?.take(12).toList() ?? [];
+    if (header != null && people.isEmpty) {
+      return ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 24),
+        leading: Icon(Icons.people_outline_rounded, size: 22, color: context.colorScheme.onSurfaceVariant),
+        title: Text('people'.t(context: context), style: context.textTheme.bodyLarge),
+        onTap: () => context.pushRoute(const PeopleCollectionRoute()),
+      );
+    }
     final diameter = showNames ? 64.0 : 44.0;
     final labelStyle = context.textTheme.labelMedium;
     final labelHeight =
         MediaQuery.textScalerOf(context).scale(labelStyle?.fontSize ?? 12) * (labelStyle?.height ?? 1.5);
-    return SizedBox(
+    final strip = SizedBox(
       height: showNames ? math.max(96, diameter + 14 + labelHeight) : 60,
       child: ListView.separated(
         padding: const EdgeInsets.symmetric(horizontal: 24),
         scrollDirection: Axis.horizontal,
-        itemCount: people.length + 1,
+        itemCount: people.length + (header == null ? 1 : 0),
         separatorBuilder: (_, _) => const SizedBox(width: 10),
         itemBuilder: (context, index) {
           final person = index < people.length ? people[index] : null;
@@ -87,5 +99,6 @@ class CollectionPeopleRow extends ConsumerWidget {
         },
       ),
     );
+    return header == null ? strip : Column(children: [header!, strip]);
   }
 }
