@@ -27,6 +27,7 @@ HOSTS = {
     "1.0.14": "85aca449d43dbcb8edec352871dc6e2d1cd0efff",
     "1.1.0": "b4b4668c1b7a9061aff2870d889ad2c341edd52c",
     "1.2.0": "4928a4656113fa473cdca3b741dab335fef08d24",
+    "1.3.0": "b42283f24ae02d8a93ebdd939db3ea3255990871",
 }
 
 
