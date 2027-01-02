@@ -241,6 +241,11 @@ def exercise(port, password, directory):
     assert os.getenv('GITHUB_ACTIONS') == 'true' and os.getenv('ANDROID_SERIAL') == 'emulator-5554'
     assert os.getenv('GITHUB_REF') == 'refs/heads/qa/photos-takeout-video'
     assert shell('getprop', 'ro.kernel.qemu') == '1' and re.fullmatch(r'\d+', port)
+    samples=subprocess.check_output(["ffmpeg","-v","error","-nostdin","-i",str(directory/"playback.mp4"),
+                                     "-vf","fps=1/6,scale=1:1","-pix_fmt","rgb24","-f","rawvideo","-"],timeout=30)
+    colours=[color(samples[i:i+3]) for i in range(0,len(samples),3)]
+    assert colours==["red","green","blue","red"],"Server playback mismatch"
+    record("Server playback decoded all four intervals")
     stock_player(directory)
     files=[Image.open(directory/(str(i)+".jpg")).convert('RGB') for i in range(8)]
     assert all(f.size==(418,418) for f in files)

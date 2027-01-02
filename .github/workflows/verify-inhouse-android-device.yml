@@ -25,8 +25,8 @@ jobs:
       - name: Install the Android SDK tools and emulator image
         uses: android-actions/setup-android@40fd30fb8d7440372e1316f5d1809ec01dcd3699
         with:
-          packages: 'platform-tools emulator platforms;android-36 build-tools;36.0.0 system-images;android-35;google_apis;x86_64'
-      - name: Prepare a disposable Android 15 device
+          packages: 'platform-tools emulator platforms;android-36 build-tools;36.0.0 system-images;android-36;google_apis;x86_64'
+      - name: Prepare a disposable Android 16 device
         run: |
           set -euo pipefail
           export ANDROID_AVD_HOME="$RUNNER_TEMP/photos-avd"
@@ -37,7 +37,7 @@ jobs:
           fi
           command -v avdmanager
           mkdir -p "$ANDROID_AVD_HOME" "$RUNNER_TEMP/gallery"
-          echo no | avdmanager create avd -n photos-test --device pixel_6 -k "system-images;android-35;google_apis;x86_64"
+          echo no | avdmanager create avd -n photos-test --device pixel_6 -k "system-images;android-36;google_apis;x86_64"
           df -h "$RUNNER_TEMP"
       - name: Generate video and photo fixtures with the system FFmpeg package
         run: |
@@ -45,7 +45,7 @@ jobs:
             sudo apt-get -o Acquire::Retries=3 update -qq
             sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends ffmpeg
           fi
-      - name: Play an MP4 imported from an isolated Google Takeout fixture on Android 15
+      - name: Play an MP4 imported from an isolated Google Takeout fixture on Android 16
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

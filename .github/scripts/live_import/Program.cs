@@ -142,6 +142,12 @@ try
     }
     var file=asset.GetProperty("originalFileName").GetString();
     var exif=asset.GetProperty("exifInfo");
+    if(file=="Prueba de vídeo.mp4")
+    {
+      var playback=await http.GetByteArrayAsync("api/assets/"+id+"/video/playback");
+      Check(playback.Length>100, "Video playback response received. Original bytes="+copy.SequenceEqual(playback));
+      await File.WriteAllBytesAsync(Path.Combine(fixture,"playback.mp4"),playback);
+    }
     int i=Array.IndexOf(names,Path.GetFileNameWithoutExtension(file));
     Check(i>=0 && observed.Add(file) && copy.SequenceEqual(originals[file]) &&
          stamps[file]==asset.GetProperty("fileCreatedAt").GetDateTimeOffset().ToUnixTimeSeconds() &&
