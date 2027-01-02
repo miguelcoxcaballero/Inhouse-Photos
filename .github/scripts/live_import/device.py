@@ -239,7 +239,7 @@ def exercise(ready, password):
         finally:
             slow.unlink(missing_ok=True)
         assert snapshots() == [0, 0]
-        retry_cell(shell, capture, record, OUT, hold.touch, lambda: hold.unlink(), snapshots)
+        retry_cell(shell, capture, record, OUT, hold.touch, lambda: hold.unlink(missing_ok=True), snapshots, dump, label, tap)
         assert shell('pidof', APP) and ('Process: ' + APP + ',') not in shell('logcat', '-b', 'crash', '-d')
     finally:
         adb('reverse', '--remove', 'tcp:2283')

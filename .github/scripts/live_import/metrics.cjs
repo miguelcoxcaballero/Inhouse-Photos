@@ -53,7 +53,7 @@ const server = http.createServer((req,res)=>{
     snapshot();
     const started = Date.now();
     const timer = setInterval(()=>{
-      if (!fs.existsSync(hold) || Date.now()-started > 16000) {
+      if (Date.now()-started > 50000) {
         clearInterval(timer);
         res.destroy();
       }

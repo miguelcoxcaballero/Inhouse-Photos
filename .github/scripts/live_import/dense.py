@@ -183,7 +183,7 @@ def test_pinch(shell, capture, record, out, slow, counts):
     assert present==211, 'The gallery lost thumbnails after the last merge'
 
 
-def retry_cell(shell, capture, record, out, disconnect, reconnect, snapshots):
+def retry_cell(shell, capture, record, out, disconnect, reconnect, snapshots, dump, label, press):
     # Reopen the very same photo under three conditions. Do not rely on
     # a progress indicator: assert the grid and viewer using their pixels.
     def picture(name):
@@ -218,6 +218,36 @@ def retry_cell(shell, capture, record, out, disconnect, reconnect, snapshots):
         offline = picture('retry-unplugged')
         assert not find_grid(offline), 'Tap while disconnected stayed in grid'
         record('retry-cell 119 pending viewer pattern rows=' + str(viewer(offline)))
+        # The first response stays on hold even after new requests are
+        # admitted. Only a fresh request following a tap can pass this test.
+        started = time.monotonic()
+        element = None
+        while time.monotonic() - started < 17:
+            png = picture("retry-wait")
+            checks = dump()
+            buttons = [n for n in checks if "refresh" in label(n) and n.get("enabled") == "true"]
+            if buttons:
+                element = buttons[0]
+                break
+            time.sleep(.25)
+        record("retry-cell 119 refresh control available=" + str(element is not None))
+        assert element is not None, "Refresh control not found after the preview failed to arrive"
+        record("retry-cell 119 refresh seen by " + str(round(1000*(time.monotonic()-started)))+"ms after the first capture")
+        assert snapshots()[1] == 0
+        picture("retry-on-screen")
+        reconnect()
+        started = time.monotonic()
+        press(element)
+        while time.monotonic() - started < 14:
+            png = picture("retry-no-return")
+            size = viewer(png)
+            if size >= 5 and snapshots()[1] > 0:
+                break
+            time.sleep(.25)
+        assert snapshots()[1] > 0, "Retry never received a new response for the same asset"
+        assert size >= 5, "Retry received a preview but left the viewer empty"
+        elapsed=round(1000*(time.monotonic()-started))
+        record(f"retry-cell 119 button recovered the same preview without leaving viewer HTTP 200 in {elapsed}ms, {size} wide rows")
         shell('input','keyevent','4')
         top = grid('retry-back')
     finally:
