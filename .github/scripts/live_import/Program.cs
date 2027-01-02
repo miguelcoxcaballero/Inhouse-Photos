@@ -20,6 +20,11 @@ static void Part(string path, params (string filename, byte[] data)[] files)
     stream.Write(entry.data);
   }
 }
+if (args is ["--drive-scale"])
+{
+  await LibraryScale.VerifyDrive();
+  return;
+}
 if (args is ["--scale"])
 {
   LibraryScale.Verify();

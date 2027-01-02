@@ -13,9 +13,12 @@ Con .NET 8 y Node.js, ejecuta
 ```sh
 dotnet run --project desktop/tests/PhotoImports
 dotnet run --configuration Release --project .github/scripts/live_import -- --scale
+dotnet run --configuration Release --project .github/scripts/live_import -- --drive-scale
 ```
 
 El primer comando comprueba el inicio de sesión, los permisos solicitados, las interrupciones y la detección de exportaciones. El segundo construye 50 ZIP en orden inverso. Cada uno de los 100.000 elementos lleva un identificador único y tiene su JSON en otra parte. La prueba cancela el primer análisis, vuelve a empezar y contrasta cada identificador con el título, el álbum, la fecha, el GPS, la descripción y los indicadores de favorito y archivo. El tiempo medido corresponde a la lectura local de las muestras.
+
+La prueba de Drive simula una entrega de 104.960 elementos en 512 ZIP. El cliente real de Fotos renueva el permiso, lee el listado por páginas y reanuda una descarga interrumpida. Mientras descarga aparecen más ZIP y falta una parte intermedia. La prueba comprueba que Fotos espera a que se estabilice la entrega, lee cada original con sus metadatos y elimina las copias temporales. Las respuestas HTTP se generan en memoria. No hace falta una cuenta de Google.
 
 ## Importación al servidor
 
