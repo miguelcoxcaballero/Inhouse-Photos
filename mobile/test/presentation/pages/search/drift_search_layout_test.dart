@@ -13,6 +13,10 @@ import 'package:immich_mobile/services/server_info.service.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../../../widget_tester_extensions.dart';
+import 'package:drift/drift.dart' show DatabaseConnection;
+import 'package:drift/native.dart';
+import 'package:immich_mobile/data/db/main/database.dart';
+import 'package:immich_mobile/providers/infrastructure/db.provider.dart';
 
 class _ServerService extends Mock implements ServerInfoService {}
 
@@ -41,9 +45,13 @@ void main() {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(412, 915);
     addTearDown(tester.view.reset);
+    // The paginated search watches the library for deleted results.
+    final db = Drift(DatabaseConnection(NativeDatabase.memory(), closeStreamsSynchronously: true));
+    addTearDown(db.close);
     await tester.pumpConsumerWidget(
       const SearchPage(),
       overrides: [
+        driftProvider.overrideWithValue(db),
         serverInfoProvider.overrideWith((ref) => ServerInfoNotifier(_ServerService())),
         app.Store.userMetadata.preferences().overrideWith((ref) => Stream.value(null)),
         app.Store.people.all().overrideWith((ref) => Stream.value([])),

@@ -295,32 +295,39 @@ class RemoteAssetRepository extends DatabaseAccessor<Drift> with $RemoteAssetRep
     return query.map((row) => row.toDto()!).get();
   }
 
+  // The editor sends an instant plus the offset chosen for the picture.
+  // Keep the date header in that zone even before the next metadata sync.
+  DateTime _editedClock(DateTime value, String? timeZone) {
+    final offset = RegExp(r'^UTC([+-])(\d{2}):(\d{2})$').firstMatch(timeZone ?? '');
+    if (offset == null) {
+      return value.isUtc ? value : timelineLocalDateTime(value);
+    }
+    final minutes = int.parse(offset[2]!) * 60 + int.parse(offset[3]!);
+    return value.toUtc().add(Duration(minutes: offset[1] == '-' ? -minutes : minutes));
+  }
+
   Future<void> updateAssets(
     List<String> remoteIds, {
     Option<bool> isFavorite = const .none(),
     Option<AssetVisibility> visibility = const .none(),
     Option<DateTime> createdAt = const .none(),
+    String? timeZone,
   }) async {
     if ([isFavorite, visibility, createdAt].every((option) => option.isNone)) {
       return;
     }
 
+    final clock = createdAt.map((instant) => _editedClock(instant, timeZone));
     final companion = RemoteAssetEntityCompanion(
       visibility: visibility.toDriftValue(),
       isFavorite: isFavorite.toDriftValue(),
       createdAt: createdAt.toDriftValue(),
+      localDateTime: clock.toDriftValue(),
+      groupDate: clock.map(timelineGroupDate).toDriftValue(),
     );
-    final columns = companion.toColumns(true);
-    if (createdAt case Some(:final value)) {
-      columns['group_date'] = coalesce([
-        _db.remoteAssetEntity.localDateTime.strftime('%Y-%m-%d'),
-        Variable(value).modify(const DateTimeModifier.localTime()).date,
-      ]);
-    }
-    final row = RawValuesInsertable<RemoteAssetEntityData>(columns);
     return _db.batch((batch) {
       for (final remoteId in remoteIds) {
-        batch.update(_db.remoteAssetEntity, row, where: (e) => e.id.equals(remoteId));
+        batch.update(_db.remoteAssetEntity, companion, where: (e) => e.id.equals(remoteId));
       }
     });
   }

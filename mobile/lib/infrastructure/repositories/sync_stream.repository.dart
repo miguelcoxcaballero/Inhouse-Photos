@@ -247,7 +247,7 @@ class SyncStreamRepository extends DatabaseAccessor<Drift> with $SyncStreamRepos
     try {
       final companions = <RemoteAssetEntityCompanion>[];
       for (final asset in data) {
-        final localDate = asset.localDateTime ?? _wallClockOf(asset.fileCreatedAt ?? asset.createdAt);
+        final localDate = asset.localDateTime ?? _wallClockOf(asset.fileCreatedAt);
         final companion = RemoteAssetEntityCompanion(
           name: Value(asset.originalFileName),
           type: Value(asset.type.toAssetType()),
@@ -287,7 +287,7 @@ class SyncStreamRepository extends DatabaseAccessor<Drift> with $SyncStreamRepos
     try {
       final companions = <RemoteAssetEntityCompanion>[];
       for (final asset in data) {
-        final localDate = asset.localDateTime ?? _wallClockOf(asset.fileCreatedAt ?? asset.createdAt);
+        final localDate = asset.localDateTime ?? _wallClockOf(asset.fileCreatedAt);
         final companion = RemoteAssetEntityCompanion(
           name: Value(asset.originalFileName),
           type: Value(asset.type.toAssetType()),
@@ -327,12 +327,48 @@ class SyncStreamRepository extends DatabaseAccessor<Drift> with $SyncStreamRepos
     if (assets.isEmpty) {
       return;
     }
-    void insert(Batch batch, RemoteAssetEntityCompanion asset) => batch.insert(
-      _db.remoteAssetEntity,
-      asset,
-      mode: _retainUploadLinks ? InsertMode.insert : InsertMode.insertOrReplace,
-      onConflict: DoUpdate((_) => asset.copyWith(id: const Value.absent())),
-    );
+    void insert(Batch batch, RemoteAssetEntityCompanion asset) {
+      final update = asset.copyWith(id: const Value.absent());
+      if (asset.localDateTime.value != null) {
+        batch.insert(
+          _db.remoteAssetEntity,
+          asset,
+          mode: _retainUploadLinks ? InsertMode.insert : InsertMode.insertOrReplace,
+          onConflict: DoUpdate((_) => update),
+        );
+        return;
+      }
+
+      // Missing capture time on an existing row must not replace its day
+      // with the upload date. Use the same stored instant for both indexes,
+      // inside the upsert so that concurrent syncs cannot race a prior read.
+      // Keep ISO milliseconds and Z: timeline paging compares the raw text.
+      Expression<String> clock(Expression<DateTime> instant) => FunctionCallExpression('strftime', [
+        const Constant('%Y-%m-%dT%H:%M:%fZ'),
+        instant,
+        const Constant('localtime'),
+      ]);
+      final previous = _db.remoteAssetEntity.createdAt;
+      final updated = update.toColumns(true);
+      updated['local_date_time'] = clock(previous);
+      updated['group_date'] = previous.modify(const DateTimeModifier.localTime()).date;
+      // On a first sighting only, use the upload instant if available. If
+      // both are missing, created_at defaults to the current SQL timestamp.
+      final uploaded = asset.uploadedAt.value;
+      final inserted = asset.toColumns(true);
+      if (uploaded != null) {
+        inserted['created_at'] = Variable<DateTime>(uploaded);
+      }
+      final first = uploaded == null ? currentDateAndTime : Variable<DateTime>(uploaded);
+      inserted['local_date_time'] = clock(first);
+      inserted['group_date'] = first.modify(const DateTimeModifier.localTime()).date;
+      batch.insert(
+        _db.remoteAssetEntity,
+        RawValuesInsertable<RemoteAssetEntityData>(inserted),
+        mode: _retainUploadLinks ? InsertMode.insert : InsertMode.insertOrReplace,
+        onConflict: DoUpdate((_) => RawValuesInsertable<RemoteAssetEntityData>(updated)),
+      );
+    }
 
     try {
       // The ordinary path remains one atomic batch with no extra queries.
