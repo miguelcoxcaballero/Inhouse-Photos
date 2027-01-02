@@ -28,6 +28,14 @@ namespace InhousePhotos {
     public string assetId {get;set;}
     public bool? isTrashed {get;set;}
   }
+  public sealed class LocalAssetLocation {
+    public string id {get;set;}
+    public string ownerId {get;set;}
+    public string libraryId {get;set;}
+    public string visibility {get;set;}
+    public bool? isTrashed {get;set;}
+    public bool? isOffline {get;set;}
+  }
   public sealed class LocalAssetMatches {public LocalAssetMatch[] results {get;set;}}
   public sealed class LibraryStatistics {
     public long? total {get;set;}
@@ -70,13 +78,14 @@ namespace InhousePhotos {
       if(FirstProblem==null)FirstProblem=file+" · "+reason;
     }
     internal string Describe() {
-      var summary=Imported+(Imported==1?" nuevo":" nuevos")+" · "+Duplicates+
-        (Duplicates==1?" ya estaba en tu biblioteca":" ya estaban en tu biblioteca");
-      if(InTrash!=0)summary+=" · "+InTrash+" en la papelera";
-      if(Albums!=0)summary+=" · "+Albums+(Albums==1?" álbum":" álbumes");
-      if(Failures!=0)summary+=" · "+Failures+" sin completar";
-      if(Warnings!=0)summary+=" · "+Warnings+(Warnings==1?" aviso":" avisos");
-      return summary+(FirstProblem==null?"":"\n"+FirstProblem);
+      var parts=new List<string>();
+      if(Imported!=0)parts.Add(Imported+(Imported==1?" elemento nuevo":" elementos nuevos"));
+      if(Duplicates!=0)parts.Add(Duplicates+(Duplicates==1?" ya estaba en tu biblioteca":" ya estaban en tu biblioteca"));
+      if(InTrash!=0)parts.Add(InTrash+" en la papelera");
+      if(Albums!=0)parts.Add(Albums+(Albums==1?" álbum":" álbumes"));
+      if(Failures!=0)parts.Add(Failures+" sin completar");
+      if(Warnings!=0)parts.Add(Warnings+(Warnings==1?" aviso":" avisos"));
+      return string.Join(" · ",parts)+(FirstProblem==null?"":"\n"+FirstProblem);
     }
   }
 
@@ -331,17 +340,18 @@ namespace InhousePhotos {
     sealed class PendingOriginal {
       internal string Checksum;
       internal byte[] Buffer;
+      internal int Offset;
       internal ImportReceipt Existing;
       internal bool Trashed;
+      internal string Problem;
       internal PhotoSource Original;
       internal PhotoSource ForUpload() {
         if(Buffer==null)return Original;
-        return Original.WithContent(()=>new MemoryStream(Buffer,false));
+        return Original.WithContent(()=>new MemoryStream(Buffer,Offset,(int)Original.Length,false));
       }
     }
-    static async Task<PendingOriginal> ReadOriginal(PhotoSource item,byte[] buffer,CancellationToken token) {
-      var pending=new PendingOriginal{Original=item};
-      if(item.Length<=CheckMemory)pending.Buffer=new byte[(int)item.Length];
+    static async Task<PendingOriginal> ReadOriginal(PhotoSource item,byte[] buffer,byte[] cache,int offset,CancellationToken token) {
+      var pending=new PendingOriginal{Original=item,Buffer=cache,Offset=offset};
       using(var stream=item.Open())
       using(var hash=SHA1.Create()) {
         long left=item.Length;
@@ -349,7 +359,7 @@ namespace InhousePhotos {
           token.ThrowIfCancellationRequested();
           int n=await stream.ReadAsync(buffer,0,(int)Math.Min(left,buffer.Length),token).ConfigureAwait(false);
           if(n<=0)throw new InvalidDataException("El original está incompleto.");
-          if(pending.Buffer!=null)Buffer.BlockCopy(buffer,0,pending.Buffer,(int)(item.Length-left),n);
+          if(pending.Buffer!=null)Buffer.BlockCopy(buffer,0,pending.Buffer,offset+(int)(item.Length-left),n);
           hash.TransformBlock(buffer,0,n,null,0);
           left-=n;
         }
@@ -362,11 +372,45 @@ namespace InhousePhotos {
     sealed class LocalChecks {
       readonly ImmichImports library;
       readonly byte[] buffer=new byte[81920];
+      // Reuse a single bounded window through the whole export. Large videos
+      // are read in chunks from the original archive and never cached here.
+      readonly int capacity;
+      byte[] cache;
       readonly Dictionary<int,PendingOriginal> pending=new Dictionary<int,PendingOriginal>();
       bool supported=true;
-      internal LocalChecks(ImmichImports client) {library=client;}
+      internal LocalChecks(ImmichImports client,long bytes) {
+        library=client;capacity=(int)Math.Min(CheckMemory,bytes);
+      }
       static StopImport InvalidReply() {
         return new StopImport("La biblioteca no pudo confirmar los duplicados. Vuelve a intentarlo.");
+      }
+      async Task<LocalAssetLocation> Locate(string id,CancellationToken token) {
+        var item=await library.Request<LocalAssetLocation>(HttpMethod.Get,"/api/assets/"+id,null,token).ConfigureAwait(false);
+        if(item.id!=id||item.ownerId!=library.userId||!item.isTrashed.HasValue||!item.isOffline.HasValue||
+           string.IsNullOrEmpty(item.visibility))throw InvalidReply();
+        return item;
+      }
+      async Task VerifyDestinations(IEnumerable<PendingOriginal> rows,CancellationToken token) {
+        // The bulk endpoint also sees external libraries. Only a managed
+        // original in this account can stand in for the requested PC copy.
+        // Limit metadata lookups to duplicate IDs and four concurrent reads.
+        var existing=rows.Where(x=>x.Existing!=null&&!x.Trashed).GroupBy(x=>x.Existing.id).ToArray();
+        for(int i=0;i<existing.Length;i+=4) {
+          token.ThrowIfCancellationRequested();
+          var group=existing.Skip(i).Take(4).ToArray();
+          var locations=await Task.WhenAll(group.Select(x=>Locate(x.Key,token))).ConfigureAwait(false);
+          for(int k=0;k<locations.Length;k++) {
+            var location=locations[k];
+            foreach(var row in group[k]) {
+              if(location.isTrashed.Value)row.Trashed=true;
+              else if(location.visibility!="timeline"&&location.visibility!="archive")
+                row.Problem="La foto está oculta o bloqueada. Revisa tu biblioteca.";
+              else if(location.libraryId!=null)row.Existing=null;
+              else if(location.isOffline.Value)row.Problem="No se puede comprobar el original. Conecta el disco de la biblioteca.";
+              if(row.Existing!=null)row.Buffer=null;
+            }
+          }
+        }
       }
       async Task Prepare(IReadOnlyList<PhotoSource> items,int start,DriveTransfer transfer,CancellationToken token) {
         pending.Clear();
@@ -381,7 +425,8 @@ namespace InhousePhotos {
             (source.ReadMetadata==null)!=(items[start].ReadMetadata==null)))break;
           token.ThrowIfCancellationRequested();
           PendingOriginal row;
-          try {row=await ReadOriginal(source,buffer,token).ConfigureAwait(false);}
+          if(source.Length<=capacity&&cache==null)cache=new byte[capacity];
+          try {row=await ReadOriginal(source,buffer,source.Length<=capacity?cache:null,(int)total,token).ConfigureAwait(false);}
           // Let the normal per-file error path report a bad entry in order.
           catch(Exception error) when(i!=start&&(error is IOException||error is InvalidDataException)) {break;}
           var key=source.Entry.ToString(CultureInfo.InvariantCulture);
@@ -405,8 +450,8 @@ namespace InhousePhotos {
              !Guid.TryParseExact(result.assetId,"D",out id)||id==Guid.Empty)throw InvalidReply();
           row.Trashed=result.isTrashed.Value;
           row.Existing=new ImportReceipt{id=id.ToString("D"),status="duplicate"};
-          row.Buffer=null;
         }
+        await VerifyDestinations(prepared.Values,token).ConfigureAwait(false);
         // Never reuse half a result after a failed or incomplete reply.
         foreach(var pair in prepared)pending.Add(pair.Key,pair.Value);
       }
@@ -434,13 +479,13 @@ namespace InhousePhotos {
       internal DriveTransfer(ImmichImports library){Library=library;}
     }
     internal async Task<bool> FromTakeout(Takeout index,ImportReport report,Action<int,string> progress,CancellationToken token,
-        DriveTransfer transfer=null,Func<Task<bool>> moreParts=null) {
+        DriveTransfer transfer=null,Func<Task<bool>> moreParts=null,Action pauseForMetadata=null) {
       if(transfer!=null&&transfer.Library!=this)throw new ImportSignInRequired();
       var grouped=new Dictionary<TakeoutAlbum,List<string>>();
       report.Warnings=index.Warnings;
       bool checkedUnpaired=false;
       var checkAt=DateTime.MinValue;
-      var checks=new LocalChecks(this);
+      var checks=new LocalChecks(this,index.Bytes);
       for(int position=0;position<index.Photos.Count;position++) {
         var item=index.Photos[position];
         token.ThrowIfCancellationRequested();
@@ -457,10 +502,18 @@ namespace InhousePhotos {
           if(transfer==null||item.Entry<=0||!transfer.Saved.TryGetValue(item.Entry,out result)) {
             var check=await checks.Next(index.Photos,position,transfer,token).ConfigureAwait(false);
             token.ThrowIfCancellationRequested();
+            if(check?.Problem!=null)throw new IOException(check.Problem);
             if(check!=null&&check.Trashed) {
               // Never restore deleted content or add it to an album implicitly.
               report.InTrash++;
               continue;
+            }
+            // The archive may be complete before its companion ZIP arrives.
+            // Pause only for a new original. Existing photos already have their
+            // metadata, and the next pass will check the library again.
+            if(pauseForMetadata!=null&&item.ReadMetadata==null&&check?.Existing==null) {
+              pauseForMetadata();
+              return false;
             }
             result=check?.Existing??await Upload(check?.ForUpload()??item,token).ConfigureAwait(false);
             if(transfer!=null&&item.Entry>0) {

@@ -69,7 +69,7 @@ namespace InhousePhotos {
       if(delivery.Pending!=null)throw new IOException(delivery.Pending);
       return delivery.Files;
     }
-    internal static Delivery Inspect(string directory,CancellationToken token) {
+    internal static Delivery Inspect(string directory,CancellationToken token,HashSet<string> existingDates=null,DateTime? since=null) {
       token.ThrowIfCancellationRequested();
       if(!Directory.Exists(directory)||(File.GetAttributes(directory)&FileAttributes.ReparsePoint)!=0)
         throw new IOException("No se puede abrir Descargas. Usa Elegir ZIP para indicar dónde están los archivos.");
@@ -81,9 +81,13 @@ namespace InhousePhotos {
         var match=Part.Match(Path.GetFileName(path));
         if(!match.Success)continue;
         var date=match.Groups["date"].Value.ToUpperInvariant();
+        if(existingDates!=null&&existingDates.Contains(date))continue;
         DateTime stamp;
         if(!DateTime.TryParseExact(date,"yyyyMMdd'T'HHmmss'Z'",CultureInfo.InvariantCulture,
           DateTimeStyles.AssumeUniversal|DateTimeStyles.AdjustToUniversal,out stamp))continue;
+        if(since.HasValue&&stamp<=since.Value)continue;
+        if(existingDates!=null&&latest!=null&&stamp!=latest.Created)
+          throw new IOException("Hay varias copias nuevas. Pulsa «Elegir ZIP» y selecciona una sola.");
         if(latest!=null&&stamp<latest.Created)continue;
         if(latest==null||stamp>latest.Created) {
           found.Clear();latest=new Delivery{Created=stamp,Group=match.Groups["set"].Value};
@@ -123,28 +127,50 @@ namespace InhousePhotos {
   internal sealed class MountedTakeout {
     readonly string home,directory;
     readonly DateTime after;
+    readonly HashSet<string> previousDownloads;
     TakeoutDownloads.Delivery expected;
     int lastPart;
     DateTime stableSince;
     string revision,accepted;
-    internal int Count {get{return expected==null?0:expected.Files.Length;}}
-    internal MountedTakeout(string home,DateTime now,CancellationToken token) {
+    internal int Count {get;private set;}
+    internal MountedTakeout(string home,DateTime now,CancellationToken token)
+      :this(home,now,token,false) {}
+    internal static MountedTakeout Browser(string folder,DateTime now,CancellationToken token) {
+      return new MountedTakeout(folder,now,token,true);
+    }
+    MountedTakeout(string home,DateTime now,CancellationToken token,bool browser) {
       this.home=home;
-      directory=Path.Combine(home,"Takeout");
-      var old=Inspect(token);
+      directory=browser?home:Path.Combine(home,"Takeout");
       after=now.AddMinutes(-5);
-      if(old!=null&&old.Created>after)after=old.Created;
+      if(!browser) {
+        var old=Inspect(token);
+        if(old!=null&&old.Created>after)after=old.Created;
+        return;
+      }
+      token.ThrowIfCancellationRequested();
+      // Record export dates, not file contents. Never consider an export
+      // already in Downloads at launch, even if it was only partly present.
+      if(!Directory.Exists(home)||(File.GetAttributes(home)&FileAttributes.ReparsePoint)!=0)
+        throw new IOException("No se puede comprobar Descargas. Usa «Elegir ZIP».");
+      previousDownloads=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+      foreach(var path in Directory.EnumerateFiles(home,"takeout-*",SearchOption.TopDirectoryOnly)) {
+        token.ThrowIfCancellationRequested();
+        var match=TakeoutDownloads.Part.Match(Path.GetFileName(path));
+        if(match.Success)previousDownloads.Add(match.Groups["date"].Value);
+      }
     }
     TakeoutDownloads.Delivery Inspect(CancellationToken token) {
       token.ThrowIfCancellationRequested();
       if(!Directory.Exists(home)||(File.GetAttributes(home)&FileAttributes.ReparsePoint)!=0)
-        throw new IOException("Conecta Google Drive y vuelve a buscar tu copia.");
+        throw new IOException(previousDownloads==null?"Conecta Google Drive y vuelve a buscar tu copia.":
+          "No se puede comprobar Descargas. Usa «Elegir ZIP».");
       if(!Directory.Exists(directory))return null;
-      return TakeoutDownloads.Inspect(directory,token);
+      return TakeoutDownloads.Inspect(directory,token,previousDownloads,previousDownloads==null?(DateTime?)null:after);
     }
     internal string[] Ready(DateTime now,CancellationToken token) {
       var next=Inspect(token);
-      if(next==null||next.Created<=after){revision=null;return null;}
+      if(next==null||next.Created<=after){Count=0;revision=null;return null;}
+      Count=next.Files.Length;
       if((expected!=null&&(next.Created!=expected.Created||next.Group!=expected.Group))||next.Created>now.AddMinutes(5))
         throw new IOException("Comprueba qué copia quieres importar. Elige los ZIP de una sola exportación.");
       if(accepted!=null&&!next.Revision.StartsWith(accepted,StringComparison.Ordinal))
@@ -153,9 +179,20 @@ namespace InhousePhotos {
       lastPart=Math.Max(lastPart,next.LastPart);
       if(next.Pending!=null||next.Files.Length<lastPart){revision=null;return null;}
       if(revision!=next.Revision){stableSince=now;revision=next.Revision;return null;}
-      if(now-stableSince<TimeSpan.FromMinutes(3)){if(now<stableSince)stableSince=now;return null;}
-      accepted=revision;
+      var settle=previousDownloads==null?TimeSpan.FromMinutes(3):TimeSpan.FromSeconds(6);
+      if(now-stableSince<settle){if(now<stableSince)stableSince=now;return null;}
+      if(previousDownloads==null)accepted=revision;
       return next.Files;
+    }
+    internal string Offer {get{return revision;}}
+    // Browsers write to a shared folder. Match the exact set shown to the
+    // user again on confirmation, before opening a single archive.
+    internal string[] ConfirmBrowser(string offered,DateTime now,CancellationToken token) {
+      if(previousDownloads==null||offered==null)throw new InvalidOperationException();
+      var files=Ready(now,token);
+      if(files==null||offered!=revision)return null;
+      accepted=revision;
+      return files;
     }
     // A partial or out-of-order arrival is an extension only if the exact
     // previously indexed prefix is intact. Do not switch exports or accounts.
@@ -163,9 +200,9 @@ namespace InhousePhotos {
       var next=Inspect(token);
       if(accepted==null||next==null||next.Created!=expected.Created||next.Group!=expected.Group||
         !next.Revision.StartsWith(accepted,StringComparison.Ordinal))
-        throw new IOException("La copia ha cambiado. Comprueba los ZIP en Drive.");
+        throw new IOException("La copia ha cambiado. Comprueba los ZIP de Takeout.");
       if(next.LastPart<=expected.Files.Length) {
-        if(next.Pending!=null||next.Revision!=accepted)throw new IOException("Comprueba la copia en Google Drive.");
+        if(next.Pending!=null||next.Revision!=accepted)throw new IOException("Comprueba los ZIP de Takeout.");
         return false;
       }
       lastPart=Math.Max(lastPart,next.LastPart);
@@ -212,9 +249,9 @@ namespace InhousePhotos {
     static readonly Regex Numbered=new Regex(@"^(.+)(\.[a-z0-9]{2,5})(\(\d+\))$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
     static readonly Regex DuplicateSuffix=new Regex(@"(\([0-9]+\))$",RegexOptions.CultureInvariant);
     static readonly Regex PhotoRoots=new Regex(@"^(?:google photos|google fotos|fotos de google|google foto|google foton|google фотографии|google フォト|google 相册|google 相簿|google 포토|zdjęcia google)$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
-    readonly Dictionary<string,PhotoSource> byStem=new Dictionary<string,PhotoSource>(StringComparer.OrdinalIgnoreCase);
-    readonly Dictionary<string,PhotoSource> byTitle=new Dictionary<string,PhotoSource>(StringComparer.OrdinalIgnoreCase);
-    readonly Dictionary<string,TakeoutAlbum> albums=new Dictionary<string,TakeoutAlbum>(StringComparer.OrdinalIgnoreCase);
+    readonly Dictionary<string,PhotoSource> byStem=new Dictionary<string,PhotoSource>(StringComparer.Ordinal);
+    readonly Dictionary<string,PhotoSource> byTitle=new Dictionary<string,PhotoSource>(StringComparer.Ordinal);
+    readonly Dictionary<string,TakeoutAlbum> albums=new Dictionary<string,TakeoutAlbum>(StringComparer.Ordinal);
     readonly List<ZipArchive> parts=new List<ZipArchive>();
     readonly HashSet<string> visited=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
     readonly CancellationToken cancel;
@@ -224,6 +261,7 @@ namespace InhousePhotos {
     int entries;
     public int Warnings {get;private set;}
     public int Matched {get;private set;}
+    internal bool HasPhotoSidecars {get;private set;}
     public long Bytes {get;private set;}
     public IReadOnlyList<PhotoSource> Photos {get{return photos;}}
     internal static bool Media(string name) {
@@ -429,17 +467,67 @@ namespace InhousePhotos {
       if(data==null){Warnings++;return;}
       if((name.Equals("metadata.json",StringComparison.OrdinalIgnoreCase)||name.Equals("album.json",StringComparison.OrdinalIgnoreCase))&&
           data.photoTakenTime==null&&!string.IsNullOrWhiteSpace(data.title)) {
-        albums[folder]=new TakeoutAlbum{Folder=folder,Title=data.title,Description=data.description??""};
+        TakeoutAlbum current;
+        if(!albums.TryGetValue(folder,out current)) {
+          albums[folder]=new TakeoutAlbum{Folder=folder,Title=data.title,Description=data.description??""};
+        } else if(current!=null&&(current.Title!=data.title||current.Description!=(data.description??""))) {
+          albums[folder]=null;
+          Warnings++;
+        }
         return;
       }
       string stem=Stem(name);
       if(!Media(stem)&&CleanName(data.title)==null)return;
       Index(byStem,folder+"/"+stem,source);
       var title=CleanName(data.title);
+      if(Media(stem)||(title!=null&&Media(title)))HasPhotoSidecars=true;
       if(title!=null&&Media(title))Index(byTitle,folder+"/"+title,source);
     }
 
+    // Takeout ZIPs preserve case, so IMG.jpg and img.jpg can be different
+    // photos. Use a case-insensitive alias only for one unambiguous original
+    // in the exact same album. Exact matches always have priority.
+    void AddAliases(Dictionary<string,PhotoSource> metadata,Dictionary<string,string> originals,
+                    HashSet<string> variants,HashSet<PhotoSource> uncertain) {
+      var aliases=new Dictionary<string,PhotoSource>(StringComparer.Ordinal);
+      foreach(var pair in metadata) {
+        cancel.ThrowIfCancellationRequested();
+        string key;
+        if(!originals.TryGetValue(pair.Key,out key))continue;
+        if(key==null) {
+          if(pair.Value!=null&&!variants.Contains(pair.Key))uncertain.Add(pair.Value);
+          continue;
+        }
+        if(metadata.ContainsKey(key))continue;
+        if(string.CompareOrdinal(key,0,pair.Key,0,key.LastIndexOf('/')+1)!=0)continue;
+        Index(aliases,key,pair.Value);
+      }
+      foreach(var alias in aliases)metadata.Add(alias.Key,alias.Value);
+    }
+
+    HashSet<string> MatchNames(HashSet<PhotoSource> uncertain) {
+      var originals=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
+      var variants=new HashSet<string>(StringComparer.Ordinal);
+      var repeated=new HashSet<string>(StringComparer.Ordinal);
+      if(byStem.Count==0&&byTitle.Count==0)return repeated;
+      foreach(var photo in photos) {
+        cancel.ThrowIfCancellationRequested();
+        var key=photo.Folder+"/"+photo.Name;
+        string first;
+        if(!originals.TryGetValue(key,out first))originals.Add(key,key);
+        else {
+          if(first!=null){variants.Add(first);originals[key]=null;}
+          if(!variants.Add(key))repeated.Add(key);
+        }
+      }
+      AddAliases(byStem,originals,variants,uncertain);
+      AddAliases(byTitle,originals,variants,uncertain);
+      return repeated;
+    }
+
     void Link() {
+      var uncertain=new HashSet<PhotoSource>();
+      var repeated=MatchNames(uncertain);
       // A numbered duplicate can have the original file's unnumbered title.
       // Reserve exact filename matches before considering a title fallback.
       var exact=new HashSet<PhotoSource>();
@@ -455,13 +543,15 @@ namespace InhousePhotos {
         PhotoSource sidecar;
         bool direct=byStem.TryGetValue(key,out sidecar);
         if(!direct&&!byTitle.TryGetValue(key,out sidecar))continue;
-        if(sidecar==null||(!direct&&exact.Contains(sidecar))){Warnings++;continue;}
+        if(sidecar==null||repeated.Contains(key)||(!direct&&exact.Contains(sidecar))){Warnings++;continue;}
+        uncertain.Remove(sidecar);
         Matched++;
         photo.ReadMetadata=()=>{
           var bytes=ReadJson(sidecar);
           return ImportJson.Read<TakeoutPhoto>(bytes).Metadata(bytes);
         };
       }
+      Warnings+=uncertain.Count;
       // A library item can also occur in multiple albums. Import a copy with
       // metadata first so the server's duplicate check preserves the best data.
       photos.Sort((a,b)=>(b.ReadMetadata!=null).CompareTo(a.ReadMetadata!=null));

@@ -74,6 +74,12 @@ namespace InhousePhotos {
     internal bool Matches(DriveBatch other) {
       return other!=null&&Files.Length==other.Files.Length&&Includes(other);
     }
+    internal bool HasMore(DriveBatch fresh) {
+      if(Matches(fresh))return false;
+      if(fresh==null||!fresh.Includes(this))
+        throw new StopImport("La copia ha cambiado. Comprueba los ZIP en Drive.");
+      return true;
+    }
     internal DriveBatch Remember(DriveBatch other) {
       var known=Files.ToDictionary(x=>x.id,StringComparer.Ordinal);
       foreach(var item in other.Files) {
@@ -123,6 +129,32 @@ namespace InhousePhotos {
       previous=baseline==null||sameExport?DateTime.MinValue:baseline.Created;
       if(sameExport)expected=baseline??throw new ArgumentNullException(nameof(baseline));
     }
+
+    // Drive does not expose a total for split Takeout exports. Stay with the
+    // approved set for up to an hour while the result is open. The caller
+    // must revalidate every earlier part before appending anything.
+    internal static async Task<bool> WaitForExtra(Func<Task<bool>> changed,CancellationToken token,
+        bool waitingForPair=false,Func<TimeSpan,CancellationToken,Task> wait=null,Func<DateTime> clock=null) {
+      if(changed==null)throw new ArgumentNullException(nameof(changed));
+      if(wait==null)wait=Task.Delay;
+      if(clock==null)clock=()=>DateTime.UtcNow;
+      var interval=TimeSpan.FromSeconds(45);
+      var limit=waitingForPair?20:80;
+      var until=clock().AddMinutes(waitingForPair?15:60);
+      for(int attempt=0;attempt<limit;attempt++) {
+        token.ThrowIfCancellationRequested();
+        var remaining=until-clock();
+        if(remaining<=TimeSpan.Zero)return false;
+        await wait(remaining<interval?remaining:interval,token).ConfigureAwait(false);
+        token.ThrowIfCancellationRequested();
+        if(clock()>until)return false;
+        bool more=await changed().ConfigureAwait(false);
+        token.ThrowIfCancellationRequested();
+        if(more)return true;
+      }
+      return false;
+    }
+
     internal void Interrupted(){candidate=null;}
     internal bool Relevant(DriveBatch found) {
       return found!=null&&found.Created>previous&&(expected==null||found.Created==expected.Created);
@@ -165,7 +197,21 @@ namespace InhousePhotos {
     internal const string TakeoutUrl="https://takeout.google.com/settings/takeout/custom/photos";
     const long Reserve=1024L*1024*1024;
 
+    // A listing can fail after hours of copying. Retry the read from page
+    // one, never the uploads or login, and never combine two inventories.
     internal async Task<DriveBatch> LatestTakeout(CancellationToken token) {
+      for(int attempt=0;;attempt++) {
+        token.ThrowIfCancellationRequested();
+        try {return await ReadInventory(token).ConfigureAwait(false);}
+        catch(Exception error) when(error is HttpRequestException||error is OperationCanceledException) {
+          token.ThrowIfCancellationRequested();
+          if(attempt>=3)throw;
+          await Task.Delay(TimeSpan.FromSeconds(1<<attempt),token).ConfigureAwait(false);
+        }
+      }
+    }
+
+    async Task<DriveBatch> ReadInventory(CancellationToken token) {
       if(!wholeLibrary)throw new InvalidOperationException("Conecta con Google Drive para importar toda la biblioteca.");
       const string query="trashed = false and 'me' in owners and name contains 'takeout-'";
       const string fields="nextPageToken,incompleteSearch,files(id,name,version,size,sha256Checksum,md5Checksum,ownedByMe,trashed,capabilities(canDownload))";
@@ -194,7 +240,7 @@ namespace InhousePhotos {
         token.ThrowIfCancellationRequested();
         DriveBatch next;
         try {
-          next=await LatestTakeout(token).ConfigureAwait(false);
+          next=await ReadInventory(token).ConfigureAwait(false);
           failures=0;
         } catch(Exception ex) when(ex is HttpRequestException||ex is OperationCanceledException) {
           token.ThrowIfCancellationRequested();

@@ -87,6 +87,10 @@ namespace InhousePhotos {
         deadline.CancelAfter(TimeSpan.FromSeconds(18));
         using(var form=new FormUrlEncodedContent(fields))
         using(var response=await client.PostAsync(TokenUrl,form,deadline.Token).ConfigureAwait(false)) {
+          // Reconnect only an existing read-only Drive session. A one-use
+          // authorisation code or a declined consent must never be replayed.
+          if(wholeLibrary&&fields["grant_type"]=="refresh_token"&&Transient((int)response.StatusCode))
+            throw new HttpRequestException("Google no puede renovar la sesión en este momento.");
           if(!response.IsSuccessStatusCode)throw new IOException("Google no autorizó la conexión. Comprueba el cliente de escritorio e inténtalo de nuevo.");
           var next=ImportJson.Read<GoogleAccess>(await response.Content.ReadAsByteArrayAsync().ConfigureAwait(false));
           if(next==null||string.IsNullOrWhiteSpace(next.access_token)||next.expires_in<=0||next.expires_in>86400||
@@ -133,6 +137,7 @@ namespace InhousePhotos {
       return uri.AbsoluteUri+(item.type=="VIDEO"?"=dv":"=d");
     }
 
+    static bool Transient(int code){return code==408||code==429||(code>=500&&code<=599);}
     async Task<HttpResponseMessage> Send(HttpMethod method,string url,bool stream,CancellationToken token,long offset=0) {
       if(grant==null)throw new IOException("Vuelve a conectar con Google Fotos.");
       if(wholeLibrary&&(method!=HttpMethod.Get||!url.StartsWith(DriveFiles,StringComparison.Ordinal)))
@@ -151,7 +156,7 @@ namespace InhousePhotos {
         if(code==403&&wholeLibrary)throw new StopImport("No se puede leer esta copia. Comprueba el permiso y que Google Drive API esté activada.");
         if(code==403)throw new StopImport("Google ha denegado el acceso. Comprueba el consentimiento y que Photos Picker API está activa en el proyecto.");
         if(code==401||code==410)throw new StopImport("La autorización de Google ha caducado. Vuelve a conectar tu cuenta.");
-        if(wholeLibrary&&(code==429||code>=500))throw new HttpRequestException("Drive no está disponible.");
+        if(wholeLibrary&&Transient(code))throw new HttpRequestException("Drive no está disponible.");
         if(code==429||code>=500)throw new StopImport("Google Fotos no está disponible ahora. Las fotos ya importadas se conservan.");
         if(wholeLibrary)throw new StopImport("No se puede leer la exportación de Drive. Vuelve a conectarte.");
         throw new IOException("Google Fotos no pudo completar esta solicitud ("+code+").");
