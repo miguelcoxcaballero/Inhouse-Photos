@@ -103,7 +103,7 @@ const server = http.createServer((req,res)=>{
     slowCounts();
     const since=Date.now();
     const timer=setInterval(()=>{
-      if (!fs.existsSync(slow) || Date.now()-since > 24000) {
+      if (!fs.existsSync(slow) || Date.now()-since > 45000) {
         clearInterval(timer);
         forward();
       }

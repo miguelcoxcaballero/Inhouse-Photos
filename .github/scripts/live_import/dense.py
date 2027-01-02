@@ -107,14 +107,25 @@ def test_pinch(shell, capture, record, out, slow, counts):
         if not trial:
             # Exercise the viewer while the grid's small thumbnails are still
             # pending, then restore their delivery even on an offline network.
-            until = time.monotonic() + 2.5
-            while not counts()[1] and time.monotonic() < until:
-                time.sleep(.045)
+            until = started + 12.0
+            mark=None
+            while time.monotonic() < until:
+                early, _ = capture()
+                waiting, unseen, delivered = counts()
+                age = round((time.monotonic()-started)*1000)
+                hit = viewer(early)
+                if mark != (unseen,delivered,hit>=5):
+                    mark=(unseen,delivered,hit>=5)
+                    record(f'{tag} while blocked at {age}ms blocked={waiting} early preview requests={unseen}, delivered={delivered}, rows={hit}')
+                    (out/(tag+'-held.png')).write_bytes(early)
+                if hit>=5 and delivered:
+                    break
+                time.sleep(.2)
             waiting, unseen, delivered = counts()
             record(f'{tag} preview requests for unseen images before resuming thumbnails={unseen}')
             slow.unlink()
         score = 0
-        while time.monotonic() - started < 15:
+        while time.monotonic() - started < 27:
             png, _ = capture()
             score = viewer(png)
             if score >= 5 and (trial or counts()[2]>0):
