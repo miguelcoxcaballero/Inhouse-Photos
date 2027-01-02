@@ -263,27 +263,55 @@ def exercise(port, password, directory):
             seen=[]
             samples=0
             prompted=False
-            while time.monotonic()-started<29:
+            snapshots=set()
+            while time.monotonic()-started<40:
                 screen=picture("video-current")
                 samples+=1
+                elapsed=time.monotonic()-started
                 pixels=[color(screen.getpixel((x,y))) for x in range(150,950,50) for y in range(940,1381,55)]
                 for name in ("red","green","blue"):
                     if pixels.count(name)>.85*len(pixels) and name not in seen:
                         seen.append(name)
                         screen.save(OUT/("video-"+name+".png"))
-                        record(f"MP4 {name} visible in {int(1000*(time.monotonic()-started))}ms, {samples} samples")
+                        record(f"MP4 {name} visible in {int(1000*elapsed)}ms, {samples} samples")
                 if len(seen)==3:break
-                if time.monotonic()-started>6 and len(seen)<=1 and not prompted:
+                step=int(elapsed//5)
+                if step not in snapshots:
+                    snapshots.add(step)
+                    screen.save(OUT/(f"stage-{step}.png"))
+                    record(f"Playback {elapsed:.1f}s, sample colours {[screen.getpixel((228,y)) for y in (660,1030,1450,1890)]}")
+                if elapsed>8 and len(seen)<=1 and not prompted:
                     prompted=True
-                    for node in dump():
-                        if label(node) in ("reproducir","play","reproducir vídeo","play video"):
+                    nodes=dump()
+                    describe(nodes)
+                    for node in nodes:
+                        if label(node) in ("reproducir","play","reproducir vídeo","play video","got it","entendido"):
                             tap(node)
-                            record("Tapped video play button")
+                            record("Tapped video play button or dismissed immersive notice")
                             break
+                    else:
+                        shell("input","tap","265","1242")
+                        time.sleep(.65)
+                        nodes=dump()
+                        describe(nodes)
+                        for node in nodes:
+                            if label(node) in ("reproducir","play","reproducir vídeo","play video"):
+                                tap(node)
+                                record("Tapped video play button")
+                                break
                 time.sleep(.18)
+            if len(seen)!=3:
+                log=shell("logcat","-d","-t","4500")
+                record("Decoder events "+str({key:log.lower().count(key.lower()) for key in
+                    ("MediaCodec","avc.decoder","ExoPlayer","CodecException","MediaPlayer","ACodec","Playback error","SurfaceView","BufferQueue","Frame available","RenderingBuffer","AndroidRuntime","E/flutter","IllegalStateException","SwiftShader","Skipped","FATAL EXCEPTION")}))
+                record("Player error types "+repr(sorted(set(re.findall(r"[a-zA-Z0-9]+(?:Exception|Error)(?=:|\\s)",log)))[:16]))
+                metrics=shell("dumpsys","media.metrics")
+                record("Frames "+str(re.findall(r"(?:frames|frame-count|framesRendered|framesDropped|framesdropped|frames-output|frames-encoded|frames-total|frames-rendered)=[0-9]+",metrics,re.I)[:15]))
+                record("App running="+str(bool(shell("pidof",APP))))
             assert len(seen)==3,"Only a static poster or incomplete video playback"
             record("Three distinct MP4 frames confirmed in the signed app")
         y=video_tile("gallery-video")
+        shell("logcat","-c")
         shell("input","tap","133",str(y))
         playback()
         shell("input","keyevent","4")

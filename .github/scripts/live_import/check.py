@@ -126,11 +126,11 @@ def batch_files(directory):
             cwd=media, check=True, timeout=30)
     # A silent, synthetic test video. A static poster cannot satisfy the
     # requirement that three different full-width colours reach the screen.
-    pattern=("color=c=0xe43032:s=480x480:r=24:d=12,"
-             "drawbox=x=0:y=0:w=iw:h=ih:c=0x1abe4b:t=fill:enable='between(t,3,6)',"
-             "drawbox=x=0:y=0:w=iw:h=ih:c=0x2355dc:t=fill:enable='between(t,6,9)'")
+    pattern=("color=c=0xe43032:s=480x480:r=12:d=24,"
+             "drawbox=x=0:y=0:w=iw:h=ih:c=0x1abe4b:t=fill:enable='between(t,6,12)',"
+             "drawbox=x=0:y=0:w=iw:h=ih:c=0x2355dc:t=fill:enable='between(t,12,18)'")
     subprocess.run(["ffmpeg","-hide_banner","-loglevel","error","-f","lavfi","-i",pattern,
-                    "-c:v","libx264","-pix_fmt","yuv420p","-g","24","-profile:v","baseline",
+                    "-c:v","libx264","-pix_fmt","yuv420p","-g","12","-profile:v","baseline",
                     "-an","-movflags","+faststart","-threads","1",str(media/"8.mp4")],
                     cwd=media,check=True,timeout=60)
     return media

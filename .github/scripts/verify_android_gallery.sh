@@ -23,6 +23,7 @@ adb shell input keyevent 82
 adb shell settings put global window_animation_scale 0
 adb shell settings put global transition_animation_scale 0
 adb shell settings put global animator_duration_scale 0
+adb shell settings put secure immersive_mode_confirmations confirmed
 adb shell wm size 1080x2280
 adb shell wm density 420
 # Let the launcher finish the density change and the first-boot broadcasts
