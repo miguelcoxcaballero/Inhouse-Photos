@@ -120,6 +120,14 @@ class Drift extends $Drift {
     }
   }
 
+  /// Pre-existing album placeholders and items restored from the trash can
+  /// lack a sort key even though they have a capture time. Repair only gaps,
+  /// keeping any local time that a sync has already supplied.
+  Future<void> repairTimelineClocks() async {
+    await _backfillLocalDateTimes(this);
+    await _backfillLocalDateTimes(this, table: 'remote_asset_entity');
+  }
+
   /// Fills `local_date_time` for rows that predate it.
   ///
   /// The timeline orders on this column directly so that its indexes apply, so
@@ -174,7 +182,7 @@ class Drift extends $Drift {
       }
 
       await database.customStatement(
-        'UPDATE $table SET local_date_time = CASE id$cases END WHERE id IN ($ids)',
+        'UPDATE $table SET local_date_time = CASE id$cases END WHERE id IN ($ids) AND local_date_time IS NULL',
         arguments,
       );
       lastId = rows.last.read<String>('id');

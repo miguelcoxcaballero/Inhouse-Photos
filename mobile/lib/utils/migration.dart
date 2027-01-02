@@ -41,6 +41,14 @@ Future<void> migrateDatabaseIfNeeded(Drift drift) async {
     await _migrateTo27();
   }
 
+  // Keep this separate from Immich's schema and setting version numbers.
+  if (Store.tryGet(StoreKey.timelineClocksRepaired) != true) {
+    if (storedVersion != null) {
+      await drift.repairTimelineClocks();
+    }
+    await Store.put(StoreKey.timelineClocksRepaired, true);
+  }
+
   if (storedVersion == null) {
     await FeatureMessageService(SettingsRepository.instance).markSeen();
   }

@@ -351,7 +351,19 @@ class RemoteAssetRepository extends DriftDatabaseRepository {
     });
   }
 
+  // The editor sends an instant plus the offset chosen for the picture.
+  // Keep the date header in that zone even before the next metadata sync.
+  DateTime _editedClock(DateTime value, String? timeZone) {
+    final offset = RegExp(r'^UTC([+-])(\d{2}):(\d{2})$').firstMatch(timeZone ?? '');
+    if (offset == null) {
+      return value.isUtc ? value : timelineLocalDateTime(value);
+    }
+    final minutes = int.parse(offset[2]!) * 60 + int.parse(offset[3]!);
+    return value.toUtc().add(Duration(minutes: offset[1] == '-' ? -minutes : minutes));
+  }
+
   Future<void> updateDateTime(List<String> ids, DateTime dateTime, {String? timeZone}) {
+    final clock = _editedClock(dateTime, timeZone);
     return _db.batch((batch) async {
       for (final id in ids) {
         batch.update(
@@ -364,7 +376,7 @@ class RemoteAssetRepository extends DriftDatabaseRepository {
         );
         batch.update(
           _db.remoteAssetEntity,
-          RemoteAssetEntityCompanion(createdAt: Value(dateTime)),
+          RemoteAssetEntityCompanion(createdAt: Value(dateTime), localDateTime: Value(clock)),
           where: (e) => e.id.equals(id),
         );
       }

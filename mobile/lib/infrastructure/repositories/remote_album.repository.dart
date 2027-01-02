@@ -6,6 +6,7 @@ import 'package:immich_mobile/constants/enums.dart';
 import 'package:immich_mobile/domain/models/album/album.model.dart';
 import 'package:immich_mobile/domain/models/asset/base_asset.model.dart';
 import 'package:immich_mobile/domain/models/user.model.dart';
+import 'package:immich_mobile/infrastructure/entities/local_asset.entity.dart';
 import 'package:immich_mobile/infrastructure/entities/remote_album.entity.drift.dart';
 import 'package:immich_mobile/infrastructure/entities/remote_album_asset.entity.drift.dart';
 import 'package:immich_mobile/infrastructure/entities/remote_album_user.entity.drift.dart';
@@ -320,6 +321,7 @@ class DriftRemoteAlbumRepository extends DriftDatabaseRepository {
             name: Value(source.name),
             type: Value(source.type),
             createdAt: Value(source.createdAt),
+            localDateTime: Value(timelineLocalDateTime(source.createdAt)),
             updatedAt: Value(source.updatedAt),
             width: Value(source.width),
             height: Value(source.height),

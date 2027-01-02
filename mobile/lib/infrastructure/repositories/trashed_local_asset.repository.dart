@@ -190,6 +190,7 @@ class DriftTrashedLocalAssetRepository extends DriftDatabaseRepository {
         name: e.name,
         type: e.type,
         createdAt: Value(e.createdAt),
+        localDateTime: Value(timelineLocalDateTime(e.createdAt)),
         updatedAt: Value(e.updatedAt),
         width: Value(e.width),
         height: Value(e.height),
