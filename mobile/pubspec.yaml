@@ -2,7 +2,7 @@ name: immich_mobile
 description: Inhouse Photos - private self-hosted photo backup for mobile
 
 publish_to: 'none'
-version: 3.1.113+5171
+version: 3.1.114+5172
 
 environment:
   sdk: '>=3.12.0 <4.0.0'
