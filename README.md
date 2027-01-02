@@ -12,7 +12,7 @@ Guarda las fotos y los vídeos del móvil en tu ordenador.
 
 Para ver tu biblioteca, pulsa **Abrir Fotos**. Para guardar otra copia en un segundo disco, abre **Copias**.
 
-¿Ya usas Fotos? Pulsa **Actualizar** en el aviso. Si no aparece, abre **Ajustes → Buscar actualizaciones**. Si te pide una carpeta, pulsa **Ya tengo una biblioteca**.
+¿Ya usas Fotos? Pulsa **Actualizar** o abre **Ajustes → Buscar actualizaciones**. En la 3.1.99, pulsa **Ajustes → Actualizar Inhouse Photos**. Si te pide una carpeta, elige **Ya tengo una biblioteca**.
 
 ## Importar desde Google Fotos
 
@@ -26,7 +26,7 @@ Para traer solo algunas fotos, pulsa **Elegir fotos y vídeos → Abrir Google F
 
 ## Immich y el complemento de Inhouse
 
-La [versión del motor original y la del complemento](inhouse/versions.json) se eligen por separado. El [ZIP del complemento](https://github.com/miguelcoxcaballero/Inhouse-Photos/releases/tag/inhouse-plugin-v1.2.0) permite reconstruir la aplicación con su diseño y funciones. Para cambiar solo una versión, consulta [la guía de compilación y actualización](inhouse/README.md). Las versiones instaladas en el móvil y el ordenador siguen usando sus actualizadores habituales.
+El [complemento Inhouse](https://github.com/miguelcoxcaballero/Inhouse-Photos/releases/tag/inhouse-plugin-v1.3.0) se aplica al compilar. Puedes [actualizar Immich e Inhouse por separado](inhouse/README.md) o [probar Android con otra base](https://github.com/miguelcoxcaballero/Inhouse-Photos/actions/workflows/verify-inhouse-android-core.yml). Las descargas conservan [las versiones elegidas](inhouse/versions.json) y los actualizadores habituales.
 
 ## Building
 
