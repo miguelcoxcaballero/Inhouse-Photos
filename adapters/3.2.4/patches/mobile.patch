@@ -13893,10 +13893,10 @@ index 0dae42e2a2e4b7f3735f31389c61686005f92d70..84c0910f891ddd790d9b9da8aedaeaed
        menuChildren.add(
          BaseActionButton(label: context.t.options, iconData: Icons.settings, onPressed: onShowOptions, menuItem: true),
 diff --git a/mobile/lib/presentation/widgets/timeline/fixed/segment.model.dart b/mobile/lib/presentation/widgets/timeline/fixed/segment.model.dart
-index 32bbffa95e321a73814204dba3e920954768ee9d..2142d81da5425313a4a25a7c0c9bc3f996dd082c 100644
+index 32bbffa95e321a73814204dba3e920954768ee9d..a7a5751b6eaabaa2e4057a72da6a46cfcc502660 100644
 --- a/mobile/lib/presentation/widgets/timeline/fixed/segment.model.dart
 +++ b/mobile/lib/presentation/widgets/timeline/fixed/segment.model.dart
-@@ -1,33 +1,1069 @@
+@@ -1,33 +1,1073 @@
  import 'dart:async';
 +import 'dart:collection';
 +import 'dart:convert';
@@ -14586,6 +14586,10 @@ index 32bbffa95e321a73814204dba3e920954768ee9d..2142d81da5425313a4a25a7c0c9bc3f9
 +
 +@visibleForTesting
 +class DenseAssetChunkStore {
++  // A viewer covers only the timeline it came from. A new album on the
++  // navigation stack must still be able to fetch its own pictures.
++  final _viewerOpen = ValueNotifier(false);
++
 +  // Both are derived from the live viewport by [configure] rather than being
 +  // guessed, because the right values differ by an order of magnitude between
 +  // three columns and forty-eight. Holding too few chunks meant one was evicted
@@ -14968,7 +14972,7 @@ index 32bbffa95e321a73814204dba3e920954768ee9d..2142d81da5425313a4a25a7c0c9bc3f9
  
    const FixedSegment({
      required super.firstIndex,
-@@ -38,11 +1074,13 @@ class FixedSegment extends Segment {
+@@ -38,11 +1078,13 @@ class FixedSegment extends Segment {
      required super.bucket,
      required this.tileHeight,
      required this.columnCount,
@@ -14983,7 +14987,7 @@ index 32bbffa95e321a73814204dba3e920954768ee9d..2142d81da5425313a4a25a7c0c9bc3f9
  
    @override
    double indexToLayoutOffset(int index) {
-@@ -68,12 +1106,22 @@ class FixedSegment extends Segment {
+@@ -68,12 +1110,22 @@ class FixedSegment extends Segment {
      return gridIndex + (adjustedOffset / mainAxisExtend).ceil() - 1;
    }
  
@@ -15008,7 +15012,7 @@ index 32bbffa95e321a73814204dba3e920954768ee9d..2142d81da5425313a4a25a7c0c9bc3f9
  
      if (index == firstIndex) {
        return TimelineHeader(bucket: bucket, header: header, height: headerExtent, assetOffset: firstAssetIndex);
-@@ -85,6 +1133,10 @@ class FixedSegment extends Segment {
+@@ -85,6 +1137,10 @@ class FixedSegment extends Segment {
        tileHeight: tileHeight,
        spacing: spacing,
        columnCount: columnCount,
@@ -15019,7 +15023,7 @@ index 32bbffa95e321a73814204dba3e920954768ee9d..2142d81da5425313a4a25a7c0c9bc3f9
      );
    }
  }
-@@ -95,6 +1147,8 @@ class _FixedSegmentRow extends ConsumerWidget {
+@@ -95,6 +1151,8 @@ class _FixedSegmentRow extends ConsumerWidget {
    final double tileHeight;
    final double spacing;
    final int columnCount;
@@ -15028,7 +15032,7 @@ index 32bbffa95e321a73814204dba3e920954768ee9d..2142d81da5425313a4a25a7c0c9bc3f9
  
    const _FixedSegmentRow({
      required this.assetIndex,
-@@ -102,17 +1156,30 @@ class _FixedSegmentRow extends ConsumerWidget {
+@@ -102,17 +1160,30 @@ class _FixedSegmentRow extends ConsumerWidget {
      required this.tileHeight,
      required this.spacing,
      required this.columnCount,
@@ -15061,7 +15065,7 @@ index 32bbffa95e321a73814204dba3e920954768ee9d..2142d81da5425313a4a25a7c0c9bc3f9
          timelineService.getAssets(assetIndex, assetCount),
          timelineService,
          isDynamicLayout,
-@@ -126,24 +1193,81 @@ class _FixedSegmentRow extends ConsumerWidget {
+@@ -126,24 +1197,82 @@ class _FixedSegmentRow extends ConsumerWidget {
      return FutureBuilder<List<BaseAsset>>(
        future: timelineService.loadAssets(assetIndex, assetCount),
        builder: (context, snapshot) {
@@ -15118,7 +15122,8 @@ index 32bbffa95e321a73814204dba3e920954768ee9d..2142d81da5425313a4a25a7c0c9bc3f9
 +        tileExtent: tileHeight,
 +        columnCount: columnCount,
 +        cacheSlot: cacheSlot,
-+        onAssetTap: (index, asset) => _openAsset(context, ref, index, asset),
++        viewerOpen: denseStore._viewerOpen,
++        onAssetTap: (index, asset) => unawaited(_openAsset(context, ref, index, asset, denseStore)),
 +      ),
 +    );
    }
@@ -15147,7 +15152,7 @@ index 32bbffa95e321a73814204dba3e920954768ee9d..2142d81da5425313a4a25a7c0c9bc3f9
      final widths = List.filled(assets.length, tileHeight);
  
      if (isDynamicLayout) {
-@@ -173,27 +1297,32 @@ class _FixedSegmentRow extends ConsumerWidget {
+@@ -173,60 +1302,70 @@ class _FixedSegmentRow extends ConsumerWidget {
        }
      }
  
@@ -15164,15 +15169,7 @@ index 32bbffa95e321a73814204dba3e920954768ee9d..2142d81da5425313a4a25a7c0c9bc3f9
 -          ),
 -        ),
 -    ];
-+    return TimelineRow(
-+      height: tileHeight,
-+      widths: widths,
-+      spacing: spacing,
-+      textDirection: Directionality.of(context),
-+      children: children,
-+    );
-+  }
- 
+-
 -    return TimelineDragRegion(
 -      child: TimelineRow(
 -        height: tileHeight,
@@ -15180,65 +15177,97 @@ index 32bbffa95e321a73814204dba3e920954768ee9d..2142d81da5425313a4a25a7c0c9bc3f9
 -        spacing: spacing,
 -        textDirection: Directionality.of(context),
 -        children: children,
-+  void _openAsset(BuildContext context, WidgetRef ref, int index, BaseAsset asset) {
-+    final multiSelectState = ref.read(multiSelectProvider);
-+    if (multiSelectState.forceEnable || multiSelectState.isEnabled) {
-+      ref.read(multiSelectProvider.notifier).toggleAssetSelection(asset);
+-      ),
++    return TimelineRow(
++      height: tileHeight,
++      widths: widths,
++      spacing: spacing,
++      textDirection: Directionality.of(context),
++      children: children,
+     );
+   }
+-}
+-
+-class _AssetTileWidget extends ConsumerWidget {
+-  final BaseAsset asset;
+-  final int assetIndex;
+-  final Size size;
+ 
+-  const _AssetTileWidget({super.key, required this.asset, required this.assetIndex, required this.size});
+-
+-  Future _handleOnTap(
+-    BuildContext ctx,
++  Future<void> _openAsset(
++    BuildContext context,
+     WidgetRef ref,
+-    int assetIndex,
++    int index,
+     BaseAsset asset,
+-    int? heroOffset,
+-    Size remoteSize,
++    DenseAssetChunkStore store,
+   ) async {
+     final multiSelectState = ref.read(multiSelectProvider);
+-
+     if (multiSelectState.forceEnable || multiSelectState.isEnabled) {
+       ref.read(multiSelectProvider.notifier).toggleAssetSelection(asset);
+-    } else {
+-      await ref.read(timelineServiceProvider).loadAssets(assetIndex, 1);
+-      if (!ctx.mounted) {
+-        return;
+-      }
 +      return;
 +    }
-+
+ 
+-      ref.read(isPlayingMotionVideoProvider.notifier).playing = false;
+-      AssetViewer.setAsset(ref, asset, thumbnailSize: remoteSize);
+-      unawaited(
++    if (store._viewerOpen.value) {
++      return;
++    }
 +    ref.read(isPlayingMotionVideoProvider.notifier).playing = false;
 +    AssetViewer.setAsset(ref, asset);
-+    unawaited(
-+      context.pushRoute(
++    // A server using HTTP/1.1 may already have every connection waiting
++    // on a grid cell. Release those requests before opening the full photo.
++    store._viewerOpen.value = true;
++    try {
++      await context.pushRoute(
 +        AssetViewerRoute(
 +          initialIndex: index,
 +          timelineService: ref.read(timelineServiceProvider),
 +          heroOffset: TabsRouterScope.of(context)?.controller.activeIndex ?? 0,
 +          currentAlbum: ref.read(currentRemoteAlbumProvider),
 +        ),
-       ),
-     );
-   }
-@@ -202,30 +1331,21 @@ class _FixedSegmentRow extends ConsumerWidget {
- class _AssetTileWidget extends ConsumerWidget {
-   final BaseAsset asset;
-   final int assetIndex;
--  final Size size;
- 
--  const _AssetTileWidget({super.key, required this.asset, required this.assetIndex, required this.size});
++      );
++    } finally {
++      store._viewerOpen.value = false;
++    }
++  }
++}
++
++class _AssetTileWidget extends ConsumerWidget {
++  final BaseAsset asset;
++  final int assetIndex;
++
 +  const _AssetTileWidget({super.key, required this.asset, required this.assetIndex});
- 
--  Future _handleOnTap(
--    BuildContext ctx,
--    WidgetRef ref,
--    int assetIndex,
--    BaseAsset asset,
--    int? heroOffset,
--    Size remoteSize,
--  ) async {
++
 +  void _handleOnTap(BuildContext ctx, WidgetRef ref, int assetIndex, BaseAsset asset, int? heroOffset) {
-     final multiSelectState = ref.read(multiSelectProvider);
- 
-     if (multiSelectState.forceEnable || multiSelectState.isEnabled) {
-       ref.read(multiSelectProvider.notifier).toggleAssetSelection(asset);
-     } else {
--      await ref.read(timelineServiceProvider).loadAssets(assetIndex, 1);
--      if (!ctx.mounted) {
--        return;
--      }
--
++    final multiSelectState = ref.read(multiSelectProvider);
++
++    if (multiSelectState.forceEnable || multiSelectState.isEnabled) {
++      ref.read(multiSelectProvider.notifier).toggleAssetSelection(asset);
++    } else {
 +      // The tile could only be built because this asset was already loaded.
 +      // Waiting on TimelineService here can queue navigation behind an
 +      // unrelated 1,024-row scroll-buffer fetch, making taps feel unresponsive.
 +      // The viewer preloads neighbors after its first frame, so open it now.
-       ref.read(isPlayingMotionVideoProvider.notifier).playing = false;
--      AssetViewer.setAsset(ref, asset, thumbnailSize: remoteSize);
++      ref.read(isPlayingMotionVideoProvider.notifier).playing = false;
 +      AssetViewer.setAsset(ref, asset);
-       unawaited(
++      unawaited(
          ctx.pushRoute(
            AssetViewerRoute(
-@@ -239,18 +1359,8 @@ class _AssetTileWidget extends ConsumerWidget {
+             initialIndex: assetIndex,
+@@ -239,16 +1378,6 @@ class _AssetTileWidget extends ConsumerWidget {
      }
    }
  
@@ -15252,14 +15281,10 @@ index 32bbffa95e321a73814204dba3e920954768ee9d..2142d81da5425313a4a25a7c0c9bc3f9
 -    ref.read(multiSelectProvider.notifier).toggleAssetSelection(asset);
 -  }
 -
--  bool _getLockSelectionStatus(WidgetRef ref) {
--    final lockSelectionAssets = ref.read(multiSelectProvider.select((state) => state.lockedSelectionAssets));
-+  bool _getLockSelectionStatus(WidgetRef ref) {
-+    final lockSelectionAssets = ref.read(multiSelectProvider.select((state) => state.lockedSelectionAssets));
+   bool _getLockSelectionStatus(WidgetRef ref) {
+     final lockSelectionAssets = ref.read(multiSelectProvider.select((state) => state.lockedSelectionAssets));
  
-     if (lockSelectionAssets.isEmpty) {
-       return false;
-@@ -265,28 +1375,2191 @@ class _AssetTileWidget extends ConsumerWidget {
+@@ -265,28 +1394,2223 @@ class _AssetTileWidget extends ConsumerWidget {
  
    @override
    Widget build(BuildContext context, WidgetRef ref) {
@@ -15297,11 +15322,11 @@ index 32bbffa95e321a73814204dba3e920954768ee9d..2142d81da5425313a4a25a7c0c9bc3f9
 +            showStackIndicator: showStackIndicator,
 +            heroOffset: heroOffset,
 +          ),
-+        ),
-+      ),
-+    );
-+  }
-+}
+         ),
+       ),
+     );
+   }
+ }
 +
 +typedef _DenseAssetTap = void Function(int index, BaseAsset asset);
 +
@@ -15766,6 +15791,7 @@ index 32bbffa95e321a73814204dba3e920954768ee9d..2142d81da5425313a4a25a7c0c9bc3f9
 +  final double tileExtent;
 +  final int columnCount;
 +  final String cacheSlot;
++  final ValueNotifier<bool> viewerOpen;
 +  final _DenseAssetTap onAssetTap;
 +
 +  const _DenseAssetRow({
@@ -15776,6 +15802,7 @@ index 32bbffa95e321a73814204dba3e920954768ee9d..2142d81da5425313a4a25a7c0c9bc3f9
 +    required this.tileExtent,
 +    required this.columnCount,
 +    required this.cacheSlot,
++    required this.viewerOpen,
 +    required this.onAssetTap,
 +  });
 +
@@ -15878,7 +15905,8 @@ index 32bbffa95e321a73814204dba3e920954768ee9d..2142d81da5425313a4a25a7c0c9bc3f9
 +  int get _upgradeCount => _assets?.length ?? 0;
 +  bool get _allMerged => _mergedIndexes.length == _upgradeCount;
 +  final _window = ThumbnailWindow();
-+  late bool _deferHighResolution;
++  late bool _interacting;
++  bool get _deferHighResolution => _interacting || widget.viewerOpen.value;
 +  int _readyCount = 0;
 +  final Set<int> _pendingIndexes = {};
 +  final Set<int> _mergedIndexes = {};
@@ -15894,9 +15922,10 @@ index 32bbffa95e321a73814204dba3e920954768ee9d..2142d81da5425313a4a25a7c0c9bc3f9
 +    // Scrolling changes the work we admit, not any pixel of this panel. A
 +    // subscription avoids rebuilding every FutureBuilder and painter on the
 +    // starts and stops of a fling.
-+    _deferHighResolution = ref.read(timelineStateProvider).isInteracting;
++    widget.viewerOpen.addListener(_viewerChanged);
++    _interacting = ref.read(timelineStateProvider).isInteracting;
 +    ref.listenManual(timelineStateProvider.select((state) => state.isInteracting), (_, moving) {
-+      _deferHighResolution = moving;
++      _interacting = moving;
 +      if (moving) {
 +        _thumbnailFrames.cancel(this);
 +      } else if (mounted && !_persistentExact && _assets != null) {
@@ -15927,6 +15956,11 @@ index 32bbffa95e321a73814204dba3e920954768ee9d..2142d81da5425313a4a25a7c0c9bc3f9
 +  @override
 +  void didUpdateWidget(covariant _DenseAssetRow oldWidget) {
 +    super.didUpdateWidget(oldWidget);
++    if (oldWidget.viewerOpen != widget.viewerOpen) {
++      oldWidget.viewerOpen.removeListener(_viewerChanged);
++      widget.viewerOpen.addListener(_viewerChanged);
++      _viewerChanged();
++    }
 +    if (oldWidget.firstAssetIndex != widget.firstAssetIndex || oldWidget.itemCount != widget.itemCount) {
 +      _updateAssetKeys();
 +    }
@@ -16988,7 +17022,20 @@ index 32bbffa95e321a73814204dba3e920954768ee9d..2142d81da5425313a4a25a7c0c9bc3f9
 +    });
 +  }
 +
-+  void _cancelActualThumbnailWork() {
++  void _viewerChanged() {
++    if (!mounted || _persistentExact) {
++      return;
++    }
++    if (widget.viewerOpen.value) {
++      // Retain every decoded cell and the atlas. Removing only our pending
++      // listeners lets the provider cancel a transfer if nobody else needs it.
++      _cancelActualThumbnailWork(keepImages: true);
++    } else if (!_interacting && _assets != null) {
++      _queueVisibleOverviewWork();
++    }
++  }
++
++  void _cancelActualThumbnailWork({bool keepImages = false}) {
 +    _compositeTimer?.cancel();
 +    _compositeTimer = null;
 +    _compositeTier = 0;
@@ -17005,7 +17052,16 @@ index 32bbffa95e321a73814204dba3e920954768ee9d..2142d81da5425313a4a25a7c0c9bc3f9
 +      if (completer != null && !completer.isCompleted) {
 +        completer.completeError(const _DenseLoadCancelled());
 +      }
-+      _images[index]?.dispose();
++      if (keepImages) {
++        _streams[index] = null;
++        _listeners[index] = null;
++        _completers[index] = null;
++      } else {
++        _images[index]?.dispose();
++      }
++    }
++    if (keepImages) {
++      return;
 +    }
 +    _readyCount = 0;
 +    _images = const [];
@@ -17156,9 +17212,9 @@ index 32bbffa95e321a73814204dba3e920954768ee9d..2142d81da5425313a4a25a7c0c9bc3f9
 +          previousRects: reflowActive ? layoutTransition!.previousRects : const {},
 +          globalToLocalTransform: _globalToLocalTransform,
 +          repaint: _repaint,
-         ),
-       ),
-     );
++        ),
++      ),
++    );
 +    return TimelineDenseAssetLayoutMarker(
 +      assetKeys: _assetKeys,
 +      columnCount: widget.columnCount,
@@ -17176,6 +17232,7 @@ index 32bbffa95e321a73814204dba3e920954768ee9d..2142d81da5425313a4a25a7c0c9bc3f9
 +
 +  @override
 +  void dispose() {
++    widget.viewerOpen.removeListener(_viewerChanged);
 +    _unsubscribeFromImages();
 +    _repaint.dispose();
 +    super.dispose();
@@ -17346,7 +17403,7 @@ index 32bbffa95e321a73814204dba3e920954768ee9d..2142d81da5425313a4a25a7c0c9bc3f9
 +    }
 +
 +    canvas.drawRawAtlas(atlas, transforms, sourceRects, null, null, null, Paint()..filterQuality = FilterQuality.low);
-   }
++  }
 +
 +  void _paintSharpPreviews(Canvas canvas, Size size, {required bool isReflowing, required double progress}) {
 +    for (final group in _sharpGroups) {
@@ -17466,7 +17523,7 @@ index 32bbffa95e321a73814204dba3e920954768ee9d..2142d81da5425313a4a25a7c0c9bc3f9
 +
 +  _SharpAtlasGroup({required this.image, required this.indexes, required this.sources})
 +    : transforms = Float32List(indexes.length * 4);
- }
++}
 diff --git a/mobile/lib/presentation/widgets/timeline/fixed/segment_builder.dart b/mobile/lib/presentation/widgets/timeline/fixed/segment_builder.dart
 index b65582f976081b7b09f9186801a1afdfe6cb767c..76b05e23ed2bededf48572576336828c0f5f1466 100644
 --- a/mobile/lib/presentation/widgets/timeline/fixed/segment_builder.dart

@@ -1992,7 +1992,7 @@
     {
       "mode": "100644",
       "path": "mobile/test/presentation/widgets/timeline/dense_refill_test.dart",
-      "sha256": "ad787bdd60bb1080c716f32866310ba94cc700568e9e0a16a70d9490272ed46c"
+      "sha256": "5cc90358487609c7627bb0cb4af8b1345905cc046001188b71605aef5442d271"
     },
     {
       "mode": "100644",
@@ -2651,7 +2651,7 @@
     {
       "count": 249,
       "path": "patches/mobile.patch",
-      "sha256": "f9bd43b993ce94625d44145ea98606735b72387b2e8947e2d926cfc9649614d3"
+      "sha256": "50c2e97c0b9eceda89aaac70fc49b72f4a3067b54a9f997ca1862a82148f685d"
     },
     {
       "count": 72,
@@ -3169,7 +3169,7 @@
     "catalogue/ios-update.json",
     "catalogue/windows-server-update.json"
   ],
-  "source": "1c123c24c1d83188f8a3f8bd12114da37ee7c7e9",
-  "tree": "6a84cab94d686adb0f4d420145d1b30687b55670",
-  "version": "1.3.1"
+  "source": "0cfa41d1ddb787a0c13d74b83e82f397d5400f01",
+  "tree": "969b563954e44093e072f6cc493041e11ee84172",
+  "version": "1.3.2"
 }

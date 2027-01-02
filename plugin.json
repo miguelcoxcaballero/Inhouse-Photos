@@ -2,15 +2,15 @@
   "adapters": {
     "3.2.4": {
       "commit": "db355f79d910bbfc6378117ed10868493c97b922",
-      "sha256": "eb86d61be57166294368a905b77590706f3a5f7777840d73ca67519191412957"
+      "sha256": "d562478758fd1a28853f997c268d56944061d9121a7eda21732851f99142802a"
     },
     "3.3.6": {
       "commit": "587f549f46f1cd1822a06e16dcccecef04ea4565",
-      "sha256": "c54eaef67c47112f33c568ccff858d86f25ebddc7d6f1666134a5c8327dc53cc"
+      "sha256": "aea08d0b57e539509b417c6cf96ed25a946b9ac9bf3f56e83b53ca25b8e8e3d8"
     },
     "3.4.3": {
       "commit": "3cda48cf1587ab1d7bece6a52418bc78b4f98789",
-      "sha256": "267ce880fddc6c03f3bb48bbcce7103a11ef8d5f0e47fd358648f033a58fe17e"
+      "sha256": "3e91a02eea2cc0adfd7236de6a327cbf87b85ee5d62269d7e0064229b192dfd9"
     }
   },
   "base": {
@@ -2016,7 +2016,7 @@
     {
       "mode": "100644",
       "path": "mobile/test/presentation/widgets/timeline/dense_refill_test.dart",
-      "sha256": "ad787bdd60bb1080c716f32866310ba94cc700568e9e0a16a70d9490272ed46c"
+      "sha256": "5cc90358487609c7627bb0cb4af8b1345905cc046001188b71605aef5442d271"
     },
     {
       "mode": "100644",
@@ -2670,7 +2670,7 @@
     {
       "count": 265,
       "path": "patches/mobile.patch",
-      "sha256": "e73d2698951a2b632a8ba25855c6b8b01d5907b135ad4b7619703fd046c3da14"
+      "sha256": "8bc4866ee3d15ac2f73a83c7024bc3c24b94a3003d8e7831945b2a3829e3eb0b"
     },
     {
       "count": 71,
@@ -2710,7 +2710,7 @@
     "web/src/routes/admin/system-settings/NewVersionCheckSettings.svelte",
     "web/static/feature-panel.png"
   ],
-  "source": "88f00fcc69d260f391997f38e83cc17734cd7ab0",
-  "tree": "a3d50dee59a41b6857f5d8239a8c9c88e4722ab5",
-  "version": "1.3.1"
+  "source": "238fc0bfd85111d8402e311c64fecd42922cf685",
+  "tree": "c62d709ee2a0a7e6809feb15869dd54d0dada16f",
+  "version": "1.3.2"
 }
