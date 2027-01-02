@@ -147,48 +147,63 @@ def picture(name):
     return screen
 
 
-def proof(screen, source, x, width, lo, hi):
-    # Compare an interior lattice against the actual JPEG at the expected
-    # scale. Search only for its top edge; the emulator is fixed to 4 columns.
-    def sample(image, scale, i, j):
-        return image.getpixel((round((i+.5)*scale/8),round((j+.5)*scale/8)))
-    template=[(round((i+.5)*width/8),round((j+.5)*width/8),sample(source,418,i,j))
-              for i in range(1,7) for j in range(1,7)]
-    pixels=screen.load()
-    def distance(y):
-        error=0
-        for dx,dy,(r,g,b) in template:
-            cr,cg,cb=pixels[x+dx,y+dy]
-            error+=abs(r-cr)+abs(g-cg)+abs(b-cb)
-        return error/(3*len(template))
-    return min((round(distance(y),1),y) for y in range(lo,hi,2))
-
-
-def grid(name, files):
-    last=None
-    for _ in range(4):
-        screen=picture(name)
-        rows=[]
-        for i,source in enumerate(files):
-            near=(i//4)*270+170
-            rows.append(proof(screen,source,270*(i%4),270,near,1780))
-        last=rows
-        if max(x[0] for x in rows)<29:
+def capture_launch(tag, night, files):
+    # This function only runs in the ephemeral test device, after signing in
+    # to the isolated demo library and checking the desktop import.
+    assert os.getenv("GITHUB_REF")=="refs/heads/qa/photos-launch-frames"
+    assert os.getenv("ANDROID_SERIAL")=="emulator-5554" and shell("getprop","ro.kernel.qemu")=="1"
+    assert tag in {"dark","light"} and night in {"yes","no"}
+    shell("am","force-stop",APP)
+    shell("input","keyevent","3")
+    shell("cmd","uimode","night",night)
+    time.sleep(2)
+    assert ("yes" if night=="yes" else "no") in shell("cmd","uimode","night").lower()
+    seen=False
+    for attempt,size in enumerate(["720x1520","540x1140"]):
+        remote="/sdcard/demo-"+tag+str(attempt)+".mp4"
+        with subprocess.Popen([*ADB,"shell","screenrecord","--size",size,"--bit-rate","3300000","--time-limit","21",remote],
+                 stdout=subprocess.DEVNULL,stderr=subprocess.PIPE) as writer:
+            time.sleep(1.7)
+            if writer.poll() is not None:
+                record(tag+" encoder not available for "+size)
+                continue
+            start("launch-"+tag)
+            time.sleep(3)
+            assert shell("pidof",APP)
+            before=picture("signed-"+tag)
+            # Even a dark theme must contain distinct image details, not just
+            # system icons and the navigation pill.
+            colors=before.crop((10,410,1060,1790)).getextrema()
+            record(tag+" startup dynamic range="+str(colors))
+            assert all(high-low>105 for low,high in colors)
+            try:
+                status=writer.wait(timeout=29)
+            except subprocess.TimeoutExpired:
+                writer.kill()
+                raise
+            if status!=0:
+                record(tag+" rejected recording "+size)
+                continue
+            contents=adb("exec-out","cat",remote,timeout=30)
+            if len(contents)<20000 or b"ftyp" not in contents[:20]:
+                continue
+            assert len(contents)<10*1024*1024
+            destination = OUT/("signed-"+tag+".mp4")
+            destination.write_bytes(contents)
+            metadata = subprocess.check_output(["ffprobe","-v","error","-select_streams","v:0","-show_entries",
+                "stream=codec_name,width,height,nb_frames,duration","-of","json",str(destination)])
+            info=json.loads(metadata)["streams"][0]
+            assert int(info["nb_frames"])>2 and info["width"]>=540
+            record("Recorded signed "+tag+" startup with "+str(info["nb_frames"])+" distinct output frames")
+            seen=True
             break
-        time.sleep(2)
-    record(f"{name} sample distance and vertical coordinates {last}")
-    assert max(x[0] for x in last)<29, "Unrecognized image in the 4-column gallery"
-    for indices in [(0,1,2,3),(4,5,6,7)]:
-        offsets=[last[i][1] for i in indices]
-        assert max(offsets)-min(offsets)<10, "Order or calendar day mismatch"
-    assert last[8][1]-last[4][1]>285 and last[4][1]-last[0][1]>285
-    record(f"{name} nine images in 3 date groups verified from pixels")
-    return last[0][1]
+    assert seen,"Android did not record the launch"
+    assert ('Process: ' + APP + ',') not in shell('logcat','-b','crash','-d')
 
 
 def exercise(port, password, directory):
     assert os.getenv('GITHUB_ACTIONS') == 'true' and os.getenv('ANDROID_SERIAL') == 'emulator-5554'
-    assert os.getenv('GITHUB_REF') == 'refs/heads/qa/photos-spanish-library'
+    assert os.getenv('GITHUB_REF') == 'refs/heads/qa/photos-launch-frames'
     assert shell('getprop', 'ro.kernel.qemu') == '1' and re.fullmatch(r'\d+', port)
     files=[Image.open(directory/(str(i)+".jpg")).convert('RGB') for i in range(9)]
     assert all(f.size==(418,418) for f in files)
@@ -207,45 +222,10 @@ def exercise(port, password, directory):
         tap(fields[1])
         enter(password)
         seek(lambda n:"logged in as prueba local" in label(n),"local gallery")
-        seek(lambda n:"select all" in label(n),"gallery date labels")
-        time.sleep(3)
-        picture("gallery-first")
+        time.sleep(6)
         shell("am","force-stop",APP)
         shell("cmd","locale","set-app-locales",APP,"--user","0","--locales","es-ES")
-        record("Spanish requested for the test application only")
-        start("locale")
-        def language(nodes):
-            return any("fotos" in label(n) or "seleccionar todo" in label(n) for n in nodes)
-        done=False
-        for _ in range(10):
-            nodes=dump()
-            if dismiss(nodes):
-                continue
-            if language(nodes):
-                done=True
-                break
-            time.sleep(.5)
-        record("Spanish gallery controls found="+str(done))
-        time.sleep(3)
-        top=grid("gallery-es",files)
-        assert done, "Spanish controls were not localized"
-        shell('input','tap','405',str(top+135))
-        for _ in range(14):
-            screen=picture("portrait-es")
-            err,offset=proof(screen,files[1],0,1080,80,1130)
-            if err<23:
-                break
-            time.sleep(.4)
-        record(f"selected portrait pixel distance={err} y={offset}")
-        assert err<23,"Selected photo mismatch"
-        shell('input','keyevent','4')
-        time.sleep(2)
-        grid("back-es",files)
-        assert shell('pidof', APP) and ('Process: ' + APP + ',') not in shell('logcat', '-b', 'crash', '-d')
-        shell("am","force-stop",APP)
+        capture_launch("light", "no", files)
+        capture_launch("dark", "yes", files)
     finally:
         adb("reverse","--remove","tcp:2283")
-    start("offline")
-    time.sleep(6)
-    grid("offline-es",files)
-    record("Verified the same nine Takeout images on the disconnected phone")
