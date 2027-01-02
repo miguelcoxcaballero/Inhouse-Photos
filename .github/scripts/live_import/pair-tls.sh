@@ -13,7 +13,7 @@ openssl req -new -x509 -nodes -days 1 -newkey rsa:2048 -subj '/CN=Photos QA' \
   -keyout "$certs/root.key" -out "$certs/ca.crt" 2>/dev/null
 openssl req -new -nodes -newkey rsa:2048 -subj '/CN=10.0.2.2' \
   -out "$certs/leaf.csr" -keyout "$certs/leaf.key" 2>/dev/null
-printf '%s\n' 'subjectAltName=IP:10.0.2.2' 'basicConstraints=critical,CA:FALSE' \
+printf '%s\n' 'subjectAltName=IP:10.0.2.2,IP:127.0.0.1' 'basicConstraints=critical,CA:FALSE' \
   'keyUsage=critical,digitalSignature,keyEncipherment' 'extendedKeyUsage=serverAuth' > "$certs/ext"
 openssl x509 -req -in "$certs/leaf.csr" -CA "$certs/ca.crt" -CAkey "$certs/root.key" \
   -CAcreateserial -days 1 -extfile "$certs/ext" -out "$certs/leaf.crt"

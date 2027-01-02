@@ -56,7 +56,7 @@ jobs:
           set -euo pipefail
           test ! -e mobile/android/key.jks
           cd mobile
-          flutter build apk --release --target-platform android-x64 --build-number 7172 --build-name 3.1.114 --no-pub
+          flutter build apk --release --target-platform android-x64 --build-number 7173 --build-name 3.1.115 --no-pub
           cp build/app/outputs/flutter-apk/app-release.apk "$RUNNER_TEMP/first.apk"
           df -h "$RUNNER_TEMP"
       - name: Generate video and photo fixtures with the system FFmpeg package

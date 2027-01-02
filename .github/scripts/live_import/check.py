@@ -183,10 +183,17 @@ def main():
             "image":image,"platform":"linux/amd64","pull_policy":"never",
             "entrypoint":["node","/run/qa/endpoint.cjs"],"command":[],"user":f"{os.getuid()}:{os.getgid()}",
             "cap_drop":["ALL"],"security_opt":["no-new-privileges:true"],"read_only":True,
-            "volumes":[f"{cert_dir}/leaf.key:/run/qa/leaf.key:ro",
+            "volumes":[f"{cert_dir}/ca.crt:/run/qa/ca.crt:ro",
+                       f"{cert_dir}/leaf.key:/run/qa/leaf.key:ro",
                        f"{cert_dir}/leaf.crt:/run/qa/leaf.crt:ro",
                        f"{HERE}/pair-tls.cjs:/run/qa/endpoint.cjs:ro"],
-            "ports":["127.0.0.1:443:8443"], "healthcheck":{"disable":True},
+            "ports":["127.0.0.1:443:8443"], "healthcheck":{
+                "test":["CMD","node","-e",
+                        "require('node:https').get('https://127.0.0.1:8443/api/server/ping',"
+                        "{ca:require('node:fs').readFileSync('/run/qa/ca.crt')},"
+                        "r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"],
+                "interval":"4s","timeout":"5s","retries":15,
+            },
             "depends_on":{"server":{"condition":"service_healthy"}},
         }
         spec.write_text(json.dumps(project_spec), encoding="utf-8")
