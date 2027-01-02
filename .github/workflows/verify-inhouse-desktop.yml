@@ -7,7 +7,7 @@ on:
         type: boolean
         default: false
   push:
-    paths: ['.github/scripts/verify_drive_window.ps1', '.github/scripts/verify_storage_selection.ps1', '.github/scripts/live_import/**', 'desktop/**', 'portal/**', 'inhouse-oauth.lock.json', 'vendor/inhouse-services-updater/auth/**', '.github/workflows/verify-inhouse-desktop.yml']
+    paths: ['.github/scripts/verify_drive_window.ps1', '.github/scripts/verify_takeout_window.cs', '.github/scripts/verify_storage_selection.ps1', '.github/scripts/live_import/**', 'desktop/**', 'portal/**', 'inhouse-oauth.lock.json', 'vendor/inhouse-services-updater/auth/**', '.github/workflows/verify-inhouse-desktop.yml']
     branches: [main, feat/photos-casa]
 permissions:
   contents: read
