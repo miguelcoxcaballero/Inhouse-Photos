@@ -76,7 +76,7 @@ jobs:
           dart analyze --fatal-infos
           flutter test \
             test/infrastructure/repositories/sync_checksum_collision_test.dart \
-            test/infrastructure/repositories/merged_asset_drift_test.dart \
+            test/infrastructure/repositories/merged_asset_*_test.dart \
             test/domain/repositories/sync_stream_repository_test.dart \
             test/widgets/backup/drift_backup_sync_test.dart \
             test/widgets/backup/backup_cloud_menu_test.dart \
@@ -195,7 +195,7 @@ jobs:
               f'Inhouse Photos Android {version} (ARM64, versionCode {version_code}).\n\n'
               'Inicio más rápido y ajustes más sencillos. Puedes volver a abrir una foto si se interrumpe la descarga.\n\n'
               'La búsqueda conserva el modo que elijas. Las fotos sin fecha de captura mantienen su día al sincronizarse.\n\n'
-              'Instala Inhouse-Photos.apk o extráelo de Inhouse-Photos-Android.zip sobre la aplicación existente. Se conserva el certificado permanente de Inhouse Photos. El informe adjunto verifica la versión, el paquete, la firma y los ocho símbolos JNI.\n'
+              'Instala Inhouse-Photos.apk o extráelo de Inhouse-Photos-Android.zip sobre la aplicación existente. Se conserva el certificado permanente de Inhouse Photos. El informe adjunto verifica la versión, el paquete, la firma y los símbolos JNI del motor elegido.\n'
           )
           PY
           if gh release view "$RELEASE_TAG" --json isDraft > "$RUNNER_TEMP/existing-android-release.json" 2>/dev/null; then

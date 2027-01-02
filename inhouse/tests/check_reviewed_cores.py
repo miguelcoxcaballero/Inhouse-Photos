@@ -26,7 +26,7 @@ def advance(repo, source, core, package, plugin, directory):
     return commit
 
 
-def check(repo, current, lock, work):
+def check(repo, current, lock, work, snapshot=None):
     plugin = repo.release(INHOUSE, TAG + lock["plugin"]["version"], lock["plugin"]["commit"])
     package = checkout_plugin(repo, plugin, work / "plugin")
     if package.version != lock["plugin"]["version"]:
@@ -40,6 +40,16 @@ def check(repo, current, lock, work):
     if tree != lock["tree"]:
         raise Problem("Unexpected starting tree")
     compare(repo, tree, current)
+    if snapshot is not None:
+        # Only the exact commits in the pinned extension can reach a build job.
+        # A nearby release that merges without conflicts is still unreviewed.
+        selected = [sha for sha, version in cores.items() if version == snapshot]
+        if len(selected) != 1:
+            raise Problem("Select a reviewed Immich version from the pinned plugin")
+        target = {"version": snapshot, "commit": selected[0]}
+        if target == pinned:
+            return current
+        return advance(repo, current, target, package, plugin, work / "snapshot")
     for commit, version in sorted(cores.items()):
         if commit == pinned["commit"]:
             continue
@@ -54,7 +64,19 @@ def check(repo, current, lock, work):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--offline", action="store_true", help="Require all components locally")
-    repo = Git(ROOT, parser.parse_args().offline)
+    parser.add_argument("--snapshot", metavar="VERSION",
+                        help="Return a temporary verified commit, without creating or changing any branch")
+    args = parser.parse_args()
+    repo = Git(ROOT, args.offline)
     check_workspace(repo)
     with tempfile.TemporaryDirectory(prefix="inhouse-cores-") as folder:
-        check(repo, repo.commit("HEAD"), read_lock(ROOT / "inhouse/versions.json"), Path(folder))
+        current = repo.commit("HEAD")
+        # A snapshot must never pick up a locally substituted plugin lock.
+        lock = ROOT / "inhouse/versions.json"
+        if args.snapshot is not None and lock.read_bytes().replace(b"\r\n", b"\n") != repo.run(
+            "show", current + ":inhouse/versions.json",
+        ).stdout.replace(b"\r\n", b"\n"):
+            raise Problem("Commit inhouse/versions.json before requesting a snapshot")
+        result = check(repo, current, read_lock(lock), Path(folder), args.snapshot)
+        if result is not None:
+            print(result)

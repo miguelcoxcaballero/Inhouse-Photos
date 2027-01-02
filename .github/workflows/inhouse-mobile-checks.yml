@@ -1,10 +1,10 @@
 name: Inhouse mobile regression checks
 on:
   pull_request:
-    paths: ['mobile/**', 'inhouse/prepare-mobile*.sh', 'android-update.json', '.github/workflows/inhouse-mobile-checks.yml']
+    paths: ['mobile/**', 'native/**', 'open-api/**', '.github/scripts/prepare_android_build.sh', 'inhouse/prepare-mobile*.sh', 'android-update.json', '.github/workflows/inhouse-mobile-checks.yml']
   push:
     branches: [main]
-    paths: ['mobile/**', 'inhouse/prepare-mobile*.sh', 'android-update.json', '.github/workflows/inhouse-mobile-checks.yml']
+    paths: ['mobile/**', 'native/**', 'open-api/**', '.github/scripts/prepare_android_build.sh', 'inhouse/prepare-mobile*.sh', 'android-update.json', '.github/workflows/inhouse-mobile-checks.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -20,22 +20,18 @@ jobs:
         working-directory: mobile
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
-      - uses: immich-app/devtools/actions/use-mise@3bca63ca3c15020293b36b51737a3ee2c773340b
         with:
-          github_token: ${{ github.token }}
-          working_directory: ./mobile
+          persist-credentials: false
+      - uses: actions/setup-java@03ad4de0992f5dab5e18fcb136590ce7c4a0ac95
+        with:
+          distribution: zulu
+          java-version: '21'
+      - name: Install the pinned Flutter SDK
+        working-directory: .
+        run: bash .github/scripts/prepare_android_build.sh install
       - name: Generate the Flutter sources for the selected Immich core
         working-directory: .
-        run: |
-          set -euo pipefail
-          if grep -Eq '^  flutter: 3\.47\.[12]$' mobile/pubspec.yaml; then
-            bash inhouse/prepare-mobile.sh
-          else
-            cd mobile
-            flutter pub get --enforce-lockfile
-            dart run build_runner build --delete-conflicting-outputs
-            mise //mobile:codegen:translation
-          fi
+        run: bash .github/scripts/prepare_android_build.sh generate
       - run: dart analyze --fatal-infos
       - run: >-
           flutter test
@@ -60,6 +56,7 @@ jobs:
           test/domain/services/timeline_norefresh_test.dart
           test/domain/services/timeline_service_performance_test.dart
           test/domain/services/local_thumbhash_service_test.dart
+          test/infrastructure/repositories/merged_asset_*_test.dart
           test/infrastructure/repositories/timeline_cursor_ties_test.dart
           test/presentation/widgets/timeline/
           test/presentation/widgets/images/

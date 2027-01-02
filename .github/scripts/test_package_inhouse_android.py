@@ -1,4 +1,6 @@
 import hashlib
+import sys
+from unittest.mock import patch
 import importlib.util
 import tempfile
 import unittest
@@ -78,6 +80,60 @@ class AndroidIdentityTests(unittest.TestCase):
     def test_wrong_abi_fails(self):
         with self.assertRaisesRegex(ValueError, "ARM64"):
             self.check_identity(badging=self.badging.replace("arm64-v8a", "armeabi-v7a"))
+
+
+    def test_rehearsal_and_release_accept_different_signing_identities(self):
+        spec = importlib.util.spec_from_file_location(
+            "verify_android_rehearsal", Path(__file__).with_name("verify_android_rehearsal.py")
+        )
+        rehearsal = importlib.util.module_from_spec(spec)
+        with patch.dict(sys.modules, {"package_inhouse_android": release}):
+            spec.loader.exec_module(rehearsal)
+        alt = f"Signer #1 certificate SHA-256 digest: {'9f:' * 31}9f"
+        rehearsal.check_test_key(alt)
+        with self.assertRaisesRegex(ValueError, "permanent"):
+            self.check_identity(certificates=alt)
+        for cert in ("", self.certificates, self.certificates.upper(), alt + "\n" + self.certificates,
+                     "Signer #1 certificate SHA-256 digest: 9f"):
+            with self.subTest(cert=cert), self.assertRaises(ValueError):
+                rehearsal.check_test_key(cert)
+
+    def test_badging_cannot_hide_a_second_abi(self):
+        with self.assertRaisesRegex(ValueError, "ARM64"):
+            self.check_identity(badging=self.badging + " 'x86_64'")
+
+    def test_native_core_needs_every_original_and_additional_symbol(self):
+        functions = release.NATIVE_APIS[release.CORE]
+        self.assertEqual(len(functions), 11)
+        self.assertLess(release.JNI_SYMBOLS, functions)
+        symbols = "\n".join(f"00000000 T {symbol}" for symbol in functions)
+        self.check_identity(symbols=symbols, library=release.CORE)
+        for missing in functions:
+            with self.subTest(missing=missing), self.assertRaisesRegex(ValueError, "missing required JNI"):
+                self.check_identity(symbols=symbols.replace(missing, "removed"), library=release.CORE)
+
+    def test_only_the_runtime_selected_by_the_core_is_accepted(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            pubspec = root / "mobile/pubspec.yaml"
+            pubspec.parent.mkdir()
+            pubspec.write_text("dependencies:\n")
+            c = "lib/arm64-v8a/" + release.BUFFER
+            rust = "lib/arm64-v8a/" + release.CORE
+            self.assertEqual(release.native_library(root, [c]), release.BUFFER)
+            for entries in ([], [rust], [c, rust], [c, c], [c, "lib/x86_64/other.so"]):
+                with self.subTest(entries=entries), self.assertRaises(ValueError):
+                    release.native_library(root, entries)
+            pubspec.write_text("dependencies:\n  native_core:\n    path: ../native/native_core\n")
+            with self.assertRaisesRegex(ValueError, "Inconsistent"):
+                release.native_library(root, [rust])
+            for relative in ("native/native_core/pubspec.yaml", "native/crates/native_core_ffi/Cargo.toml"):
+                path = root / relative
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.touch()
+            self.assertEqual(release.native_library(root, [rust]), release.CORE)
+            with self.assertRaisesRegex(ValueError, "runtime"):
+                release.native_library(root, [c])
 
 
 class AtomicVersionPublicationTests(unittest.TestCase):

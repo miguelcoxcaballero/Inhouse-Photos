@@ -1,0 +1,90 @@
+name: Ensayar Android con una base de Immich
+run-name: Probar Android en Immich ${{ inputs.core }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      core:
+        description: Versión de Immich incluida en el complemento
+        type: choice
+        required: true
+        options:
+          - '3.1.0'
+          - '3.2.4'
+          - '3.3.6'
+          - '3.4.3'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: inhouse-android-rehearsal-${{ github.ref }}-${{ inputs.core }}
+  cancel-in-progress: true
+
+jobs:
+  rehearse:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
+        with:
+          persist-credentials: false
+
+      - name: Preparar solo la revisión fijada en el complemento
+        env:
+          CORE: ${{ inputs.core }}
+        run: |
+          set -euo pipefail
+          python3 inhouse/tests/check_reviewed_cores.py --snapshot "$CORE" | tee "$RUNNER_TEMP/core"
+          target=$(tail -1 "$RUNNER_TEMP/core")
+          [[ "$target" =~ ^[0-9a-f]{40}$ ]]
+          git switch --detach "$target"
+          python3 inhouse/photos.py verify --offline
+          test ! -e mobile/android/key.jks
+
+      - uses: actions/setup-java@03ad4de0992f5dab5e18fcb136590ce7c4a0ac95
+        with:
+          distribution: zulu
+          java-version: '21'
+
+      - uses: android-actions/setup-android@40fd30fb8d7440372e1316f5d1809ec01dcd3699
+        with:
+          packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
+
+      - name: Instalar el SDK de la versión elegida
+        run: bash .github/scripts/prepare_android_build.sh install
+
+      - name: Generar los clientes y preparar la biblioteca nativa
+        run: bash .github/scripts/prepare_android_build.sh generate
+
+      - name: Probar la aplicación y las comprobaciones del APK
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover -s .github/scripts -p 'test_*android*.py'
+          python3 vendor/inhouse-services-updater/verify.py .
+          cd mobile
+          dart analyze --fatal-infos
+          flutter test --no-pub --concurrency=2 --reporter=expanded
+
+      - name: Compilar con una clave temporal
+        working-directory: mobile
+        run: |
+          set -euo pipefail
+          test ! -e android/key.jks
+          git diff --exit-code HEAD --name-only
+          flutter build apk --release --split-per-abi --target-platform android-arm64
+
+      - name: Probar la edición y la reanudación de fotos
+        working-directory: mobile/android
+        run: >-
+          bash ../../.github/scripts/test_android_native.sh :app:testReleaseUnitTest
+          --tests com.inhousesoftware.photos.MediaEditGeometryTest
+          --tests com.inhousesoftware.photos.PhotoResumeTest
+          --tests com.inhousesoftware.photos.MediaEditorPhotoExportTest
+          -Ptarget-platform=android-arm64 -Psplit-per-abi=true --no-daemon
+
+      - name: Comprobar el APK de prueba sin distribuirlo
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/verify_android_rehearsal.py --build-tools "$ANDROID_HOME/build-tools/36.0.0" | tee -a "$GITHUB_STEP_SUMMARY"
+          git diff --exit-code HEAD --name-only

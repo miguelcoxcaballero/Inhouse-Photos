@@ -8,6 +8,7 @@ import unittest
 from unittest.mock import patch
 from pathlib import Path
 
+from inhouse.tests.check_reviewed_cores import check as reviewed_cores
 from inhouse.review import prepare_branch, review, summary
 from inhouse.photos import (
     Git, MISSING, Package, Problem, check_workspace, checkout_plugin, cli, compare, delivery,
@@ -214,6 +215,36 @@ class Composer(unittest.TestCase):
                                   "--offline", "--core", "3.2.3"]), 0)
             self.assertEqual((target / "server/review").read_bytes(), b"new\n")
             self.assertEqual((target / "desktop/Second.cs").read_bytes(), b"adapter-only source\n")
+
+    def test_mobile_snapshots_accept_only_exact_reviewed_cores_and_preserve_host(self):
+        package, upstream, tested = self.dual()
+        extension = Git(self.plugin, True)
+        extension.run("init", "-q", "-b", "inhouse-plugin")
+        extension.run("add", "-f", "--", ".")
+        extension.run("commit", "-qm", "Reviewed adapter")
+        self.repo.run("fetch", "-q", self.plugin.as_posix(), "inhouse-plugin:refs/tags/inhouse-plugin-v1.1.0")
+        self.repo.run("switch", "-q", "--detach", self.head)
+        lock = {"format": 1, "tree": package.manifest["tree"],
+                "core": {"version": "3.1.0", "commit": self.base},
+                "plugin": {"version": "1.1.0", "commit": extension.commit("HEAD")}}
+        current = self.commit({"inhouse/versions.json": json.dumps(lock).encode()})
+        # A tag can move locally. A build must still use the pinned commit.
+        self.repo.run("tag", "-f", "v3.2.4", self.base)
+        self.repo.run("tag", "v3.2.3", upstream)
+        refs = self.repo.text("show-ref")
+        self.assertEqual(reviewed_cores(self.repo, current, lock, self.home / "base", "3.1.0"), current)
+        target = reviewed_cores(self.repo, current, lock, self.home / "updated", "3.2.4")
+        self.assertGreater(compare(self.repo, self.repo.text("rev-parse", tested + "^{tree}"), target), 0)
+        result = json.loads(self.repo.run("show", target + ":inhouse/versions.json").stdout)
+        self.assertEqual(result["core"], {"version": "3.2.4", "commit": upstream})
+        self.assertEqual(result["plugin"], lock["plugin"])
+        with self.assertRaisesRegex(Problem, "reviewed"):
+            reviewed_cores(self.repo, current, lock, self.home / "unreviewed", "3.2.3")
+        self.assertEqual(self.repo.text("show-ref"), refs)
+        self.assertEqual(self.repo.commit("HEAD"), current)
+        self.assertEqual(self.repo.text("status", "--porcelain"), "")
+        self.assertEqual(self.repo.text("diff", "--name-only", current, target, "--", ".github", "updates",
+                                       "Inhouse-Photos.apk", "android-update.json"), "")
 
     def test_adapter_is_exact_and_unreviewed_tag_still_requires_merge_review(self):
         package, _, _ = self.dual()

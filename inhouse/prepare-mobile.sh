@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run in a new 3.2.4 or 3.3.6 assembly with the matching Flutter SDK and JDK 21.
+# Run in a reviewed 3.2, 3.3 or 3.4 assembly with the matching Flutter SDK and JDK 21.
 set -euo pipefail
 
 test -f mobile/pubspec.yaml
@@ -13,9 +13,28 @@ flutter --version | grep -F "Flutter $sdk "
 work=$(mktemp -d)
 trap 'rm -f -- "$work/openapi.jar"; rmdir -- "$work"' EXIT
 jar="$work/openapi.jar"
-url="https://repo.maven.apache.org/maven2/org/openapitools/openapi-generator-cli/7.25.0/openapi-generator-cli-7.25.0.jar"
+generator=7.25.0
+sha=41ce4f6b07f196676439d710759fa1ced7a08066d06ff1bf314681470289efae
+if grep -q '^  native_core:' mobile/pubspec.yaml; then
+  generator=7.26.0
+  sha=1760050094997b9cc790cc1350be095f15da8c08a996b184d3eadc4ccda5e35e
+  crate="$PWD/native/crates/native_core_ffi"
+  grep -Fxq 'channel = "1.99.1"' "$crate/rust-toolchain.toml"
+  command -v rustup >/dev/null || { echo "Install rustup to build native_core" >&2; exit 1; }
+  export RUSTUP_TOOLCHAIN=1.99.1
+  rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --no-self-update
+  # The Flutter hook only forwards part of its environment. A per-project
+  # override prevents rustup installing all iOS, Windows and Android targets
+  # for a host build. The hook installs the selected Android target itself.
+  rustup override set "$RUSTUP_TOOLCHAIN" --path "$crate"
+  if [[ -n "${GITHUB_ENV:-}" ]]; then
+    echo "RUSTUP_TOOLCHAIN=$RUSTUP_TOOLCHAIN" >> "$GITHUB_ENV"
+  fi
+  (cd native && cargo build --locked -p native_core_ffi)
+fi
+url="https://repo.maven.apache.org/maven2/org/openapitools/openapi-generator-cli/$generator/openapi-generator-cli-$generator.jar"
 curl --fail --silent --show-error --retry 3 --proto '=https' "$url" -o "$jar"
-echo "41ce4f6b07f196676439d710759fa1ced7a08066d06ff1bf314681470289efae  $jar" | sha256sum --check -
+echo "$sha  $jar" | sha256sum --check -
 export jar
 function openapi-generator-cli() { java -jar "$jar" "$@"; }
 export -f openapi-generator-cli

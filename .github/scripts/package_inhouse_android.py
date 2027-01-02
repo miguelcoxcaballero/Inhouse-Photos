@@ -27,6 +27,37 @@ JNI_SYMBOLS = {
 }
 
 
+# Choose the native contract from the reviewed sources. The APK cannot
+# opt out of checks by adding or renaming a library.
+BUFFER = "libnative_buffer.so"
+CORE = "libnative_core_ffi.so"
+NATIVE_APIS = {
+    BUFFER: frozenset(JNI_SYMBOLS),
+    CORE: frozenset(JNI_SYMBOLS | {
+        "Java_com_inhousesoftware_photos_NativeImage_decode",
+        "Java_com_inhousesoftware_photos_NativeImage_cancel",
+        "Java_com_inhousesoftware_photos_images_ThumbHash_decode",
+    }),
+}
+
+
+def native_library(root: Path, entries: list[str]) -> str:
+    pubspec = (root / "mobile/pubspec.yaml").read_text()
+    rust = bool(re.search(r"^  native_core:", pubspec, re.MULTILINE))
+    crate = (root / "native/crates/native_core_ffi/Cargo.toml").is_file()
+    plugin = (root / "native/native_core/pubspec.yaml").is_file()
+    if crate != rust or plugin != rust:
+        raise ValueError("Inconsistent native_core sources in the selected Immich core")
+    expected = CORE if rust else BUFFER
+    native = [n for n in entries if n.startswith("lib/") and n.endswith(".so")]
+    if any(not n.startswith("lib/arm64-v8a/") for n in native):
+        raise ValueError("APK must be the ARM64 split build")
+    found = [n for n in native if n.rsplit("/", 1)[-1] in NATIVE_APIS]
+    if found != [f"lib/arm64-v8a/{expected}"]:
+        raise ValueError(f"Expected a single ARM64 Photos runtime named {expected}")
+    return expected
+
+
 def run(*arguments: str) -> str:
     return subprocess.check_output(arguments, text=True, stderr=subprocess.STDOUT)
 
@@ -101,17 +132,30 @@ def validate_shared_version(feature: str, version: str, server_version: str) -> 
         raise ValueError("Unified Android and server package versions must match")
 
 
-def verify_identity(badging: str, certificates: str, symbols: str, version: str, version_code: int) -> None:
+def verify_identity(badging: str, certificates: str, symbols: str, version: str, version_code: int,
+                    *, library: str = BUFFER) -> None:
+    if signer_digest(certificates) != CERTIFICATE:
+        raise ValueError("APK must use the permanent Inhouse signing certificate")
+    verify_runtime(badging, symbols, version, version_code, library)
+
+
+def signer_digest(certificates: str) -> str:
+    signers = re.findall(r"Signer #\d+ certificate SHA-256 digest: ([0-9a-fA-F:]+)", certificates)
+    if len(signers) != 1:
+        raise ValueError("Expected one signer with the permanent certificate for publication")
+    return signers[0].replace(":", "").lower()
+
+
+def verify_runtime(badging: str, symbols: str, version: str, version_code: int, library: str) -> None:
     package = re.search(r"^package: name='([^']+)' versionCode='(\d+)' versionName='([^']+)'", badging, re.MULTILINE)
     if not package or package.groups() != (PACKAGE, str(version_code), version):
         raise ValueError("APK package/version does not match the target release version")
-    signers = re.findall(r"Signer #\d+ certificate SHA-256 digest: ([0-9a-fA-F:]+)", certificates)
-    if len(signers) != 1 or signers[0].replace(":", "").lower() != CERTIFICATE:
-        raise ValueError("APK must use the permanent Inhouse signing certificate")
-    if "native-code: 'arm64-v8a'" not in badging:
+    if re.findall(r"^native-code:\s*(.*?)\s*$", badging, re.MULTILINE) != ["'arm64-v8a'"]:
         raise ValueError("APK must be the ARM64 split build")
     present_symbols = set(re.findall(r"\bJava_com_inhousesoftware_photos_\w+\b", symbols))
-    missing = JNI_SYMBOLS - present_symbols
+    if library not in NATIVE_APIS:
+        raise ValueError("Unrecognised native runtime")
+    missing = NATIVE_APIS[library] - present_symbols
     if missing:
         raise ValueError(f"APK is missing required JNI symbols: {', '.join(sorted(missing))}")
 
@@ -131,6 +175,17 @@ def write_checksums(root: Path, verified_apk: str) -> None:
     (root / "SHA256SUMS.txt").write_bytes("".join(rows).encode("ascii"))
 
 
+def native_symbols(root: Path, apk: Path, nm: str) -> tuple[str, str]:
+    with zipfile.ZipFile(apk) as archive, tempfile.TemporaryDirectory(prefix="inhouse-android-verify-") as temporary:
+        if archive.testzip() is not None:
+            raise ValueError("APK ZIP integrity check failed")
+        library = native_library(root, archive.namelist())
+        native = Path(temporary) / library
+        native.write_bytes(archive.read(f"lib/arm64-v8a/{library}"))
+        symbols = run(nm, "-D", "--defined-only", str(native))
+    return library, symbols
+
+
 def stage(args: argparse.Namespace) -> dict:
     root = args.root.resolve()
     apk = args.apk.resolve()
@@ -144,18 +199,14 @@ def stage(args: argparse.Namespace) -> dict:
     server_version = json.loads((root / "server/package.json").read_text())["version"]
     validate_shared_version(feature, version, server_version)
 
-    with zipfile.ZipFile(apk) as archive, tempfile.TemporaryDirectory(prefix="inhouse-android-verify-") as temporary:
-        if archive.testzip() is not None:
-            raise ValueError("APK ZIP integrity check failed")
-        native = Path(temporary) / "libnative_buffer.so"
-        native.write_bytes(archive.read("lib/arm64-v8a/libnative_buffer.so"))
-        symbols = run(args.nm, "-D", "--defined-only", str(native))
+    library, symbols = native_symbols(root, apk, args.nm)
     verify_identity(
         run(str(args.build_tools / "aapt"), "dump", "badging", str(apk)),
         run(str(args.build_tools / "apksigner"), "verify", "--print-certs", str(apk)),
         symbols,
         version,
         version_code,
+        library=library,
     )
     digest = hashlib.sha256(apk.read_bytes()).hexdigest()
     manifest = {
@@ -193,7 +244,7 @@ def stage(args: argparse.Namespace) -> dict:
         "certificateSha256": CERTIFICATE,
         "apkSha256": digest,
         "apkSizeBytes": apk.stat().st_size,
-        "jniSymbols": sorted(JNI_SYMBOLS),
+        "jniSymbols": sorted(NATIVE_APIS[library]),
     }
     args.report.write_text(json.dumps(report, indent=2) + "\n")
     return report
@@ -211,7 +262,7 @@ def main() -> None:
     parser.add_argument("--source-commit", required=True)
     parser.add_argument("--report", type=Path, required=True)
     report = stage(parser.parse_args())
-    print(f"Verified signed Android {report['version']} ({report['versionCode']}), all eight JNI symbols present")
+    print(f"Verified signed Android {report['version']} ({report['versionCode']}), {len(report['jniSymbols'])} JNI symbols present")
 
 
 if __name__ == "__main__":
