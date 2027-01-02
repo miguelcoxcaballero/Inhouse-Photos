@@ -1,33 +1,21 @@
 <script lang="ts">
-  import ServerAboutModal from '$lib/modals/ServerAboutModal.svelte';
-  import { userInteraction } from '$lib/stores/user.svelte';
-  import { websocketStore } from '$lib/stores/websocket';
-  import { semverToName } from '$lib/utils';
-  import {
-    getAboutInfo,
-    getVersionHistory,
-    type ServerAboutResponseDto,
-    type ServerVersionHistoryResponseDto,
-  } from '@immich/sdk';
+  import ServerAboutModal from '#lib/modals/ServerAboutModal.svelte';
+  import { getAboutInfoQuery, getVersionHistoryQuery } from '#lib/queries/server-info.query.ts';
+  import { websocketStore } from '#lib/stores/websocket.ts';
+  import { semverToName } from '#lib/utils.ts';
   import { modalManager } from '@immich/ui';
-  import { onMount } from 'svelte';
+  import { createQuery } from '@tanstack/svelte-query';
   import { t } from 'svelte-i18n';
 
   const { serverVersion, connected } = websocketStore;
 
-  let info: ServerAboutResponseDto | undefined = $state();
-  let versions: ServerVersionHistoryResponseDto[] = $state([]);
+  const queries = {
+    about: createQuery(getAboutInfoQuery),
+    history: createQuery(getVersionHistoryQuery),
+  };
 
-  onMount(async () => {
-    if (userInteraction.aboutInfo && userInteraction.versions && $serverVersion) {
-      info = userInteraction.aboutInfo;
-      versions = userInteraction.versions;
-      return;
-    }
-    [info, versions] = await Promise.all([getAboutInfo(), getVersionHistory()]);
-    userInteraction.aboutInfo = info;
-    userInteraction.versions = versions;
-  });
+  const info = $derived(queries.about.data);
+  const versions = $derived(queries.history.data ?? []);
   let version = $derived($serverVersion ? semverToName($serverVersion) : null);
 </script>
 

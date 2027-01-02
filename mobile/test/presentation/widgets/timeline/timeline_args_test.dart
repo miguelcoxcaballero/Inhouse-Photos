@@ -1,3 +1,5 @@
+// ignore_for_file: close_sinks
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
@@ -19,6 +21,8 @@ import 'package:immich_mobile/presentation/widgets/timeline/timeline_layout_tran
 import 'package:immich_mobile/providers/infrastructure/settings.provider.dart';
 import 'package:immich_mobile/providers/infrastructure/timeline.provider.dart';
 import 'package:thumbhash/thumbhash.dart' as thumbhash;
+
+import '../../../test_utils/gallery_downloads.dart';
 
 class _FrozenBucketService implements TimelineService {
   final _controller = StreamController<List<Bucket>>.broadcast();
@@ -57,6 +61,27 @@ class _CountingBucketService implements TimelineService {
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
+
+// The timeline embeds a [BackButtonListener], which resolves its dispatcher via
+// `Router.of(context)` and throws without a [Router] ancestor. The running app always has one
+// (via `MaterialApp.router`); these tests use a plain [MaterialApp], so supply a minimal Router.
+class _StubRouterDelegate extends RouterDelegate<void> with ChangeNotifier {
+  _StubRouterDelegate(this.child);
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => child;
+
+  @override
+  Future<bool> popRoute() => Future.value(false);
+
+  @override
+  Future<void> setNewRoutePath(void configuration) => Future.value();
+}
+
+Widget _withRouter(Widget child) =>
+    Router<void>(routerDelegate: _StubRouterDelegate(child), backButtonDispatcher: RootBackButtonDispatcher());
 
 void main() {
   test('pinch thresholds are symmetrical and responsive around the active column count', () {
@@ -541,7 +566,7 @@ void main() {
   testWidgets('dense settings stay in the one continuous timeline', (tester) async {
     TimelineArgs? probed;
     final probe = Consumer(
-      builder: (_, ref, __) {
+      builder: (_, ref, _) {
         probed = ref.watch(timelineArgsProvider);
         return const SizedBox.shrink();
       },
@@ -550,6 +575,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          emptyDownloads(),
           timelineServiceProvider.overrideWithValue(_FrozenBucketService()),
           appConfigProvider.overrideWithValue(const AppConfig(timeline: TimelineConfig(tilesPerRow: 48))),
         ],
@@ -572,7 +598,7 @@ void main() {
 
     TimelineArgs? probed;
     final probe = Consumer(
-      builder: (_, ref, __) {
+      builder: (_, ref, _) {
         probed = ref.watch(timelineArgsProvider);
         return const SizedBox.shrink();
       },
@@ -581,10 +607,11 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          emptyDownloads(),
           timelineServiceProvider.overrideWithValue(_FrozenBucketService()),
           appConfigProvider.overrideWithValue(const AppConfig()),
         ],
-        child: MaterialApp(home: Timeline(withScrubber: false, readOnly: true, loadingWidget: probe)),
+        child: MaterialApp(home: _withRouter(Timeline(withScrubber: false, readOnly: true, loadingWidget: probe))),
       ),
     );
     await tester.pump();
@@ -604,7 +631,7 @@ void main() {
     TimelineArgs? probed;
     final probe = SliverToBoxAdapter(
       child: Consumer(
-        builder: (_, ref, __) {
+        builder: (_, ref, _) {
           probed = ref.watch(timelineArgsProvider);
           return const SizedBox.shrink();
         },
@@ -614,15 +641,18 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          emptyDownloads(),
           timelineServiceProvider.overrideWithValue(const _EmptyBucketService()),
           appConfigProvider.overrideWithValue(const AppConfig()),
         ],
         child: MaterialApp(
-          home: Timeline(
-            withScrubber: false,
-            readOnly: true,
-            appBar: const SliverToBoxAdapter(child: SizedBox.shrink()),
-            topSliverWidget: probe,
+          home: _withRouter(
+            Timeline(
+              withScrubber: false,
+              readOnly: true,
+              appBar: const SliverToBoxAdapter(child: SizedBox.shrink()),
+              topSliverWidget: probe,
+            ),
           ),
         ),
       ),
@@ -645,7 +675,7 @@ void main() {
 
     TimelineArgs? probed;
     final probe = Consumer(
-      builder: (_, ref, __) {
+      builder: (_, ref, _) {
         probed = ref.watch(timelineArgsProvider);
         return const SizedBox.shrink();
       },
@@ -654,10 +684,11 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          emptyDownloads(),
           timelineServiceProvider.overrideWithValue(service),
           appConfigProvider.overrideWithValue(const AppConfig()),
         ],
-        child: MaterialApp(home: Timeline(withScrubber: false, readOnly: true, loadingWidget: probe)),
+        child: MaterialApp(home: _withRouter(Timeline(withScrubber: false, readOnly: true, loadingWidget: probe))),
       ),
     );
     await tester.pump();
@@ -684,6 +715,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          emptyDownloads(),
           timelineServiceProvider.overrideWithValue(service),
           appConfigProvider.overrideWith(
             (ref) => AppConfig(timeline: TimelineConfig(tilesPerRow: ref.watch(columnsProvider))),

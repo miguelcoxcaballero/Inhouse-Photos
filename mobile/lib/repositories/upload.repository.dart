@@ -4,15 +4,14 @@ import 'dart:io';
 
 import 'package:background_downloader/background_downloader.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:http/http.dart';
 import 'package:immich_mobile/constants/constants.dart';
 import 'package:immich_mobile/domain/models/store.model.dart';
 import 'package:immich_mobile/entities/store.entity.dart';
 import 'package:immich_mobile/infrastructure/repositories/network.repository.dart';
-import 'package:logging/logging.dart';
-import 'package:http/http.dart';
-import 'package:immich_mobile/utils/debug_print.dart';
-
 import 'package:immich_mobile/repositories/lan_upload_route.dart';
+import 'package:immich_mobile/utils/debug_print.dart';
+import 'package:logging/logging.dart';
 
 final localUploadRouteActiveProvider = StateProvider<bool>((ref) => false);
 final activeUploadRouteProvider = StateProvider<LanUploadRoute?>((ref) => null);
@@ -60,8 +59,8 @@ class UploadRepository {
     this.uploadInactivityTimeout = const Duration(seconds: 90),
   }) : _routeResolver = routeResolver ?? LanUploadRouteResolver(),
        _localClientFactory = localClientFactory ?? ((route) => route.createClient()),
-       _endpoint = endpoint ?? (() => Store.get(StoreKey.serverEndpoint)),
-       _accessToken = accessToken ?? (() => Store.get(StoreKey.accessToken)) {
+       _endpoint = endpoint ?? (() => Store.tryGet(StoreKey.serverEndpoint) ?? ''),
+       _accessToken = accessToken ?? (() => Store.tryGet(StoreKey.accessToken) ?? '') {
     if (!registerBackgroundCallbacks) {
       return;
     }
@@ -303,29 +302,44 @@ class UploadRepository {
     required String logContext,
     Future<bool> Function()? canUsePublicRoute,
   }) async {
+    final endpoint = _endpoint();
+    final token = _accessToken();
+    // A prepared file belongs to this account and library, including retries
+    // after a network change. Neither is allowed to change in transit.
+    bool current() =>
+        !_disposed &&
+        !(cancelToken?.isCompleted ?? false) &&
+        endpoint.isNotEmpty &&
+        token.isNotEmpty &&
+        _endpoint() == endpoint &&
+        _accessToken() == token;
+
     UploadResult? lastResult;
     const retryDelays = [Duration(seconds: 2), Duration(seconds: 5), Duration(seconds: 15), Duration(seconds: 45)];
 
     for (var attempt = 0; attempt <= retryDelays.length; attempt++) {
-      if (cancelToken?.isCompleted ?? false) {
+      if (!current()) {
         return UploadResult.cancelled();
       }
 
       final result = await _uploadFileOnce(
+        current: current,
         file: file,
         originalFileName: originalFileName,
         fields: fields,
         cancelToken: cancelToken,
         onProgress: onProgress,
-        logContext: '$logContext#$attempt',
         canUsePublicRoute: canUsePublicRoute,
       );
+      if (!current()) {
+        return UploadResult.cancelled();
+      }
       lastResult = result;
       if (!_shouldRetry(result) || attempt == retryDelays.length) {
         return result;
       }
 
-      logger.warning('Transient upload failure for $logContext; retrying in ${retryDelays[attempt].inSeconds}s');
+      logger.warning('Retrying upload in ${retryDelays[attempt].inSeconds}s');
       final cancellation = cancelToken?.future;
       if (cancellation == null) {
         await Future<void>.delayed(retryDelays[attempt]);
@@ -347,18 +361,21 @@ class UploadRepository {
   }
 
   Future<UploadResult> _uploadFileOnce({
+    required bool Function() current,
     required File file,
     required String originalFileName,
     required Map<String, String> fields,
     required Completer<void>? cancelToken,
     void Function(int bytes, int totalBytes)? onProgress,
-    required String logContext,
     Future<bool> Function()? canUsePublicRoute,
   }) async {
     // Try verified USB first, then another verified LAN socket. Keep each
     // client alive until its in-flight request has released its lease.
     for (final lease in List<_LocalClientLease>.of(_localClients)) {
-      if (lease.retired) {
+      if (!current()) {
+        return UploadResult.cancelled();
+      }
+      if (lease.retired || lease.route.origin != LanUploadRouteResolver.publicOriginForApiEndpoint(_endpoint())) {
         continue;
       }
       lease.uses++;
@@ -370,7 +387,6 @@ class UploadRepository {
           fields: fields,
           cancelToken: cancelToken,
           onProgress: onProgress,
-          logContext: '$logContext/${lease.route.kind.name}',
           client: lease.client,
           useBearerToken: true,
         );
@@ -387,8 +403,14 @@ class UploadRepository {
     }
     // The default network can switch to mobile data while a cable/local
     // socket is failing. Recheck policy immediately before every public send.
+    if (!current()) {
+      return UploadResult.cancelled();
+    }
     if (canUsePublicRoute != null && !await canUsePublicRoute()) {
       return UploadResult.networkPolicyBlocked();
+    }
+    if (!current()) {
+      return UploadResult.cancelled();
     }
     return _sendFileOnce(
       file: file,
@@ -396,7 +418,6 @@ class UploadRepository {
       fields: fields,
       cancelToken: cancelToken,
       onProgress: onProgress,
-      logContext: logContext,
       client: publicClient ?? NetworkRepository.client,
       useBearerToken: false,
     );
@@ -408,7 +429,6 @@ class UploadRepository {
     required Map<String, String> fields,
     required Completer<void>? cancelToken,
     void Function(int bytes, int totalBytes)? onProgress,
-    required String logContext,
     required Client client,
     required bool useBearerToken,
   }) async {
@@ -505,12 +525,12 @@ class UploadRepository {
           return UploadResult.error(errorMessage: 'Failed to parse server response');
         }
       } on RequestAbortedException {
-        logger.warning("Upload $logContext was cancelled");
+        logger.fine('Upload cancelled');
         return stalled
             ? UploadResult.error(errorMessage: 'Upload stalled; reconnecting to the server.')
             : UploadResult.cancelled();
       } catch (error, stackTrace) {
-        logger.warning("Error uploading $logContext: ${error.toString()}: $stackTrace");
+        logger.warning('Upload transport failed', error, stackTrace);
         return UploadResult.error(errorMessage: error.toString());
       }
     }

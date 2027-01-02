@@ -1,12 +1,15 @@
+import 'dart:async';
+
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:immich_mobile/domain/models/timeline.model.dart';
 import 'package:immich_mobile/extensions/build_context_extensions.dart';
+import 'package:immich_mobile/extensions/datetime_extensions.dart';
 import 'package:immich_mobile/extensions/theme_extensions.dart';
 import 'package:immich_mobile/providers/haptic_feedback.provider.dart';
-import 'package:immich_mobile/providers/infrastructure/timeline.provider.dart';
 import 'package:immich_mobile/providers/infrastructure/readonly_mode.provider.dart';
+import 'package:immich_mobile/providers/infrastructure/timeline.provider.dart';
 import 'package:immich_mobile/providers/timeline/multiselect.provider.dart';
 
 class TimelineHeader extends HookConsumerWidget {
@@ -23,10 +26,10 @@ class TimelineHeader extends HookConsumerWidget {
     required this.assetOffset,
   });
 
-  String _formatMonth(BuildContext context, DateTime date) {
+  String _formatMonth(DateTime date) {
     final formatter = date.year == DateTime.now().year
-        ? DateFormat.MMMM(context.locale.toLanguageTag())
-        : DateFormat.yMMMM(context.locale.toLanguageTag());
+        ? DateFormat.MMMM(resolvedDateTimeLocale())
+        : DateFormat.yMMMM(resolvedDateTimeLocale());
     return formatter.format(date);
   }
 
@@ -74,7 +77,7 @@ class TimelineHeader extends HookConsumerWidget {
               Row(
                 children: [
                   Text(
-                    toBeginningOfSentenceCase(_formatMonth(context, date)),
+                    toBeginningOfSentenceCase(_formatMonth(date)),
                     style: context.textTheme.labelLarge?.copyWith(fontSize: 24),
                   ),
                   const Spacer(),
@@ -125,7 +128,7 @@ class _BulkSelectIconButton extends ConsumerWidget {
     return IconButton(
       tooltip: 'select_all'.tr(),
       onPressed: () {
-        ref.read(multiSelectProvider.notifier).toggleBucketSelection(assetOffset, bucket.assetCount);
+        unawaited(ref.read(multiSelectProvider.notifier).toggleBucketSelection(assetOffset, bucket.assetCount));
         ref.read(hapticFeedbackProvider.notifier).heavyImpact();
       },
       icon: isAllSelected

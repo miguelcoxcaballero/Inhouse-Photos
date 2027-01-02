@@ -42,7 +42,7 @@ void main() {
         server.forEach((request) {
           request.response.headers.contentType = ContentType('image', 'png');
           request.response.add(bytes);
-          request.response.close();
+          unawaited(request.response.close());
         }),
       );
       final client = HttpClient()..maxConnectionsPerHost = 64;

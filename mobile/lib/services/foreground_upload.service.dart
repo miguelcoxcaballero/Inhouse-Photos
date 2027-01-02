@@ -9,6 +9,7 @@ import 'package:immich_mobile/domain/models/asset/asset_metadata.model.dart';
 import 'package:immich_mobile/domain/models/asset/base_asset.model.dart' hide AssetVisibility;
 import 'package:immich_mobile/domain/models/config/backup_config.dart';
 import 'package:immich_mobile/domain/models/store.model.dart';
+import 'package:immich_mobile/domain/services/asset.service.dart';
 import 'package:immich_mobile/entities/store.entity.dart';
 import 'package:immich_mobile/extensions/network_capability_extensions.dart';
 import 'package:immich_mobile/extensions/platform_extensions.dart';
@@ -17,6 +18,8 @@ import 'package:immich_mobile/infrastructure/repositories/backup.repository.dart
 import 'package:immich_mobile/infrastructure/repositories/settings.repository.dart';
 import 'package:immich_mobile/infrastructure/repositories/storage.repository.dart';
 import 'package:immich_mobile/platform/connectivity_api.g.dart';
+import 'package:immich_mobile/providers/infrastructure/asset.provider.dart';
+import 'package:immich_mobile/providers/infrastructure/db.provider.dart';
 import 'package:immich_mobile/providers/infrastructure/platform.provider.dart';
 import 'package:immich_mobile/providers/infrastructure/storage.provider.dart';
 import 'package:immich_mobile/repositories/asset_media.repository.dart';
@@ -141,11 +144,22 @@ final foregroundUploadServiceProvider = Provider((ref) {
   return ForegroundUploadService(
     ref.watch(uploadRepositoryProvider),
     ref.watch(storageRepositoryProvider),
-    ref.watch(backupRepositoryProvider),
+    ref.watch(driftProvider).backupRepository,
     ref.watch(connectivityApiProvider),
     ref.watch(assetMediaRepositoryProvider),
+    ref.watch(assetServiceProvider),
   );
 });
+
+// Capture before looking up files. A login change while encoding a photo,
+// preparing its motion component or waiting for the server invalidates it.
+class _UploadSession {
+  final _endpoint = Store.tryGet(StoreKey.serverEndpoint);
+  final _token = Store.tryGet(StoreKey.accessToken);
+
+  bool get current =>
+      _endpoint == Store.tryGet(StoreKey.serverEndpoint) && _token == Store.tryGet(StoreKey.accessToken);
+}
 
 /// Service for handling foreground HTTP uploads
 ///
@@ -159,13 +173,15 @@ class ForegroundUploadService {
     this._backupRepository,
     this._connectivityApi,
     this._assetMediaRepository,
+    this._assetService,
   );
 
   final UploadRepository _uploadRepository;
   final StorageRepository _storageRepository;
-  final DriftBackupRepository _backupRepository;
+  final BackupRepository _backupRepository;
   final ConnectivityApi _connectivityApi;
   final AssetMediaRepository _assetMediaRepository;
+  final AssetService _assetService;
   final Logger _logger = Logger('ForegroundUploadService');
 
   bool shouldAbortUpload = false;
@@ -186,8 +202,9 @@ class ForegroundUploadService {
     UploadCallbacks callbacks = const UploadCallbacks(),
     bool useSequentialUpload = false,
   }) async {
+    final session = _UploadSession();
     final candidates = await _backupRepository.getCandidates(userId);
-    if (candidates.isEmpty) {
+    if (!session.current || candidates.isEmpty) {
       return;
     }
 
@@ -199,9 +216,16 @@ class ForegroundUploadService {
     _uploadRepository.startLocalRouteMonitoring();
     try {
       if (useSequentialUpload) {
-        await _uploadSequentially(items: candidates, cancelToken: cancelToken, hasWifi: hasWifi, callbacks: callbacks);
+        await _uploadSequentially(
+          session: session,
+          items: candidates,
+          cancelToken: cancelToken,
+          hasWifi: hasWifi,
+          callbacks: callbacks,
+        );
       } else {
         await _uploadWithPipeline(
+          session: session,
           items: candidates,
           cancelToken: cancelToken,
           isUnmetered: hasWifi || usingLocalRoute,
@@ -222,6 +246,7 @@ class ForegroundUploadService {
   /// local state. Keeping those stages separate gives the uploader enough
   /// read-ahead to keep the connection saturated without filling disk storage.
   Future<void> _uploadWithPipeline({
+    required _UploadSession session,
     required List<LocalAsset> items,
     required Completer<void>? cancelToken,
     required bool isUnmetered,
@@ -267,7 +292,10 @@ class ForegroundUploadService {
     }
 
     LocalAsset? nextAsset() {
-      if (shouldAbortUpload || (cancelToken?.isCompleted ?? false) || currentIndex >= items.length) {
+      if (!session.current ||
+          shouldAbortUpload ||
+          (cancelToken?.isCompleted ?? false) ||
+          currentIndex >= items.length) {
         return null;
       }
       return items[currentIndex++];
@@ -296,10 +324,10 @@ class ForegroundUploadService {
 
     Future<void> acknowledgeUpload(_UploadAcknowledgement acknowledgement) async {
       try {
-        final onSuccess = callbacks.onSuccess;
-        if (onSuccess != null) {
-          await Future<void>.value(onSuccess(acknowledgement.item.asset.localId!, acknowledgement.remoteAssetId));
+        if (!session.current) {
+          return;
         }
+        await _handleUploadSuccess(acknowledgement.item.asset, acknowledgement.remoteAssetId, callbacks);
       } catch (error, stackTrace) {
         _logger.severe(() => 'Error recording uploaded asset: $error', stackTrace);
         callbacks.onError?.call(acknowledgement.item.asset.localId!, error.toString());
@@ -329,6 +357,7 @@ class ForegroundUploadService {
           acknowledgement = await _uploadPreparedAsset(
             item,
             cancelToken,
+            session: session,
             callbacks: callbacks,
             enforceBackupNetworkPolicy: enforceBackupNetworkPolicy,
           );
@@ -383,6 +412,7 @@ class ForegroundUploadService {
 
   /// Sequential upload - used for background isolate where concurrent HTTP clients may cause issues
   Future<void> _uploadSequentially({
+    required _UploadSession session,
     required List<LocalAsset> items,
     required Completer<void> cancelToken,
     required bool hasWifi,
@@ -392,7 +422,7 @@ class ForegroundUploadService {
     shouldAbortUpload = false;
 
     for (final asset in items) {
-      if (shouldAbortUpload || cancelToken.isCompleted) {
+      if (!session.current || shouldAbortUpload || cancelToken.isCompleted) {
         break;
       }
 
@@ -412,6 +442,7 @@ class ForegroundUploadService {
     Completer<void>? cancelToken,
     UploadCallbacks callbacks = const UploadCallbacks(),
   }) async {
+    final session = _UploadSession();
     if (localAssets.isEmpty) {
       return;
     }
@@ -423,6 +454,7 @@ class ForegroundUploadService {
       // Manual selection is explicit permission to upload on the current
       // network, just as before. Use the same bounded photo/video scheduler.
       await _uploadWithPipeline(
+        session: session,
         items: localAssets,
         cancelToken: cancelToken,
         isUnmetered: networkCapabilities.isUnmetered || isLocal,
@@ -443,6 +475,7 @@ class ForegroundUploadService {
     void Function(String fileId, String remoteAssetId)? onSuccess,
     void Function(String fileId, String errorMessage)? onError,
   }) async {
+    final session = _UploadSession();
     if (files.isEmpty) {
       return;
     }
@@ -454,6 +487,9 @@ class ForegroundUploadService {
         items: files,
         cancelToken: cancelToken,
         processItem: (file) async {
+          if (!session.current) {
+            return;
+          }
           final fileId = p.hash(file.path).toString();
 
           final result = await _uploadSingleFile(
@@ -463,6 +499,9 @@ class ForegroundUploadService {
             onProgress: (bytes, totalBytes) => onProgress?.call(fileId, bytes, totalBytes),
           );
 
+          if (!session.current) {
+            return;
+          }
           if (result.isSuccess) {
             onSuccess?.call(fileId, result.remoteAssetId!);
           } else if (!result.isCancelled && result.errorMessage != null) {
@@ -536,6 +575,7 @@ class ForegroundUploadService {
     required UploadCallbacks callbacks,
     bool enforceBackupNetworkPolicy = false,
   }) async {
+    final session = _UploadSession();
     final item = await _prepareAsset(asset, callbacks: callbacks);
     if (item == null) {
       return;
@@ -545,17 +585,24 @@ class ForegroundUploadService {
       final acknowledgement = await _uploadPreparedAsset(
         item,
         cancelToken,
+        session: session,
         callbacks: callbacks,
         enforceBackupNetworkPolicy: enforceBackupNetworkPolicy,
       );
-      if (acknowledgement != null) {
-        final onSuccess = callbacks.onSuccess;
-        if (onSuccess != null) {
-          await Future<void>.value(onSuccess(acknowledgement.item.asset.localId!, acknowledgement.remoteAssetId));
-        }
+      if (session.current && acknowledgement != null) {
+        await _handleUploadSuccess(acknowledgement.item.asset, acknowledgement.remoteAssetId, callbacks);
       }
     } finally {
       await _cleanupPreparedAsset(item);
+    }
+  }
+
+  Future<void> _handleUploadSuccess(LocalAsset asset, String remoteId, UploadCallbacks callbacks) async {
+    await callbacks.onSuccess?.call(asset.localId!, remoteId);
+    try {
+      await _assetService.stackEditedUpload(asset.localId!, remoteId, asset.checksum);
+    } catch (error) {
+      _logger.warning("Failed to stack the upload of ${asset.localId}: $error");
     }
   }
 
@@ -568,6 +615,12 @@ class ForegroundUploadService {
     File? temporaryLivePhotoFile;
 
     try {
+      final remoteId = (await _assetService.getLocalAsset(asset.id))?.remoteId;
+      if (remoteId != null) {
+        await _handleUploadSuccess(asset, remoteId, callbacks);
+        return null;
+      }
+
       // These media-provider/database lookups are independent. Start them
       // together so preparation can keep up with a high-bandwidth connection.
       final (entity, isAvailableLocally, originalFilename) = await (
@@ -643,13 +696,13 @@ class ForegroundUploadService {
       final fileName = originalFilename ?? asset.name;
       // Some apps (e.g. DJI/Fusion) return names without an extension; fall back to the asset name for those.
       final extension = p.extension(file.path).isNotEmpty ? p.extension(file.path) : p.extension(asset.name);
-      var originalFileName = p.setExtension(fileName, extension);
+      final originalFileName = p.setExtension(fileName, extension);
 
       // Storage saver is deliberately performed by the server. The phone only
       // reads and uploads the source file, avoiding a CPU/thermal-heavy encode
       // before every transfer.
       final storageSaver = SettingsRepository.instance.appConfig.backup.quality == BackupQuality.storageSaver;
-      final originalBytes = await file.length().onError((_, __) => 0);
+      final originalBytes = await file.length().onError((_, _) => 0);
       if (storageSaver) {
         callbacks.onServerCompressionExpected?.call(asset.localId!, originalFileName, originalBytes);
       }
@@ -699,7 +752,7 @@ class ForegroundUploadService {
         sourceLivePhotoFile: sourceLivePhotoFile,
       );
     } catch (error, stackTrace) {
-      _logger.severe(() => "Error backup asset: ${error.toString()}", stackTrace);
+      _logger.severe(() => "Error backup asset: $error", stackTrace);
       callbacks.onError?.call(asset.localId!, error.toString());
       await _cleanupFiles(
         temporaryFile: temporaryFile,
@@ -714,9 +767,13 @@ class ForegroundUploadService {
   Future<_UploadAcknowledgement?> _uploadPreparedAsset(
     _PreparedAsset item,
     Completer<void>? cancelToken, {
+    required _UploadSession session,
     required UploadCallbacks callbacks,
     bool enforceBackupNetworkPolicy = false,
   }) async {
+    if (!session.current || (cancelToken?.isCompleted ?? false)) {
+      return null;
+    }
     final asset = item.asset;
     final onProgress = callbacks.onProgress;
     final fields = Map<String, String>.of(item.fields);
@@ -736,6 +793,9 @@ class ForegroundUploadService {
           logContext: 'livePhotoVideo[${asset.localId}]',
           canUsePublicRoute: enforceBackupNetworkPolicy ? () => _canUsePublicRoute(asset) : null,
         );
+        if (!session.current || (cancelToken?.isCompleted ?? false)) {
+          return null;
+        }
         if (livePhotoResult.isCancelled) {
           shouldAbortUpload = true;
           return null;
@@ -761,24 +821,24 @@ class ForegroundUploadService {
         canUsePublicRoute: enforceBackupNetworkPolicy ? () => _canUsePublicRoute(asset) : null,
       );
 
+      if (!session.current) {
+        return null;
+      }
       if (result.isSuccess && result.remoteAssetId != null) {
         return _UploadAcknowledgement(item, result.remoteAssetId!);
       }
       if (result.isCancelled) {
-        _logger.warning(() => 'Backup was cancelled by the user');
+        _logger.warning(() => 'Backup stopped');
         shouldAbortUpload = true;
       } else if (result.errorMessage != null) {
-        _logger.severe(
-          () =>
-              'Error(${result.statusCode}) uploading ${asset.localId} | ${item.originalFileName} | Created on ${asset.createdAt} | ${result.errorMessage}',
-        );
+        _logger.severe(() => 'Upload failed (status ${result.statusCode ?? 0})');
         callbacks.onError?.call(asset.localId!, result.errorMessage!);
         if (result.errorMessage == 'Quota has been exceeded!') {
           shouldAbortUpload = true;
         }
       }
     } catch (error, stackTrace) {
-      _logger.severe(() => 'Error uploading prepared asset: $error', stackTrace);
+      _logger.severe('Error uploading prepared asset', error, stackTrace);
       callbacks.onError?.call(asset.localId!, error.toString());
     }
     return null;
@@ -816,7 +876,11 @@ class ForegroundUploadService {
     void Function(int bytes, int totalBytes)? onProgress,
   }) async {
     try {
-      final stats = await file.stat();
+      final session = _UploadSession();
+      final stats = await FileStat.stat(file.path);
+      if (!session.current) {
+        return UploadResult.cancelled();
+      }
       final fileCreatedAt = stats.changed;
       final fileModifiedAt = stats.modified;
       final filename = p.basename(file.path);

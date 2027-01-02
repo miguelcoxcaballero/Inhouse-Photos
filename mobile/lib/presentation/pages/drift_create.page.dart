@@ -27,7 +27,7 @@ class DriftCreatePage extends StatelessWidget {
                 icon: Icons.photo_album_outlined,
                 title: 'create_album'.tr(),
                 color: colors.primaryContainer,
-                onTap: () => context.router.root.push(const DriftCreateAlbumRoute()),
+                onTap: () => context.router.root.push(const CreateAlbumRoute()),
               ),
               const SizedBox(height: 12),
               _CreateTile(

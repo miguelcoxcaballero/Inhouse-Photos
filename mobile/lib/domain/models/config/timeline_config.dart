@@ -23,13 +23,15 @@ class TimelineConfig {
   final int tilesPerRow;
   final GroupAssetsBy groupAssetsBy;
   final bool storageIndicator;
+  final bool smoothScrubbing;
 
-  const TimelineConfig({this.tilesPerRow = 4, this.groupAssetsBy = GroupAssetsBy.day, this.storageIndicator = true});
+  const TimelineConfig({this.tilesPerRow = 4, this.groupAssetsBy = GroupAssetsBy.day, this.storageIndicator = true, this.smoothScrubbing = false});
 
-  TimelineConfig copyWith({int? tilesPerRow, GroupAssetsBy? groupAssetsBy, bool? storageIndicator}) => TimelineConfig(
+  TimelineConfig copyWith({int? tilesPerRow, GroupAssetsBy? groupAssetsBy, bool? storageIndicator, bool? smoothScrubbing}) => TimelineConfig(
     tilesPerRow: tilesPerRow ?? this.tilesPerRow,
     groupAssetsBy: groupAssetsBy ?? this.groupAssetsBy,
     storageIndicator: storageIndicator ?? this.storageIndicator,
+    smoothScrubbing: smoothScrubbing ?? this.smoothScrubbing,
   );
 
   @override
@@ -38,12 +40,12 @@ class TimelineConfig {
       (other is TimelineConfig &&
           other.tilesPerRow == tilesPerRow &&
           other.groupAssetsBy == groupAssetsBy &&
-          other.storageIndicator == storageIndicator);
+          other.storageIndicator == storageIndicator && other.smoothScrubbing == smoothScrubbing);
 
   @override
-  int get hashCode => Object.hash(tilesPerRow, groupAssetsBy, storageIndicator);
+  int get hashCode => Object.hash(tilesPerRow, groupAssetsBy, storageIndicator, smoothScrubbing);
 
   @override
   String toString() =>
-      'TimelineConfig(tilesPerRow: $tilesPerRow, groupAssetsBy: $groupAssetsBy, storageIndicator: $storageIndicator)';
+      'TimelineConfig(tilesPerRow: $tilesPerRow, groupAssetsBy: $groupAssetsBy, storageIndicator: $storageIndicator, smoothScrubbing: $smoothScrubbing)';
 }

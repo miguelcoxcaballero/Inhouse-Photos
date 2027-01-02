@@ -37,9 +37,9 @@ class ServerUpdatesSettings extends StatefulWidget {
 }
 
 class _ServerUpdatesSettingsState extends State<ServerUpdatesSettings> with WidgetsBindingObserver {
-  static const _publicVersion = '3.1.97';
-  static const _repairInstaller =
-      'https://github.com/miguelcoxcaballero/Inhouse-Photos/releases/download/server-v3.1.97/Inhouse-Photos-Server-Setup.exe';
+  // The download page follows the verified release. A legacy manager
+  // only knows its internal component version, not the public app version.
+  static const _repairPage = 'https://inhouse.miguelcoxcaballero.com/fotos/';
   SystemUpdateStatus? _status;
   ManagerUpdateStatus? _legacyStatus;
   RuntimeUpdateStatus? _legacyRuntime;
@@ -214,7 +214,8 @@ class _ServerUpdatesSettingsState extends State<ServerUpdatesSettings> with Widg
           _target ??= status.latestVersion;
         } else if (_requestPending &&
             (status.phase == 'idle' || status.phase == 'completed') &&
-            status.currentVersion == _target) {
+            status.currentVersion.isNotEmpty &&
+            status.currentVersion == (_target ?? status.latestVersion)) {
           _requestPending = false;
           _target = null;
           completed = true;
@@ -284,7 +285,6 @@ class _ServerUpdatesSettingsState extends State<ServerUpdatesSettings> with Widg
         } else if (_activePhase(manager.phase)) {
           _requestPending = true;
           _requestStartedAt ??= _elapsed;
-          _target ??= _publicVersion;
         } else if (_requestPending &&
             _requestStartedAt != null &&
             (_elapsed - _requestStartedAt!) > const Duration(minutes: 2)) {
@@ -347,24 +347,20 @@ class _ServerUpdatesSettingsState extends State<ServerUpdatesSettings> with Widg
             children: [
               Text(
                 _text(
-                  'Your current PC installation has an interrupted update that cannot be repaired from the phone. '
-                      'On the PC, first open the tray menu and choose “Salir del gestor” to close Inhouse Photos. '
-                      'Then download and run this Inhouse Photos installer once. '
-                      'It preserves your photos, accounts and queued processing. Then return here; future updates use this button.',
-                  'La instalación del PC tiene una actualización interrumpida que no se puede reparar desde el móvil. '
-                      'En el PC, abre primero el menú del icono de la bandeja y elige «Salir del gestor» para cerrar Inhouse Photos. '
-                      'Después descarga y ejecuta este instalador una vez en el PC. '
-                      'Conserva las fotos, las cuentas y el procesamiento pendiente. Después vuelve aquí; las próximas actualizaciones usan este botón.',
+                  'On your PC, right-click Photos next to the clock and choose “Salir del gestor”. '
+                      'Download Photos for Windows and run the installer. Your library stays in place.',
+                  'En el PC, haz clic derecho en Fotos junto al reloj y elige «Salir del gestor». '
+                      'Descarga Fotos para Windows y abre el instalador. Se conserva tu biblioteca.',
                 ),
               ),
               const SizedBox(height: 12),
-              const SelectableText(_repairInstaller),
+              const SelectableText(_repairPage),
             ],
           ),
         ),
         actions: [
           TextButton(
-            onPressed: () => Clipboard.setData(const ClipboardData(text: _repairInstaller)),
+            onPressed: () => Clipboard.setData(const ClipboardData(text: _repairPage)),
             child: Text(_text('Copy PC download link', 'Copiar enlace para el PC')),
           ),
           FilledButton(onPressed: () => Navigator.pop(context), child: Text(_text('Close', 'Cerrar'))),
@@ -378,7 +374,11 @@ class _ServerUpdatesSettingsState extends State<ServerUpdatesSettings> with Widg
     final token = _token;
     final epoch = _epoch;
     await _refresh();
-    if (endpoint == null || token == null || !_sameSession(endpoint, token, epoch) || _authenticationError) {
+    if (!mounted ||
+        endpoint == null ||
+        token == null ||
+        !_sameSession(endpoint, token, epoch) ||
+        _authenticationError) {
       return;
     }
     if (_localRepair && !_active && _status?.busy != true && !widget.busy) {
@@ -438,10 +438,8 @@ class _ServerUpdatesSettingsState extends State<ServerUpdatesSettings> with Widg
         title: Text(_text('Update Inhouse Photos?', '¿Actualizar Inhouse Photos?')),
         content: Text(
           _text(
-            'The PC installs the update and the photo server briefly restarts. Photos, albums, accounts and queued processing are preserved. '
-                'Once started, it continues on the PC even if you disconnect the phone.',
-            'El PC instala la actualización y el servidor de fotos se reinicia brevemente. Se conservan las fotos, los álbumes, las cuentas y el procesamiento pendiente. '
-                'Una vez iniciada, continúa en el PC aunque desconectes el móvil.',
+            'Photos will restart on your PC. Your library stays in place. You can close the mobile app.',
+            'Fotos se reiniciará en el PC. Tu biblioteca se conserva y puedes cerrar la app del móvil.',
           ),
         ),
         actions: [
@@ -462,7 +460,7 @@ class _ServerUpdatesSettingsState extends State<ServerUpdatesSettings> with Widg
     setState(() {
       _requestPending = true;
       _requestStartedAt = _elapsed;
-      _target = _legacy ? _publicVersion : _status!.latestVersion;
+      _target = _legacy ? null : _status!.latestVersion;
       _connectionError = false;
     });
     _notifyBlocking(wasBlocking);
@@ -557,8 +555,11 @@ class _ServerUpdatesSettingsState extends State<ServerUpdatesSettings> with Widg
         'La actualización no terminó. Pulsa Actualizar para continuar de forma segura.',
       );
     }
-    if (_legacy || _status?.available == true) {
-      final version = _legacy ? _publicVersion : _status!.latestVersion;
+    if (_legacy) {
+      return _text('Update available', 'Actualización disponible');
+    }
+    if (_status?.available == true) {
+      final version = _status!.latestVersion;
       return _text('Version $version available', 'Versión $version disponible');
     }
     if (_status == null) {
@@ -609,6 +610,19 @@ class _ServerUpdatesSettingsState extends State<ServerUpdatesSettings> with Widg
                 !_reachable ||
                 _status?.currentVersion != _status?.latestVersion ||
                 _status?.currentVersion == ''));
+    final current =
+        !_legacy &&
+        _reachable &&
+        !_authenticationError &&
+        !_blocking &&
+        !_localRepair &&
+        _status?.available == false &&
+        _status!.currentVersion.isNotEmpty &&
+        _status!.currentVersion == _status!.latestVersion &&
+        (phase == 'idle' || phase == 'completed');
+    if (current) {
+      return ListTile(leading: const Icon(Icons.system_update_alt_rounded), title: Text(_description));
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

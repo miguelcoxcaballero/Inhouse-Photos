@@ -1,8 +1,8 @@
 import 'package:auto_route/auto_route.dart';
-import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:immich_mobile/domain/models/feature_message.model.dart';
 import 'package:immich_mobile/extensions/build_context_extensions.dart';
+import 'package:immich_mobile/extensions/translate_extensions.dart';
 import 'package:immich_mobile/generated/translations.g.dart';
 import 'package:immich_mobile/presentation/widgets/feature_message/feature_message_placeholder.widget.dart';
 
@@ -18,7 +18,7 @@ class WhatsNewPage extends StatelessWidget {
       body: ListView.separated(
         padding: const EdgeInsets.only(top: 16, bottom: 64),
         itemCount: highlights.length,
-        separatorBuilder: (_, __) => const SizedBox(height: 24),
+        separatorBuilder: (_, _) => const SizedBox(height: 24),
         itemBuilder: (_, index) => _HighlightCard(highlight: highlights[index]),
       ),
     );
@@ -54,16 +54,16 @@ class _HighlightCard extends StatelessWidget {
                     : Image.asset(
                         highlight.image!,
                         fit: BoxFit.contain,
-                        errorBuilder: (context, _, __) => const FeatureMessagePlaceholder(),
+                        errorBuilder: (context, _, _) => const FeatureMessagePlaceholder(),
                       ),
               ),
             ),
           ),
           const SizedBox(height: 12),
-          Text(highlight.titleKey.tr(), style: context.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+          Text(highlight.titleKey.t(context: context), style: context.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
           const SizedBox(height: 4),
           Text(
-            highlight.bodyKey.tr(),
+            highlight.bodyKey.t(context: context),
             style: context.textTheme.bodyMedium?.copyWith(color: context.colorScheme.onSurfaceVariant),
           ),
         ],

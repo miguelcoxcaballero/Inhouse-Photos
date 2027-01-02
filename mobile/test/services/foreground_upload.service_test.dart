@@ -1,22 +1,22 @@
 import 'dart:io';
 
-import 'package:drift/drift.dart' hide isNull, isNotNull;
+import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:drift/native.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:immich_mobile/domain/models/store.model.dart';
+import 'package:immich_mobile/data/db/main/database.dart';
 import 'package:immich_mobile/domain/models/events.model.dart';
-import 'package:immich_mobile/domain/utils/event_stream.dart';
+import 'package:immich_mobile/domain/models/store.model.dart';
 import 'package:immich_mobile/domain/services/store.service.dart';
+import 'package:immich_mobile/domain/utils/event_stream.dart';
 import 'package:immich_mobile/entities/store.entity.dart';
-import 'package:immich_mobile/infrastructure/repositories/db.repository.dart';
 import 'package:immich_mobile/infrastructure/repositories/settings.repository.dart';
 import 'package:immich_mobile/infrastructure/repositories/store.repository.dart';
 import 'package:immich_mobile/platform/connectivity_api.g.dart';
+import 'package:immich_mobile/providers/backup/backup.provider.dart';
 import 'package:immich_mobile/repositories/upload.repository.dart';
-import 'package:immich_mobile/services/foreground_upload.service.dart';
 import 'package:immich_mobile/services/background_upload.service.dart';
-import 'package:immich_mobile/providers/backup/drift_backup.provider.dart';
+import 'package:immich_mobile/services/foreground_upload.service.dart';
 import 'package:immich_mobile/utils/upload_speed_calculator.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -25,6 +25,7 @@ import '../fixtures/asset.stub.dart';
 import '../infrastructure/repository.mock.dart';
 import '../mocks/asset_entity.mock.dart';
 import '../repository.mocks.dart';
+import '../service.mocks.dart';
 
 class MockBackgroundUploadService extends Mock implements BackgroundUploadService {}
 
@@ -32,9 +33,10 @@ void main() {
   late ForegroundUploadService sut;
   late MockUploadRepository mockUploadRepository;
   late MockStorageRepository mockStorageRepository;
-  late MockDriftBackupRepository mockBackupRepository;
+  late MockBackupRepository mockBackupRepository;
   late MockConnectivityApi mockConnectivityApi;
   late MockAssetMediaRepository mockAssetMediaRepository;
+  late MockAssetService mockAssetService;
   late Drift db;
 
   setUpAll(() async {
@@ -48,7 +50,7 @@ void main() {
       (MethodCall methodCall) async => null,
     );
     db = Drift(DatabaseConnection(NativeDatabase.memory(), closeStreamsSynchronously: true));
-    await StoreService.init(storeRepository: DriftStoreRepository(db));
+    await StoreService.init(storeRepository: StoreRepository(db));
     await SettingsRepository.ensureInitialized(db);
 
     await Store.put(StoreKey.serverEndpoint, 'http://demo.immich.app');
@@ -62,9 +64,12 @@ void main() {
   setUp(() {
     mockUploadRepository = MockUploadRepository();
     mockStorageRepository = MockStorageRepository();
-    mockBackupRepository = MockDriftBackupRepository();
+    mockBackupRepository = MockBackupRepository();
     mockConnectivityApi = MockConnectivityApi();
     mockAssetMediaRepository = MockAssetMediaRepository();
+    mockAssetService = MockAssetService();
+    when(() => mockAssetService.getLocalAsset(any())).thenAnswer((_) async => null);
+    when(() => mockAssetService.stackEditedUpload(any(), any(), any())).thenAnswer((_) async {});
 
     sut = ForegroundUploadService(
       mockUploadRepository,
@@ -72,6 +77,7 @@ void main() {
       mockBackupRepository,
       mockConnectivityApi,
       mockAssetMediaRepository,
+      mockAssetService,
     );
   });
 
@@ -118,7 +124,7 @@ void main() {
     final temp = await Directory.systemTemp.createTemp('durable-upload-backlog-');
     final original = await File('${temp.path}/photo.jpg').writeAsBytes(List.filled(1024, 1));
     final assets = List.generate(200, (index) => LocalAssetStub.image1.copyWith(id: 'photo-$index'));
-    final localAssets = MockDriftLocalAssetRepository();
+    final localAssets = MockLocalAssetRepository();
     final remoteAssets = MockRemoteAssetRepository();
     final entity = MockAssetEntity();
     when(() => entity.isLivePhoto).thenReturn(false);
@@ -146,7 +152,7 @@ void main() {
       ),
     ).thenAnswer((_) async {});
     final captured = captureFields();
-    final notifier = DriftBackupNotifier(
+    final notifier = BackupNotifier(
       sut,
       MockBackgroundUploadService(),
       UploadSpeedManager(),
@@ -165,7 +171,7 @@ void main() {
       expect(notifier.state.remainderCount, 0);
       expect(notifier.state.uploadItems, hasLength(128));
       expect(notifier.state.uploadItems.values.every((item) => item.progress == 1 && item.isCloudProcessing), isTrue);
-      expect(await original.exists(), isTrue);
+      expect((await FileStat.stat(original.path)).type, FileSystemEntityType.file);
       verify(
         () => remoteAssets.registerCompletedUpload(
           remoteId: any(named: 'remoteId'),
@@ -210,6 +216,30 @@ void main() {
   });
 
   group('uploadSingleAsset', () {
+    test('a different account cannot receive a photo being prepared', () async {
+      await Store.put(StoreKey.accessToken, 'owner');
+      addTearDown(() => Store.delete(StoreKey.accessToken));
+      final asset = LocalAssetStub.image1;
+      final mockEntity = MockAssetEntity();
+      final stillFile = File('/path/to/still.heic');
+      final videoFile = File('/path/to/motion.mov');
+
+      when(() => mockEntity.isLivePhoto).thenReturn(true);
+      when(() => mockStorageRepository.getAssetEntityForAsset(asset)).thenAnswer((_) async => mockEntity);
+      when(() => mockStorageRepository.isAssetAvailableLocally(asset.id)).thenAnswer((_) async => true);
+      when(() => mockStorageRepository.getFileForAsset(asset.id)).thenAnswer((_) async => stillFile);
+      when(() => mockStorageRepository.getMotionFileForAsset(asset)).thenAnswer((_) async => videoFile);
+      when(() => mockAssetMediaRepository.getOriginalFilename(asset.id)).thenAnswer((_) async => 'live.heic');
+
+      when(() => mockStorageRepository.getFileForAsset(asset.id)).thenAnswer((_) async {
+        await Store.put(StoreKey.accessToken, 'second-user');
+        return stillFile;
+      });
+      final captured = captureFields();
+      await sut.uploadSingleAsset(asset, null, callbacks: const UploadCallbacks());
+      expect(captured, isEmpty);
+    });
+
     test('should upload the motion part hidden and keep the still image visible', () async {
       final asset = LocalAssetStub.image1;
       final mockEntity = MockAssetEntity();
@@ -381,6 +411,63 @@ void main() {
       await sut.uploadSingleAsset(asset, null, callbacks: const UploadCallbacks());
 
       expect(names, equals(['DJI_0001.jpg']));
+    });
+
+    test('stacks a plain photo after its upload', () async {
+      final asset = LocalAssetStub.image1.copyWith(checksum: 'sha');
+      final mockEntity = MockAssetEntity();
+      final stillFile = File('/path/to/photo.jpg');
+
+      when(() => mockEntity.isLivePhoto).thenReturn(false);
+      when(() => mockStorageRepository.getAssetEntityForAsset(asset)).thenAnswer((_) async => mockEntity);
+      when(() => mockStorageRepository.isAssetAvailableLocally(asset.id)).thenAnswer((_) async => true);
+      when(() => mockStorageRepository.getFileForAsset(asset.id)).thenAnswer((_) async => stillFile);
+      when(() => mockAssetMediaRepository.getOriginalFilename(asset.id)).thenAnswer((_) async => 'photo.jpg');
+      captureFields();
+
+      await sut.uploadSingleAsset(asset, null, callbacks: const UploadCallbacks());
+
+      verify(() => mockAssetService.getLocalAsset(asset.id)).called(1);
+      verify(() => mockAssetService.stackEditedUpload(asset.localId!, 'remote-1', 'sha')).called(1);
+      verifyNoMoreInteractions(mockAssetService);
+    });
+
+    test('stacks the still of a live photo, not its video', () async {
+      final asset = LocalAssetStub.image1.copyWith(checksum: 'sha');
+      final mockEntity = MockAssetEntity();
+      final stillFile = File('/path/to/still.heic');
+      final videoFile = File('/path/to/motion.mov');
+
+      when(() => mockEntity.isLivePhoto).thenReturn(true);
+      when(() => mockStorageRepository.getAssetEntityForAsset(asset)).thenAnswer((_) async => mockEntity);
+      when(() => mockStorageRepository.isAssetAvailableLocally(asset.id)).thenAnswer((_) async => true);
+      when(() => mockStorageRepository.getFileForAsset(asset.id)).thenAnswer((_) async => stillFile);
+      when(() => mockStorageRepository.getMotionFileForAsset(asset)).thenAnswer((_) async => videoFile);
+      when(() => mockAssetMediaRepository.getOriginalFilename(asset.id)).thenAnswer((_) async => 'live.heic');
+      captureFields();
+
+      await sut.uploadSingleAsset(asset, null, callbacks: const UploadCallbacks());
+
+      verify(() => mockAssetService.getLocalAsset(asset.id)).called(1);
+      verify(() => mockAssetService.stackEditedUpload(asset.localId!, 'remote-2', 'sha')).called(1);
+      verifyNoMoreInteractions(mockAssetService);
+    });
+
+    test('does not upload a photo the server already has', () async {
+      final asset = LocalAssetStub.image1.copyWith(checksum: 'sha');
+      final succeeded = <String>[];
+      when(() => mockAssetService.getLocalAsset(asset.id)).thenAnswer((_) async => asset.copyWith(remoteId: 'remote'));
+
+      await sut.uploadSingleAsset(
+        asset,
+        null,
+        callbacks: UploadCallbacks(onSuccess: (_, remoteId) => succeeded.add(remoteId)),
+      );
+
+      expect(succeeded, equals(['remote']));
+      verify(() => mockAssetService.stackEditedUpload(asset.localId!, 'remote', 'sha')).called(1);
+      verifyZeroInteractions(mockStorageRepository);
+      verifyZeroInteractions(mockUploadRepository);
     });
   });
 }

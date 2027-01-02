@@ -10,6 +10,8 @@ import 'package:immich_mobile/presentation/widgets/timeline/timeline.widget.dart
 import 'package:immich_mobile/providers/infrastructure/settings.provider.dart';
 import 'package:immich_mobile/providers/infrastructure/timeline.provider.dart';
 
+import '../../../test_utils/gallery_downloads.dart';
+
 class _EmptyTimeline implements TimelineService {
   @override
   Stream<List<Bucket>> Function() get watchBuckets =>
@@ -26,6 +28,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          emptyDownloads(),
           timelineServiceProvider.overrideWithValue(_EmptyTimeline()),
           appConfigProvider.overrideWithValue(const AppConfig(timeline: TimelineConfig(tilesPerRow: 48))),
         ],
@@ -79,6 +82,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          emptyDownloads(),
           timelineServiceProvider.overrideWithValue(_EmptyTimeline()),
           appConfigProvider.overrideWithValue(const AppConfig(timeline: TimelineConfig(tilesPerRow: 4))),
         ],
@@ -89,7 +93,7 @@ void main() {
             appBar: const SliverToBoxAdapter(child: SizedBox.shrink()),
             topSliverWidget: SliverToBoxAdapter(
               child: Consumer(
-                builder: (_, ref, __) {
+                builder: (_, ref, _) {
                   columns = ref.watch(timelineArgsProvider).columnCount;
                   zooming = ref.watch(timelineStateProvider).isZooming;
                   return const SizedBox(height: 300);

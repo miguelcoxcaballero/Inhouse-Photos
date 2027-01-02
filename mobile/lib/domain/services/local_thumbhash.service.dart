@@ -24,7 +24,7 @@ import 'package:thumbhash/thumbhash.dart' as thumbhash;
 /// single dense panel. The pixels here come straight from the platform decode
 /// and never reach the GPU at all.
 class LocalThumbHashService {
-  final DriftLocalAssetRepository _repository;
+  final LocalAssetRepository _repository;
   final Logger _log = Logger('LocalThumbHashService');
 
   LocalThumbHashService(this._repository);

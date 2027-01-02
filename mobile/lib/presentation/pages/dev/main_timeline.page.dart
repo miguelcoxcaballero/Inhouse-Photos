@@ -1,9 +1,9 @@
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:immich_mobile/presentation/widgets/feature_message/feature_message_dialog.widget.dart';
 import 'package:immich_mobile/presentation/widgets/memory/memory_lane.widget.dart';
 import 'package:immich_mobile/presentation/widgets/timeline/timeline.widget.dart';
-import 'package:immich_mobile/presentation/widgets/feature_message/feature_message_dialog.widget.dart';
 import 'package:immich_mobile/presentation/widgets/timeline/timeline_placeholder.dart';
 import 'package:immich_mobile/providers/feature_message.provider.dart';
 import 'package:immich_mobile/providers/infrastructure/memory.provider.dart';
@@ -42,10 +42,10 @@ class _MainTimelinePageState extends ConsumerState<MainTimelinePage> {
   @override
   Widget build(BuildContext context) {
     final hasMemories = ref.watch(
-      driftMemoryFutureProvider.select((state) => state.value?.any((memory) => memory.assets.isNotEmpty) ?? false),
+      memoryLaneProvider.select((state) => state.value?.any((memory) => memory.assets.isNotEmpty) ?? false),
     );
     return Timeline(
-      topSliverWidget: const SliverToBoxAdapter(child: DriftMemoryLane()),
+      topSliverWidget: const SliverToBoxAdapter(child: MemoryLane()),
       topSliverWidgetHeight: hasMemories ? memoryLaneHeightForWidth(MediaQuery.sizeOf(context).width) : 0,
       appBar: const ImmichSliverAppBar(floating: true, pinned: false, snap: false, toolbarHeight: 72),
       roundTopGridCorners: true,

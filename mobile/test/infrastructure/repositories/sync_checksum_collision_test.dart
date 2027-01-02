@@ -2,18 +2,18 @@ import 'package:drift/drift.dart' as drift;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:immich_mobile/constants/constants.dart';
-import 'package:immich_mobile/domain/models/album/local_album.model.dart';
+import 'package:immich_mobile/data/db/main/database.dart';
+import 'package:immich_mobile/data/db/main/table/local/album.drift.dart';
+import 'package:immich_mobile/data/db/main/table/local/album_asset.drift.dart';
+import 'package:immich_mobile/data/db/main/table/local/asset.drift.dart';
+import 'package:immich_mobile/data/db/main/table/remote/album.drift.dart';
+import 'package:immich_mobile/data/db/main/table/remote/album_asset.drift.dart';
+import 'package:immich_mobile/data/db/main/table/remote/cloud_id.drift.dart';
+import 'package:immich_mobile/data/db/main/table/remote/exif.drift.dart';
 import 'package:immich_mobile/domain/models/album/album.model.dart' show AlbumAssetOrder;
+import 'package:immich_mobile/domain/models/album/local_album.model.dart';
 import 'package:immich_mobile/domain/models/asset/base_asset.model.dart' as domain;
-import 'package:immich_mobile/infrastructure/entities/exif.entity.drift.dart';
-import 'package:immich_mobile/infrastructure/entities/local_album.entity.drift.dart';
-import 'package:immich_mobile/infrastructure/entities/local_album_asset.entity.drift.dart';
-import 'package:immich_mobile/infrastructure/entities/local_asset.entity.drift.dart';
-import 'package:immich_mobile/infrastructure/entities/remote_album.entity.drift.dart';
-import 'package:immich_mobile/infrastructure/entities/remote_album_asset.entity.drift.dart';
-import 'package:immich_mobile/infrastructure/entities/remote_asset_cloud_id.entity.drift.dart';
 import 'package:immich_mobile/infrastructure/repositories/backup.repository.dart';
-import 'package:immich_mobile/infrastructure/repositories/db.repository.dart';
 import 'package:immich_mobile/infrastructure/repositories/local_asset.repository.dart';
 import 'package:immich_mobile/infrastructure/repositories/remote_asset.repository.dart';
 import 'package:immich_mobile/infrastructure/repositories/sync_stream.repository.dart';
@@ -74,7 +74,7 @@ void main() {
   late SyncStreamRepository sync;
   setUp(() async {
     db = Drift(drift.DatabaseConnection(NativeDatabase.memory(), closeStreamsSynchronously: true));
-    sync = SyncStreamRepository(db);
+    sync = SyncStreamRepository.inhouse(db);
     await db.customStatement('PRAGMA foreign_keys = ON');
     await sync.updateUsersV1([
       SyncUserV1(
@@ -219,7 +219,7 @@ void main() {
     await db
         .into(db.localAlbumAssetEntity)
         .insert(LocalAlbumAssetEntityCompanion.insert(albumId: 'camera', assetId: 'source'));
-    final source = (await DriftLocalAssetRepository(db).getById('source'))!;
+    final source = (await LocalAssetRepository(db).getById('source'))!;
     final remote = RemoteAssetRepository(db);
     await remote.registerCompletedUpload(remoteId: 'receipt-id', ownerId: owner, source: source);
     await remote.registerCompletedUpload(remoteId: 'receipt-id', ownerId: owner, source: source);
@@ -228,7 +228,7 @@ void main() {
     expect(rows.singleWhere((r) => r.id == 'receipt-id').checksum, '${kPendingRemoteChecksumPrefix}receipt-id');
     expect((await db.remoteAssetCloudIdEntity.select().get()).single.cloudId, checksum);
     expect((await remote.get('receipt-id'))?.localId, 'source');
-    final backup = DriftBackupRepository(db);
+    final backup = BackupRepository(db);
     expect((await backup.getAllCounts(owner)).remainder, 0);
     expect(await backup.getCandidates(owner), isEmpty);
     await sync.updateAssetsV2([v2(asset('receipt-id', 'compressed-checksum'))]);

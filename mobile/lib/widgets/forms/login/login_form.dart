@@ -11,11 +11,14 @@ import 'package:flutter/services.dart';
 import 'package:flutter_hooks/flutter_hooks.dart' hide Store;
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:immich_mobile/data/store/passkey.dart';
 import 'package:immich_mobile/domain/models/store.model.dart';
 import 'package:immich_mobile/entities/store.entity.dart';
 import 'package:immich_mobile/extensions/build_context_extensions.dart';
 import 'package:immich_mobile/extensions/translate_extensions.dart';
+import 'package:immich_mobile/generated/translations.g.dart';
 import 'package:immich_mobile/infrastructure/repositories/settings.repository.dart';
+import 'package:immich_mobile/models/auth/login_response.model.dart';
 import 'package:immich_mobile/providers/auth.provider.dart';
 import 'package:immich_mobile/providers/background_sync.provider.dart';
 import 'package:immich_mobile/providers/feature_message.provider.dart';
@@ -27,6 +30,7 @@ import 'package:immich_mobile/providers/websocket.provider.dart';
 import 'package:immich_mobile/repositories/permission.repository.dart';
 import 'package:immich_mobile/routing/router.dart';
 import 'package:immich_mobile/services/pairing.service.dart';
+import 'package:immich_mobile/utils/error_handler.dart';
 import 'package:immich_mobile/utils/provider_utils.dart';
 import 'package:immich_mobile/utils/semver.dart';
 import 'package:immich_mobile/utils/url_helper.dart';
@@ -71,6 +75,7 @@ class LoginForm extends HookConsumerWidget {
     final passwordFocusNode = useFocusNode();
     final isOauthEnable = useState<bool>(false);
     final isPasswordLoginEnable = useState<bool>(false);
+    final isPasskeyEnable = useState<bool>(false);
     final oAuthButtonLabel = useState<String>('OAuth');
     final serverInfo = ref.watch(serverInfoProvider);
     final warningMessage = useState<String?>(null);
@@ -85,16 +90,27 @@ class LoginForm extends HookConsumerWidget {
       }
     });
 
-    checkVersionMismatch() async {
+    Future<void> checkVersionMismatch() async {
       try {
         final packageInfo = await PackageInfo.fromPlatform();
+        if (!context.mounted) {
+          return;
+        }
         final appSemVer = SemVer.fromString(packageInfo.version);
         final serverSemVer = serverInfo.serverVersion;
         warningMessage.value = getVersionCompatibilityMessage(serverVersion: serverSemVer, appVersion: appSemVer);
       } catch (error) {
+        if (!context.mounted) {
+          return;
+        }
         warningMessage.value = 'Error checking version compatibility';
       }
     }
+
+    useEffect(() {
+      unawaited(checkVersionMismatch());
+      return null;
+    }, [serverInfo.serverVersion]);
 
     /// Fetch the server login credential and enables oAuth login if necessary
     /// Returns true if successful, false otherwise
@@ -105,24 +121,40 @@ class LoginForm extends HookConsumerWidget {
       // Guard empty URL
       if (serverUrl.isEmpty) {
         ImmichToast.show(context: context, msg: "login_form_server_empty".tr(), toastType: ToastType.error);
+        return;
       }
 
       try {
         final endpoint = await ref.read(authProvider.notifier).validateServerUrl(serverUrl);
 
+        if (!context.mounted) {
+          return;
+        }
         // Fetch and load server config and features
         await ref.read(serverInfoProvider.notifier).getServerInfo();
 
+        if (!context.mounted) {
+          return;
+        }
         final serverInfo = ref.read(serverInfoProvider);
+        final passkeyEnabled = await ref.read(PasskeyStore.instance.enabled().future);
+        if (!context.mounted) {
+          return;
+        }
+
         final features = serverInfo.serverFeatures;
         final config = serverInfo.serverConfig;
 
         isOauthEnable.value = features.oauthEnabled;
         isPasswordLoginEnable.value = features.passwordLogin;
+        isPasskeyEnable.value = passkeyEnabled;
         oAuthButtonLabel.value = config.oauthButtonText.isNotEmpty ? config.oauthButtonText : 'OAuth';
 
         serverEndpoint.value = endpoint;
       } on ApiException catch (e) {
+        if (!context.mounted) {
+          return;
+        }
         ImmichToast.show(
           context: context,
           msg: e.message ?? 'login_form_api_exception'.tr(),
@@ -132,6 +164,9 @@ class LoginForm extends HookConsumerWidget {
         isOauthEnable.value = false;
         isPasswordLoginEnable.value = true;
       } on HandshakeException {
+        if (!context.mounted) {
+          return;
+        }
         ImmichToast.show(
           context: context,
           msg: 'login_form_handshake_exception'.tr(),
@@ -141,6 +176,9 @@ class LoginForm extends HookConsumerWidget {
         isOauthEnable.value = false;
         isPasswordLoginEnable.value = true;
       } catch (e) {
+        if (!context.mounted) {
+          return;
+        }
         ImmichToast.show(
           context: context,
           msg: 'login_form_server_error'.tr(),
@@ -174,8 +212,11 @@ class LoginForm extends HookConsumerWidget {
       }
     }
 
-    getManageMediaPermission() async {
+    Future<void> getManageMediaPermission() async {
       final hasPermission = await ref.read(permissionRepositoryProvider).hasManageMediaPermission();
+      if (!context.mounted) {
+        return;
+      }
       if (!hasPermission) {
         await showDialog(
           context: context,
@@ -223,7 +264,32 @@ class LoginForm extends HookConsumerWidget {
 
     bool isSyncRemoteDeletionsMode() => Platform.isAndroid && Store.get(StoreKey.manageLocalMediaAndroid, false);
 
-    login() async {
+    Future<void> finishLogin() async {
+      await ref.read(galleryPermissionNotifier.notifier).requestGalleryPermission();
+      if (isSyncRemoteDeletionsMode()) {
+        await getManageMediaPermission();
+      }
+      unawaited(handleSyncFlow());
+      if (!context.mounted) {
+        return;
+      }
+
+      ref.read(websocketProvider.notifier).connect();
+      unawaited(ref.read(featureMessageServiceProvider).markSeen());
+      unawaited(context.router.replaceAll([const TabShellRoute()]));
+    }
+
+    Future<void> onLogin(LoginResponse result) async {
+      if (result.shouldChangePassword && !result.isAdmin && isPasswordLoginEnable.value) {
+        unawaited(context.pushRoute(const ChangePasswordRoute()));
+        passwordController.clear();
+        return;
+      }
+
+      await finishLogin();
+    }
+
+    Future<void> login() async {
       TextInput.finishAutofillContext();
 
       // Invalidate all api repository provider instance to take into account new access token
@@ -232,12 +298,21 @@ class LoginForm extends HookConsumerWidget {
       try {
         final result = await ref.read(authProvider.notifier).login(emailController.text, passwordController.text);
 
+        if (!context.mounted) {
+          return;
+        }
         if (result.shouldChangePassword && !result.isAdmin) {
           unawaited(context.pushRoute(const ChangePasswordRoute()));
         } else {
           await ref.read(galleryPermissionNotifier.notifier).requestGalleryPermission();
+          if (!context.mounted) {
+            return;
+          }
           if (isSyncRemoteDeletionsMode()) {
             await getManageMediaPermission();
+          }
+          if (!context.mounted) {
+            return;
           }
           unawaited(handleSyncFlow());
           ref.read(websocketProvider.notifier).connect();
@@ -246,6 +321,9 @@ class LoginForm extends HookConsumerWidget {
           return;
         }
       } catch (error) {
+        if (!context.mounted) {
+          return;
+        }
         ImmichToast.show(
           context: context,
           msg: "login_form_failed_login".tr(),
@@ -259,24 +337,34 @@ class LoginForm extends HookConsumerWidget {
       // Establish the public server endpoint before installing the freshly
       // redeemed token in the same auth state used by password/OAuth sign-in.
       await ref.read(authProvider.notifier).validateServerUrl(origin.toString());
+      if (!context.mounted) {
+        return;
+      }
       invalidateAllApiRepositoryProviders(ref);
       late bool isSuccess;
+      final auth = ref.read(authProvider.notifier);
       try {
-        isSuccess = await ref.read(authProvider.notifier).saveAuthInfo(accessToken: accessToken);
+        isSuccess = await auth.saveAuthInfo(accessToken: accessToken);
       } catch (_) {
-        await ref.read(authProvider.notifier).logout();
+        await auth.logout();
         rethrow;
       }
       if (!isSuccess) {
-        await ref.read(authProvider.notifier).logout();
+        await auth.logout();
         throw StateError('Pairing sign-in could not load the account.');
       }
       if (!context.mounted) {
         return;
       }
       await ref.read(galleryPermissionNotifier.notifier).requestGalleryPermission();
+      if (!context.mounted) {
+        return;
+      }
       if (isSyncRemoteDeletionsMode()) {
         await getManageMediaPermission();
+      }
+      if (!context.mounted) {
+        return;
       }
       unawaited(handleSyncFlow());
       ref.read(websocketProvider.notifier).connect();
@@ -303,13 +391,13 @@ class LoginForm extends HookConsumerWidget {
     }
 
     Future<String> generatePKCECodeChallenge(String codeVerifier) async {
-      var bytes = utf8.encode(codeVerifier);
-      var digest = sha256.convert(bytes);
+      final bytes = utf8.encode(codeVerifier);
+      final digest = sha256.convert(bytes);
       return base64Url.encode(digest.bytes).replaceAll('=', '');
     }
 
-    oAuthLogin() async {
-      var oAuthService = ref.watch(oAuthServiceProvider);
+    Future<void> oAuthLogin() async {
+      final oAuthService = ref.watch(oAuthServiceProvider);
       String? oAuthServerUrl;
 
       final state = generateRandomString(32);
@@ -317,6 +405,9 @@ class LoginForm extends HookConsumerWidget {
       final codeVerifier = randomCodeVerifier();
       final codeChallenge = await generatePKCECodeChallenge(codeVerifier);
 
+      if (!context.mounted) {
+        return;
+      }
       try {
         oAuthServerUrl = await oAuthService.getOAuthServerUrl(
           normalizeServerUrl(serverEndpointController.text),
@@ -324,11 +415,17 @@ class LoginForm extends HookConsumerWidget {
           codeChallenge,
         );
 
+        if (!context.mounted) {
+          return;
+        }
         // Invalidate all api repository provider instance to take into account new access token
         invalidateAllApiRepositoryProviders(ref);
       } catch (error, stack) {
         log.severe('Error getting OAuth server Url: $error', stack);
 
+        if (!context.mounted) {
+          return;
+        }
         ImmichToast.show(
           context: context,
           msg: "login_form_failed_get_oauth_server_config".tr(),
@@ -342,20 +439,32 @@ class LoginForm extends HookConsumerWidget {
         try {
           final loginResponseDto = await oAuthService.oAuthLogin(oAuthServerUrl, state, codeVerifier);
 
-          if (loginResponseDto == null) {
+          if (loginResponseDto == null || !context.mounted) {
             return;
           }
 
-          log.info("Finished OAuth login with response: ${loginResponseDto.userEmail}");
+          if (!context.mounted) {
+            return;
+          }
+          log.info("Finished OAuth login");
 
           final isSuccess = await ref
               .watch(authProvider.notifier)
               .saveAuthInfo(accessToken: loginResponseDto.accessToken);
 
+          if (!context.mounted) {
+            return;
+          }
           if (isSuccess) {
             await ref.read(galleryPermissionNotifier.notifier).requestGalleryPermission();
+            if (!context.mounted) {
+              return;
+            }
             if (isSyncRemoteDeletionsMode()) {
               await getManageMediaPermission();
+            }
+            if (!context.mounted) {
+              return;
             }
             unawaited(handleSyncFlow());
             unawaited(ref.read(featureMessageServiceProvider).markSeen());
@@ -365,14 +474,20 @@ class LoginForm extends HookConsumerWidget {
         } catch (error, stack) {
           log.severe('Error logging in with OAuth: $error', stack);
 
+          if (!context.mounted) {
+            return;
+          }
           ImmichToast.show(
             context: context,
             msg: error.toString(),
             toastType: ToastType.error,
             gravity: ToastGravity.TOP,
           );
-        } finally {}
+        }
       } else {
+        if (!context.mounted) {
+          return;
+        }
         ImmichToast.show(
           context: context,
           msg: "login_form_failed_get_oauth_server_disable".tr(),
@@ -383,9 +498,31 @@ class LoginForm extends HookConsumerWidget {
       }
     }
 
-    buildVersionCompatWarning() {
-      checkVersionMismatch();
+    Future<void> passkeyLogin() async {
+      invalidateAllApiRepositoryProviders(ref);
 
+      try {
+        final result = await ref.read(authProvider.notifier).passkeyLogin();
+        if (result != null && context.mounted) {
+          await onLogin(result);
+        }
+      } catch (error, stack) {
+        log.severe('Error logging in with passkey', error, stack);
+
+        if (!context.mounted) {
+          return;
+        }
+
+        ImmichToast.show(
+          context: context,
+          msg: serverErrorMessage(error) ?? context.t.errors.something_went_wrong,
+          toastType: ToastType.error,
+          gravity: ToastGravity.TOP,
+        );
+      }
+    }
+
+    SingleChildRenderObjectWidget buildVersionCompatWarning() {
       if (warningMessage.value == null) {
         return const SizedBox.shrink();
       }
@@ -505,8 +642,20 @@ class LoginForm extends HookConsumerWidget {
                           )
                         : const SizedBox.shrink(),
                   ),
-                if (!isOauthEnable.value && !isPasswordLoginEnable.value)
-                  Center(child: const Text('login_disabled').tr()),
+                if (isPasskeyEnable.value)
+                  ImmichForm(
+                    onSubmit: passkeyLogin,
+                    submitText: context.t.login_with_passkey,
+                    submitIcon: Icons.key_outlined,
+                    builder: (context, _) => isPasswordLoginEnable.value || isOauthEnable.value
+                        ? Padding(
+                            padding: const EdgeInsets.only(left: 18.0, right: 18.0, top: 12.0),
+                            child: Divider(color: context.colorScheme.onSurface, height: 5),
+                          )
+                        : const SizedBox.shrink(),
+                  ),
+                if (!isOauthEnable.value && !isPasswordLoginEnable.value && !isPasskeyEnable.value)
+                  Center(child: Text(context.t.login_disabled)),
                 ImmichTextButton(
                   labelText: 'back'.t(context: context),
                   icon: Icons.arrow_back,
@@ -532,7 +681,7 @@ class LoginForm extends HookConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const ExcludeSemantics(child: ImmichLogo(size: 82, heroTag: 'logo')),
+                    const ExcludeSemantics(child: ImmichLogo(size: 82)),
                     const SizedBox(height: 10),
                     const FittedBox(fit: BoxFit.scaleDown, child: ImmichTitleText(fontSize: 32)),
                     const SizedBox(height: 24),

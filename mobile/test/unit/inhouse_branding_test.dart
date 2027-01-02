@@ -3,8 +3,8 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:immich_mobile/widgets/common/immich_title_text.dart';
 import 'package:immich_mobile/generated/codegen_loader.g.dart';
+import 'package:immich_mobile/widgets/common/immich_title_text.dart';
 
 void main() {
   test('light and dark runtime SVG logos use the app icon palette only', () {
@@ -85,7 +85,7 @@ void main() {
   });
 
   test('upload details expose separate compression and upload progress', () {
-    final details = File('lib/pages/backup/drift_upload_detail.page.dart').readAsStringSync();
+    final details = File('lib/pages/backup/upload_detail.page.dart').readAsStringSync();
     final processor = File(
       'android/app/src/main/kotlin/app/alextran/immich/BackupMediaProcessorPlugin.kt',
     ).readAsStringSync();
@@ -99,14 +99,14 @@ void main() {
   });
 
   test('empty upload slots keep the same height as active slots', () {
-    final details = File('lib/pages/backup/drift_upload_detail.page.dart').readAsStringSync();
+    final details = File('lib/pages/backup/upload_detail.page.dart').readAsStringSync();
 
     expect(details, contains('static const double _uploadCardContentHeight'));
     expect(RegExp('_uploadCardContentHeight').allMatches(details).length, greaterThanOrEqualTo(3));
   });
 
   test('backup quality savings uses a flat settings layout', () {
-    final settings = File('lib/widgets/settings/backup_settings/drift_backup_settings.dart').readAsStringSync();
+    final settings = File('lib/widgets/settings/backup_settings/backup_settings.dart').readAsStringSync();
     final summary = settings.substring(
       settings.indexOf('class _SavingsSummary'),
       settings.indexOf('class _BackupStorageEstimate'),

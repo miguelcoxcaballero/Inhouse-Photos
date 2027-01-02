@@ -3,22 +3,21 @@
 </script>
 
 <script lang="ts">
-  import { useActions, type ActionArray } from '$lib/actions/use-actions';
-  import NavigationBar from '$lib/components/shared-components/navigation-bar/NavigationBar.svelte';
-  import MobileGlassNavigation from '$lib/components/shared-components/navigation-bar/MobileGlassNavigation.svelte';
-  import UserSidebar from '$lib/components/shared-components/side-bar/UserSidebar.svelte';
-  import type { HeaderButtonActionItem } from '$lib/types';
-  import { openFileUploadDialog } from '$lib/utils/file-uploader';
+  import MobileGlassNavigation from '#lib/components/shared-components/navigation-bar/MobileGlassNavigation.svelte';
+  import NavigationBar from '#lib/components/shared-components/navigation-bar/NavigationBar.svelte';
+  import UserSidebar from '#lib/components/shared-components/side-bar/UserSidebar.svelte';
+  import type { HeaderButtonActionItem } from '#lib/types.ts';
+  import { openFileUploadDialog } from '#lib/utils/file-uploader.ts';
   import { Button, ContextMenuButton, HStack, isMenuItemType, type MenuItemType } from '@immich/ui';
   import type { Snippet } from 'svelte';
   import { t } from 'svelte-i18n';
 
   interface Props {
     hideNavbar?: boolean;
+    showMobileNavigation?: boolean;
     title?: string | undefined;
     description?: string | undefined;
     scrollbar?: boolean;
-    use?: ActionArray;
     actions?: Array<HeaderButtonActionItem | MenuItemType>;
     sidebar?: Snippet;
     buttons?: Snippet;
@@ -27,14 +26,15 @@
 
   let {
     hideNavbar = false,
+    showMobileNavigation = true,
     title = undefined,
     description = undefined,
     scrollbar = true,
-    use = [],
     actions = [],
     sidebar,
     buttons,
     children,
+    ...rest
   }: Props = $props();
 
   const enabledActions = $derived(
@@ -66,10 +66,7 @@
   {/if}
 
   <main class="library-surface relative col-start-2 min-w-0">
-    <div
-      class="inhouse-page-scroll {scrollbarClass} absolute {hasTitleClass} w-full overflow-y-auto p-2"
-      use:useActions={use}
-    >
+    <div class="inhouse-page-scroll {scrollbarClass} absolute {hasTitleClass} w-full overflow-y-auto p-2" {...rest}>
       {@render children?.()}
     </div>
 
@@ -97,7 +94,7 @@
                   size="small"
                   color={action.color ?? 'secondary'}
                   leadingIcon={action.icon}
-                  onclick={() => action.onAction(action)}
+                  onclick={(event: MouseEvent) => action.onAction({ event, action })}
                   title={action.data?.title}
                 >
                   {action.title}
@@ -113,7 +110,7 @@
   </main>
 </div>
 
-{#if !hideNavbar}
+{#if !hideNavbar && showMobileNavigation}
   <MobileGlassNavigation />
 {/if}
 
