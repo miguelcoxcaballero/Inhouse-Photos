@@ -31,7 +31,22 @@ Se trabaja con un índice de Git temporal. Los comandos no cambian de rama ni re
 
 La entrega conserva en el repositorio principal los flujos de CI, la documentación raíz y los catálogos de actualización. Los APK y ZIP firmados son resultados de publicación. La compilación admite el número de versión de `mobile/pubspec.yaml` y los campos de descarga que se pueden regenerar exactamente con los manifiestos vigentes. Un cambio de plantilla, de host, de código, de recurso o de dependencia sí requiere revisar el complemento.
 
-## Actualizar solo un componente
+## Preparar una rama local
+
+Desde una copia limpia de `main`, elige **un** componente. Este ejemplo actualiza Immich y conserva la versión de Inhouse.
+
+```sh
+python3 -m inhouse.review Immich 3.3.6 --branch
+git switch actualizar/immich-3.3.6
+```
+
+Para cambiar solo el complemento desde una versión anterior, usa `python3 -m inhouse.review Inhouse 1.2.0 --branch`. La herramienta indica qué rama abrir. Si tu copia no reconoce `--branch`, usa las instrucciones de actualización manual de abajo.
+
+El primer comando verifica la combinación y crea una rama local. Tu carpeta y tu rama de trabajo siguen igual hasta ejecutar `git switch`. Si hay conflictos, muestra los archivos afectados y deja la rama sin crear. Puedes repetir el comando. Nunca reemplaza una rama existente ni publica cambios.
+
+En la rama nueva, ejecuta `python3 inhouse/photos.py verify`. Revisa las diferencias, genera el código y comprueba la aplicación antes de distribuirla. Los instaladores, catálogos y bases de datos del PC permanecen intactos.
+
+## Actualizar solo un componente de forma manual
 
 Si mantienes una revisión anterior a 1.2.0, actualiza primero la herramienta de composición. Desde una rama limpia, copia `photos.py`, `prepare-mobile.sh` y `prepare-mobile-3.2.4.sh` del ZIP nuevo a `inhouse/`. Revisa y confirma el cambio. La herramienta conserva los enlaces de descarga del proyecto y reconoce las bases revisadas de Immich.
 

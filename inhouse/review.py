@@ -6,8 +6,8 @@ import tempfile
 from pathlib import Path
 
 from inhouse.photos import (
-    Git, INHOUSE, Problem, TAG, UPSTREAM, check_workspace, checked_version, checkout_plugin,
-    compare, destination, encode, oid, propose, write,
+    Git, INHOUSE, Problem, TAG, UPSTREAM, application, check_workspace, checked_version,
+    checkout_plugin, compare, destination, digest, encode, oid, propose, write,
 )
 
 CHOICES = {"Immich": "core", "Inhouse": "plugin"}
@@ -75,6 +75,66 @@ def review(repo, component, requested, output):
     return report
 
 
+def verified_commit(repo, source, directory, wanted, count, message):
+    """Check a freshly generated plan in a private index before making it available."""
+    patch = (directory / "upgrade.patch").read_bytes()
+    receipt = json.loads((directory / "upgrade.json").read_bytes())
+    if (receipt["patchSha256"] != digest(patch) or receipt["components"] != wanted
+            or receipt["from"] != source or count != len(receipt["paths"])):
+        raise Problem("La propuesta no coincide con los componentes elegidos.")
+    with repo.index(source) as env:
+        repo.run("apply", "--cached", "--whitespace=nowarn", "-", data=patch, env=env)
+        result = repo.text("write-tree", env=env)
+        if result != receipt["to"]:
+            raise Problem("El árbol resultante no coincide con la propuesta.")
+    paths = repo.run("diff", "--no-renames", "--name-only", "-z", source, result).stdout
+    changed = sorted(name.decode() for name in paths.split(b"\0") if name)
+    if changed != receipt["paths"] or any(
+        name != "inhouse/versions.json" and not application(name) for name in changed
+    ):
+        raise Problem("La propuesta cambia archivos ajenos a la actualización.")
+    commit = repo.text("commit-tree", result, "-p", source, "-m", message)
+    if json.loads(repo.run("show", commit + ":inhouse/versions.json").stdout) != wanted:
+        raise Problem("El archivo de versiones cambió al aplicar la propuesta.")
+    checked = compare(repo, oid(wanted["tree"]), commit)
+    return commit, checked
+
+
+def prepare_branch(repo, component, requested):
+    """Create one local branch without checking it out or moving any existing ref."""
+    with tempfile.TemporaryDirectory(prefix="inhouse-update-") as temp:
+        output = Path(temp) / "revision"
+        report = review(repo, component, requested, output)
+        if report["status"] != "proposed":
+            return report
+        source = report["from"]
+        version = report[report["component"]]["version"]
+        branch = f"actualizar/{component.lower()}-{version}"
+        directory = output / "propuesta"
+        proposal = json.loads((directory / "upgrade.json").read_bytes())
+        wanted = {"format": 1, "core": report["core"], "plugin": report["plugin"],
+                  "tree": oid(proposal["components"]["tree"])}
+        commit, _ = verified_commit(repo, source, directory, wanted, report["changed"],
+                                    f"Update {component} to {version}")
+        # A concurrent checkout or a second call must not displace any branch.
+        if repo.commit("HEAD") != source:
+            raise Problem("La revisión de partida ha cambiado. Vuelve a intentarlo.")
+        check_workspace(repo)
+        if repo.run("diff", "--quiet", source, "--", "inhouse/versions.json", allowed=(0, 1)).returncode:
+            raise Problem("Guarda primero tus cambios en inhouse/versions.json.")
+        ref = "refs/heads/" + branch
+        if repo.run("show-ref", "--verify", "--quiet", ref, allowed=(0, 1)).returncode == 0:
+            previous = repo.commit(ref)
+            if (repo.text("show", "-s", "--format=%P", previous) != source
+                    or repo.text("rev-parse", previous + "^{tree}") != proposal["to"]):
+                raise Problem(f"Ya existe una rama distinta llamada {branch}. Se ha conservado.")
+            commit = previous
+        else:
+            repo.run("update-ref", "--no-deref", "--create-reflog", ref, commit, "0" * 40)
+        report.update(branch=branch, commit=commit)
+        return report
+
+
 def summary(report):
     message = (f"### Immich {report['core']['version']} · Inhouse {report['plugin']['version']}\n\n")
     if "mergeBase" in report:
@@ -84,6 +144,9 @@ def summary(report):
     def count(n):
         return "1 archivo" if n == 1 else f"{n} archivos"
 
+    if "branch" in report:
+        return message + (f"Rama local preparada con {count(report['changed'])}. Tu carpeta sigue igual.\n\n"
+                          f"Para abrirla, ejecuta `git switch {report['branch']}`.")
     if report["status"] == "conflicts":
         return message + (f"Hay que revisar **{count(len(report['conflicts']))}** antes de actualizar. "
                           "Consulta `revision.json`. Se ha omitido el parche.")
@@ -95,12 +158,23 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("component", choices=CHOICES)
     parser.add_argument("version")
-    parser.add_argument("output", type=Path)
+    parser.add_argument("output", type=Path, nargs="?", help="Carpeta nueva para la propuesta")
+    parser.add_argument("--branch", action="store_true", help="Prepara una rama local en lugar de guardar un parche")
     parser.add_argument("--offline", action="store_true")
     args = parser.parse_args()
+    if args.branch == (args.output is not None):
+        parser.error("Indica una carpeta de salida o usa --branch.")
     try:
         repo = Git(Path(__file__).resolve().parents[1], args.offline)
-        report = review(repo, args.component, args.version, args.output)
+        if args.branch:
+            report = prepare_branch(repo, args.component, args.version)
+            if report["conflicts"]:
+                print(f"No se creó la rama. Revisa {len(report['conflicts'])} archivos.", file=sys.stderr)
+                for path in report["conflicts"]:
+                    print(path, file=sys.stderr)
+                return 2
+        else:
+            report = review(repo, args.component, args.version, args.output)
         print(summary(report))
         return 2 if report["conflicts"] else 0
     except (Problem, KeyError, ValueError, TypeError, OSError) as exc:

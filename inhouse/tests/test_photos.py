@@ -8,7 +8,7 @@ import unittest
 from unittest.mock import patch
 from pathlib import Path
 
-from inhouse.review import review, summary
+from inhouse.review import prepare_branch, review, summary
 from inhouse.photos import (
     Git, MISSING, Package, Problem, check_workspace, checkout_plugin, cli, compare, delivery,
     destination, digest, export, ios_version_merge, mobile_version_merge, propose, safe, stamp_only, translation_value, write,
@@ -294,6 +294,67 @@ class Composer(unittest.TestCase):
         self.assertEqual(old, self.repo.commit("HEAD"))
         self.assertEqual(self.repo.text("status", "--porcelain"), "")
 
+    def prepare_core(self):
+        lock = self.preview_host()
+        original = self.repo.commit("HEAD")
+        new = self.incoming({"server/extra": b"next\n", "updates/B.json": b"must stay outside\n"})
+        self.repo.run("tag", "v3.2.0", new)
+        self.repo.run("switch", "-q", "main")
+        return original, new, lock
+
+    def test_prepare_branch_is_local_and_repeatable(self):
+        original, upstream, lock = self.prepare_core()
+        index = self.repo.text("write-tree")
+        first = prepare_branch(self.repo, "Immich", "v3.2.0")
+        second = prepare_branch(self.repo, "Immich", "3.2.0")
+        self.assertEqual(first["branch"], "actualizar/immich-3.2.0")
+        self.assertIn("git switch actualizar/immich-3.2.0", summary(first))
+        self.assertEqual(first["commit"], second["commit"])
+        self.assertEqual(self.repo.commit(first["branch"]), first["commit"])
+        self.assertEqual(self.repo.commit(first["branch"] + "^"), original)
+        result = json.loads(self.repo.run("show", first["branch"] + ":inhouse/versions.json").stdout)
+        self.assertEqual(result["plugin"], lock["plugin"])
+        self.assertEqual(result["core"]["commit"], upstream)
+        self.assertEqual(self.repo.text("diff", "--name-only", original, first["commit"]).splitlines(),
+                         ["inhouse/versions.json", "server/extra"])
+        self.assertEqual(self.repo.commit("HEAD"), original)
+        self.assertEqual(self.repo.text("branch", "--show-current"), "main")
+        self.assertEqual(self.repo.text("status", "--porcelain"), "")
+        self.assertEqual(self.repo.text("write-tree"), index)
+
+    def test_preparing_a_branch_never_moves_an_existing_branch_or_uses_an_uncommitted_pin(self):
+        original, _, _ = self.prepare_core()
+        self.repo.run("branch", "actualizar/immich-3.2.0", original)
+        with self.assertRaisesRegex(Problem, "rama distinta"):
+            prepare_branch(self.repo, "Immich", "3.2.0")
+        self.assertEqual(self.repo.commit("actualizar/immich-3.2.0"), original)
+        write(self.root / "inhouse/versions.json", b"work in progress\n")
+        with self.assertRaisesRegex(Problem, "versions.json"):
+            prepare_branch(self.repo, "Immich", "3.2.0")
+        self.assertEqual((self.root / "inhouse/versions.json").read_bytes(), b"work in progress\n")
+        self.assertEqual(self.repo.commit("HEAD"), original)
+
+    def test_preparing_conflicting_or_installed_versions_does_not_create_branches(self):
+        self.preview_host()
+        new = self.incoming({"mobile/ui.dart": b"Different upstream change\n"})
+        self.repo.run("tag", "v3.2.1", new)
+        self.repo.run("switch", "-q", "main")
+        refs = self.repo.text("show-ref", "--heads")
+        self.assertEqual(prepare_branch(self.repo, "Immich", "3.2.1")["status"], "conflicts")
+        self.assertEqual(prepare_branch(self.repo, "Inhouse", "1.0.0")["status"], "current")
+        self.assertEqual(self.repo.text("show-ref", "--heads"), refs)
+
+    def test_changes_to_the_rehearsed_patch_prevent_branch_creation(self):
+        self.prepare_core()
+        def damage(repo, component, requested, output):
+            report = review(repo, component, requested, output)
+            write(output / "propuesta/upgrade.patch", b"truncated")
+            return report
+        refs = self.repo.text("show-ref", "--heads")
+        with patch("inhouse.review.review", side_effect=damage), self.assertRaisesRegex(Problem, "propuesta"):
+            prepare_branch(self.repo, "Immich", "3.2.0")
+        self.assertEqual(self.repo.text("show-ref", "--heads"), refs)
+
     def test_review_only_advances_one_core_and_keeps_delivery_and_index(self):
         lock = self.preview_host()
         original = self.repo.commit("HEAD")
@@ -331,6 +392,11 @@ class Composer(unittest.TestCase):
         self.assertIn("upgrade.patch", summary(report))
         self.assertEqual(self.repo.commit("HEAD"), original)
         self.assertEqual((self.root / "desktop/Window.cs").read_bytes(), b"new\n")
+        branch = prepare_branch(self.repo, "Inhouse", "1.0.10")
+        self.assertEqual(branch["branch"], "actualizar/inhouse-1.0.10")
+        self.assertEqual(branch["core"], lock["core"])
+        self.assertEqual(self.repo.text("show", branch["commit"] + ":desktop/Window.cs"), "newer extension")
+        self.assertEqual(self.repo.commit("HEAD"), original)
         self.repo.run("tag", "inhouse-plugin-v1.0.11", code.commit("HEAD"))
         with self.assertRaisesRegex(Problem, "etiqueta"):
             review(self.repo, "Inhouse", "1.0.11", self.home / "bad")
