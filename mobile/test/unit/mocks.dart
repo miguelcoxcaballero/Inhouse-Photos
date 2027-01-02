@@ -281,6 +281,7 @@ extension type const RemoteAssetRepositoryStub(MockRemoteAssetRepository repo)
         isFavorite: any(named: 'isFavorite'),
         visibility: any(named: 'visibility'),
         createdAt: any(named: 'createdAt'),
+        timeZone: any(named: 'timeZone'),
       );
 }
 

@@ -44,10 +44,24 @@ class SearchPage extends HookConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final serverFeatures = ref.watch(serverInfoProvider.select((v) => v.serverFeatures));
-    final textSearchType = useState<TextSearchType>(
-      serverFeatures.smartSearch ? TextSearchType.context : TextSearchType.filename,
-    );
-    final searchHintText = useState<String>('search_your_photos'.t(context: context));
+    // The PC can report its features after this page opens. Follow those
+    // defaults until the user picks a search mode in the menu.
+    final selectedType = useState<TextSearchType?>(null);
+    final textSearchType =
+        selectedType.value ?? (serverFeatures.smartSearch ? TextSearchType.context : TextSearchType.filename);
+    final modeIcon = switch (textSearchType) {
+      TextSearchType.context => Icons.image_search_rounded,
+      TextSearchType.filename => Icons.abc_rounded,
+      TextSearchType.description => Icons.text_snippet_outlined,
+      TextSearchType.ocr => Icons.document_scanner_outlined,
+    };
+    final searchHintText = switch (selectedType.value) {
+      null => 'search_your_photos',
+      TextSearchType.context => 'sunrise_on_the_beach',
+      TextSearchType.filename => 'file_name_or_extension',
+      TextSearchType.description => 'search_by_description_example',
+      TextSearchType.ocr => 'search_by_ocr_example',
+    };
     final textSearchController = useTextEditingController();
     useListenable(textSearchController);
     final showFilters = useState(false);
@@ -502,7 +516,7 @@ class SearchPage extends HookConsumerWidget {
         recentQueries.value = [query, ...recentQueries.value.where((previous) => previous != query)].take(5).toList();
       }
       ref.read(searchInputFocusProvider).unfocus();
-      search(switch (textSearchType.value) {
+      search(switch (textSearchType) {
         TextSearchType.context => filter.value.copyWith(filename: '', context: query, description: '', ocr: ''),
         TextSearchType.filename => filter.value.copyWith(filename: query, context: '', description: '', ocr: ''),
         TextSearchType.description => filter.value.copyWith(filename: '', context: '', description: query, ocr: ''),
@@ -514,6 +528,8 @@ class SearchPage extends HookConsumerWidget {
       resizeToAvoidBottomInset: true,
       appBar: AppBar(
         leading: const BackButton(),
+        title: Text('search'.t(context: context), maxLines: 1, overflow: TextOverflow.ellipsis),
+        centerTitle: false,
         scrolledUnderElevation: 0,
         actions: [
           IconButton(
@@ -555,15 +571,14 @@ class SearchPage extends HookConsumerWidget {
                         'search_by_context'.t(context: context),
                         style: context.textTheme.bodyLarge?.copyWith(
                           fontWeight: FontWeight.w500,
-                          color: textSearchType.value == TextSearchType.context ? context.colorScheme.primary : null,
+                          color: textSearchType == TextSearchType.context ? context.colorScheme.primary : null,
                         ),
                       ),
                       selectedColor: context.colorScheme.primary,
-                      selected: textSearchType.value == TextSearchType.context,
+                      selected: textSearchType == TextSearchType.context,
                     ),
                     onPressed: () {
-                      textSearchType.value = TextSearchType.context;
-                      searchHintText.value = 'sunrise_on_the_beach'.t(context: context);
+                      selectedType.value = TextSearchType.context;
                     },
                   ),
                 ),
@@ -574,15 +589,14 @@ class SearchPage extends HookConsumerWidget {
                       'search_filter_filename'.t(context: context),
                       style: context.textTheme.bodyLarge?.copyWith(
                         fontWeight: FontWeight.w500,
-                        color: textSearchType.value == TextSearchType.filename ? context.colorScheme.primary : null,
+                        color: textSearchType == TextSearchType.filename ? context.colorScheme.primary : null,
                       ),
                     ),
                     selectedColor: context.colorScheme.primary,
-                    selected: textSearchType.value == TextSearchType.filename,
+                    selected: textSearchType == TextSearchType.filename,
                   ),
                   onPressed: () {
-                    textSearchType.value = TextSearchType.filename;
-                    searchHintText.value = 'file_name_or_extension'.t(context: context);
+                    selectedType.value = TextSearchType.filename;
                   },
                 ),
                 MenuItemButton(
@@ -592,15 +606,14 @@ class SearchPage extends HookConsumerWidget {
                       'search_by_description'.t(context: context),
                       style: context.textTheme.bodyLarge?.copyWith(
                         fontWeight: FontWeight.w500,
-                        color: textSearchType.value == TextSearchType.description ? context.colorScheme.primary : null,
+                        color: textSearchType == TextSearchType.description ? context.colorScheme.primary : null,
                       ),
                     ),
                     selectedColor: context.colorScheme.primary,
-                    selected: textSearchType.value == TextSearchType.description,
+                    selected: textSearchType == TextSearchType.description,
                   ),
                   onPressed: () {
-                    textSearchType.value = TextSearchType.description;
-                    searchHintText.value = 'search_by_description_example'.t(context: context);
+                    selectedType.value = TextSearchType.description;
                   },
                 ),
                 FeatureCheck(
@@ -612,15 +625,14 @@ class SearchPage extends HookConsumerWidget {
                         'search_by_ocr'.t(context: context),
                         style: context.textTheme.bodyLarge?.copyWith(
                           fontWeight: FontWeight.w500,
-                          color: textSearchType.value == TextSearchType.ocr ? context.colorScheme.primary : null,
+                          color: textSearchType == TextSearchType.ocr ? context.colorScheme.primary : null,
                         ),
                       ),
                       selectedColor: context.colorScheme.primary,
-                      selected: textSearchType.value == TextSearchType.ocr,
+                      selected: textSearchType == TextSearchType.ocr,
                     ),
                     onPressed: () {
-                      textSearchType.value = TextSearchType.ocr;
-                      searchHintText.value = 'search_by_ocr_example'.t(context: context);
+                      selectedType.value = TextSearchType.ocr;
                     },
                   ),
                 ),
@@ -710,7 +722,7 @@ class SearchPage extends HookConsumerWidget {
                       textSearchController.text = query;
                       handleTextSubmitted(query);
                     },
-                    contextSuggestion: serverFeatures.smartSearch && textSearchType.value == TextSearchType.context
+                    contextSuggestion: serverFeatures.smartSearch && textSearchType == TextSearchType.context
                         ? 'sunrise_on_the_beach'.t(context: context)
                         : null,
                   )
@@ -735,7 +747,8 @@ class SearchPage extends HookConsumerWidget {
                 onTapOutside: (_) => ref.read(searchInputFocusProvider).unfocus(),
                 style: context.textTheme.bodyLarge,
                 decoration: InputDecoration(
-                  hintText: searchHintText.value,
+                  hintText: searchHintText.t(context: context),
+                  prefixIcon: Icon(modeIcon, size: 22, color: context.colorScheme.onSurfaceVariant),
                   hintStyle: context.textTheme.bodyLarge?.copyWith(color: context.colorScheme.onSurfaceVariant),
                   contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
                   border: InputBorder.none,
@@ -907,63 +920,40 @@ class _SearchSuggestions extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(24, 0, 16, 4),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text('people'.t(context: context), style: context.textTheme.titleSmall),
-                ),
-                TextButton(
-                  onPressed: () => context.pushRoute(const PeopleCollectionRoute()),
-                  child: Text('view_all'.t(context: context)),
-                ),
-              ],
-            ),
-          ),
-          const Padding(padding: EdgeInsets.only(bottom: 16), child: CollectionPeopleRow(showNames: true)),
-          if (recentQueries.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: Column(
+          CollectionPeopleRow(
+            showNames: true,
+            header: Padding(
+              padding: const EdgeInsets.fromLTRB(24, 0, 16, 4),
+              child: Row(
                 children: [
-                  for (final query in recentQueries) ...[
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: const Icon(Icons.history_rounded),
-                      title: Text(query, maxLines: 1, overflow: TextOverflow.ellipsis),
-                      onTap: () => onSearch(query),
-                    ),
-                    const Divider(height: 1),
-                  ],
-                  const SizedBox(height: 24),
-                ],
-              ),
-            ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-            child: Text(
-              'suggestions'.t(context: context),
-              textAlign: TextAlign.center,
-              style: context.textTheme.labelMedium?.copyWith(color: context.colorScheme.onSurfaceVariant),
-            ),
-          ),
-          if (contextSuggestion != null)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: Column(
-                children: [
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: const Icon(Icons.image_search_rounded),
-                    title: Text(contextSuggestion!),
-                    onTap: () => onSearch(contextSuggestion!),
+                  Expanded(
+                    child: Text('people'.t(context: context), style: context.textTheme.titleSmall),
                   ),
-                  const Divider(height: 1),
+                  TextButton(
+                    onPressed: () => context.pushRoute(const PeopleCollectionRoute()),
+                    child: Text('view_all'.t(context: context)),
+                  ),
                 ],
               ),
             ),
-          const Padding(padding: EdgeInsets.symmetric(horizontal: 24), child: _QuickLinkList()),
+          ),
+          if (recentQueries.isNotEmpty) ...[
+            for (final query in recentQueries)
+              ListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 24),
+                leading: const Icon(Icons.history_rounded),
+                title: Text(query, maxLines: 1, overflow: TextOverflow.ellipsis),
+                onTap: () => onSearch(query),
+              ),
+            const Divider(indent: 24, endIndent: 24),
+          ],
+          if (contextSuggestion != null)
+            _QuickLink(
+              title: contextSuggestion!,
+              onTap: () => onSearch(contextSuggestion!),
+              icon: Icons.wb_twilight_rounded,
+            ),
+          const _QuickLinkList(),
           const SizedBox(height: 24),
         ],
       ),
@@ -983,19 +973,16 @@ class _QuickLinkList extends StatelessWidget {
           icon: Icons.history_rounded,
           onTap: () => context.pushRoute(const RecentlyTakenRoute()),
         ),
-        const Divider(height: 1),
         _QuickLink(
           title: context.t.recently_added,
           icon: Icons.schedule_rounded,
           onTap: () => context.pushRoute(const RecentlyAddedRoute()),
         ),
-        const Divider(height: 1),
         _QuickLink(
           title: 'videos'.t(context: context),
           icon: Icons.play_circle_outline_rounded,
           onTap: () => context.pushRoute(const VideoRoute()),
         ),
-        const Divider(height: 1),
         _QuickLink(
           title: 'favorites'.t(context: context),
           icon: Icons.star_border_rounded,
@@ -1016,7 +1003,7 @@ class _QuickLink extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListTile(
-      contentPadding: EdgeInsets.zero,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 24),
       leading: Icon(icon, size: 22, color: context.colorScheme.onSurfaceVariant),
       title: Text(title, style: context.textTheme.bodyLarge),
       onTap: onTap,

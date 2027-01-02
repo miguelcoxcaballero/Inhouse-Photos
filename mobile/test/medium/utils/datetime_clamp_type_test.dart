@@ -9,19 +9,16 @@ import '../../drift/main/generated/schema.dart';
 import '../repository_context.dart';
 
 void main() {
-  late MediumRepositoryContext ctx;
-
   setUpAll(initializeDateFormatting);
 
-  setUp(() {
-    ctx = MediumRepositoryContext();
-  });
-
-  tearDown(() async {
-    await ctx.dispose();
-  });
+  MediumRepositoryContext newContext() {
+    final ctx = MediumRepositoryContext();
+    addTearDown(ctx.dispose);
+    return ctx;
+  }
 
   Future<DateTime> storedCreatedAt(DateTime createdAt) async {
+    final ctx = newContext();
     final asset = await ctx.newLocalAsset(createdAt: createdAt);
     final row = await (ctx.db.select(ctx.db.localAssetEntity)..where((t) => t.id.equals(asset.id))).getSingle();
     return row.createdAt;
@@ -63,6 +60,7 @@ void main() {
   });
 
   test('timeline buckets a clamped date instead of crashing', () async {
+    final ctx = newContext();
     final user = await ctx.newUser();
     await ctx.newRemoteAsset(ownerId: user.id, createdAt: DateTime.utc(144769, 11, 18, 12, 38, 32));
 

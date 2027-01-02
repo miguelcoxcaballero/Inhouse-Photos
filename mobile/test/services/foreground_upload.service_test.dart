@@ -216,6 +216,30 @@ void main() {
   });
 
   group('uploadSingleAsset', () {
+    test('a different account cannot receive a photo being prepared', () async {
+      await Store.put(StoreKey.accessToken, 'owner');
+      addTearDown(() => Store.delete(StoreKey.accessToken));
+      final asset = LocalAssetStub.image1;
+      final mockEntity = MockAssetEntity();
+      final stillFile = File('/path/to/still.heic');
+      final videoFile = File('/path/to/motion.mov');
+
+      when(() => mockEntity.isLivePhoto).thenReturn(true);
+      when(() => mockStorageRepository.getAssetEntityForAsset(asset)).thenAnswer((_) async => mockEntity);
+      when(() => mockStorageRepository.isAssetAvailableLocally(asset.id)).thenAnswer((_) async => true);
+      when(() => mockStorageRepository.getFileForAsset(asset.id)).thenAnswer((_) async => stillFile);
+      when(() => mockStorageRepository.getMotionFileForAsset(asset)).thenAnswer((_) async => videoFile);
+      when(() => mockAssetMediaRepository.getOriginalFilename(asset.id)).thenAnswer((_) async => 'live.heic');
+
+      when(() => mockStorageRepository.getFileForAsset(asset.id)).thenAnswer((_) async {
+        await Store.put(StoreKey.accessToken, 'second-user');
+        return stillFile;
+      });
+      final captured = captureFields();
+      await sut.uploadSingleAsset(asset, null, callbacks: const UploadCallbacks());
+      expect(captured, isEmpty);
+    });
+
     test('should upload the motion part hidden and keep the still image visible', () async {
       final asset = LocalAssetStub.image1;
       final mockEntity = MockAssetEntity();

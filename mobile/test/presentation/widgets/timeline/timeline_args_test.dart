@@ -22,6 +22,8 @@ import 'package:immich_mobile/providers/infrastructure/settings.provider.dart';
 import 'package:immich_mobile/providers/infrastructure/timeline.provider.dart';
 import 'package:thumbhash/thumbhash.dart' as thumbhash;
 
+import '../../../test_utils/gallery_downloads.dart';
+
 class _FrozenBucketService implements TimelineService {
   final _controller = StreamController<List<Bucket>>.broadcast();
 
@@ -573,6 +575,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          emptyDownloads(),
           timelineServiceProvider.overrideWithValue(_FrozenBucketService()),
           appConfigProvider.overrideWithValue(const AppConfig(timeline: TimelineConfig(tilesPerRow: 48))),
         ],
@@ -604,6 +607,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          emptyDownloads(),
           timelineServiceProvider.overrideWithValue(_FrozenBucketService()),
           appConfigProvider.overrideWithValue(const AppConfig()),
         ],
@@ -637,6 +641,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          emptyDownloads(),
           timelineServiceProvider.overrideWithValue(const _EmptyBucketService()),
           appConfigProvider.overrideWithValue(const AppConfig()),
         ],
@@ -679,6 +684,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          emptyDownloads(),
           timelineServiceProvider.overrideWithValue(service),
           appConfigProvider.overrideWithValue(const AppConfig()),
         ],
@@ -709,6 +715,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          emptyDownloads(),
           timelineServiceProvider.overrideWithValue(service),
           appConfigProvider.overrideWith(
             (ref) => AppConfig(timeline: TimelineConfig(tilesPerRow: ref.watch(columnsProvider))),
