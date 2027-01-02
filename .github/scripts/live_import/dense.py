@@ -69,7 +69,13 @@ def resolved(png, top):
             for y in (round(top+(i//48+.5)*22.5),)]
 
 
-def test_pinch(shell, capture, record, out):
+def choose_pending(ready):
+    # Stay away from the screen edges, the second trial and the retry cell.
+    return min((i for i in range(53,211) if not ready[i]
+               and 3 < i % 48 < 44 and abs(i-177)>4 and abs(i-119)>4),
+               key=lambda i: abs(i-157))
+
+def test_pinch(shell, capture, record, out, slow, counts):
     result = shell('am', 'instrument', '-w', 'org.example.photosfixture/.Pinch', timeout=40)
     assert 'gesture=pinch-complete' in result, 'Pinch did not complete'
     record('Pinch from 830 to 62 physical pixels using Android instrumentation')
@@ -81,7 +87,7 @@ def test_pinch(shell, capture, record, out):
         while time.monotonic() - started < 24:
             png, _ = capture()
             found = find_grid(png)
-            if found:
+            if found and (trial or counts()[0] > 0):
                 break
             time.sleep(.35)
         (out/(tag + '.png')).write_bytes(png)
@@ -89,22 +95,39 @@ def test_pinch(shell, capture, record, out):
         start, end, count = found
         record(f'{tag} 48 columns, {count} sampled rows of FFmpeg cards from y={start} through {end}')
         ready = resolved(png,start)
-        item = 48*(2+trial)+9+24*trial
+        item = 177 if trial else choose_pending(ready)
+        if not trial:
+            waiting, unseen, delivered = counts()
+            record(f'{tag} slowed thumbnails={waiting}, outstanding viewer requests={unseen}, preview deliveries={delivered}')
+            assert waiting > 0 and not ready[item] and unseen == delivered == 0
         x, y = round((item%48+.5)*22.5), start+round((item//48+.5)*22.5)
         record(f'{tag} resolved={sum(ready)}/211, tapped cell {item}, resolved before tap={ready[item]}')
         started = time.monotonic()
         shell('input','tap',str(x),str(y))
+        if not trial:
+            # Exercise the viewer while the grid's small thumbnails are still
+            # pending, then restore their delivery even on an offline network.
+            until = time.monotonic() + 2.5
+            while not counts()[1] and time.monotonic() < until:
+                time.sleep(.045)
+            waiting, unseen, delivered = counts()
+            record(f'{tag} preview requests for unseen images before resuming thumbnails={unseen}')
+            slow.unlink()
         score = 0
         while time.monotonic() - started < 15:
             png, _ = capture()
             score = viewer(png)
-            if score >= 5:
+            if score >= 5 and (trial or counts()[2]>0):
                 break
             time.sleep(.2)
         elapsed = round(1000*(time.monotonic()-started))
         (out/(tag + '-open.png')).write_bytes(png)
         assert score >= 5, f'Zoomed viewer stalled (pattern rows={score})'
         record(f'{tag} opened at {x},{y} by {elapsed}ms including ADB and PNG; {score} wide colour rows')
+        if not trial:
+            waiting, unseen, delivered = counts()
+            assert unseen>0 and delivered>0, 'No full preview for a previously unseen photo'
+            record(f'{tag} HTTP 200 preview for previously unseen image, total delivered={delivered}')
         time.sleep(.85)
         png, _ = capture()
         assert viewer(png) >= 5, 'Viewer lost decoded photograph'

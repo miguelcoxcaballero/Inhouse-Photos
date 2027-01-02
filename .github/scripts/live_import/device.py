@@ -231,7 +231,13 @@ def exercise(ready, password):
     try:
         assert gallery('reconnected', start('reconnected')), 'No cached gallery after reconnect'
         from dense import test_pinch, retry_cell
-        test_pinch(shell, capture, record, OUT)
+        slow = Path(str(ready) + '.slow')
+        counts = Path(str(slow) + '.counts')
+        slow.touch()
+        try:
+            test_pinch(shell, capture, record, OUT, slow, lambda: json.loads(counts.read_text()))
+        finally:
+            slow.unlink(missing_ok=True)
         assert snapshots() == [0, 0]
         retry_cell(shell, capture, record, OUT, hold.touch, lambda: hold.unlink(), snapshots)
         assert shell('pidof', APP) and ('Process: ' + APP + ',') not in shell('logcat', '-b', 'crash', '-d')

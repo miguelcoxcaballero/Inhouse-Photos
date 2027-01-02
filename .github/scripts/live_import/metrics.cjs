@@ -10,6 +10,19 @@ const distinct = new Set();
 const host = '127.0.0.1';
 // IDs never leave the process. The device test only needs to know whether
 // a response was delivered for the same preview it interrupted earlier.
+// Pause new small thumbnails for one gesture only. The real server, emulator
+// and signed app stay unchanged. Neither image paths nor credentials are logged.
+const slow = ready + '.slow';
+const blocked = new Set();
+const previouslyDelivered = new Set();
+const unseenPreview = new Set();
+const viewed = new Set();
+let armed = false;
+function slowCounts(){
+  fs.writeFileSync(slow+'.next', JSON.stringify([blocked.size, unseenPreview.size, viewed.size]));
+  fs.renameSync(slow+'.next', slow+'.counts');
+}
+slowCounts();
 const suspended = new Set();
 const recovered = new Set();
 const hold = ready + '.hold';
@@ -50,7 +63,18 @@ const server = http.createServer((req,res)=>{
     req.resume();
     return;
   }
+  const isSmall = thumbnail && !viewer;
+  const dropKey = thumbnail ? path.split('?')[0] : '';
+  if (viewer && armed && !previouslyDelivered.has(target)) {
+    unseenPreview.add(target);
+    slowCounts();
+  }
+  function forward(){
+  if (res.destroyed) return;
   const remote = http.request({host,port,path,method:req.method,headers:req.headers}, r => {
+    if (viewer && unseenPreview.has(target) && r.statusCode === 200) {
+      res.once('finish',()=>{ viewed.add(target);slowCounts(); });
+    }
     if (viewer && suspended.has(target) && r.statusCode === 200) {
       res.once('finish',()=>{
         recovered.add(target);
@@ -69,6 +93,26 @@ const server = http.createServer((req,res)=>{
   req.on('error',()=>remote.destroy());
   remote.on('error',()=>{if(thumbnail) count('err');res.destroy();});
   req.pipe(remote);
+  }
+  if (isSmall && distinct.size >= 148 && !distinct.has(dropKey) && fs.existsSync(slow)){
+    if (!armed) {
+      for (const id of distinct) previouslyDelivered.add(id);
+      armed = true;
+    }
+    blocked.add(dropKey);
+    slowCounts();
+    const since=Date.now();
+    const timer=setInterval(()=>{
+      if (!fs.existsSync(slow) || Date.now()-since > 24000) {
+        clearInterval(timer);
+        forward();
+      }
+    },45);
+    req.once('error',()=>{clearInterval(timer);res.destroy()});
+    res.once('close',()=>clearInterval(timer));
+    return;
+  }
+  forward();
 });
 server.on('upgrade',(req,socket,head)=>{
   const backend = net.connect({host,port},()=>{
