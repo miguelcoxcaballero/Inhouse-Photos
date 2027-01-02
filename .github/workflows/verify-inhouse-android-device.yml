@@ -45,7 +45,7 @@ jobs:
             sudo apt-get -o Acquire::Retries=3 update -qq
             sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends ffmpeg
           fi
-      - name: Check signed upgrade with a populated loopback library and a cold offline relaunch
+      - name: Measure 30 signed cold launches before and after the gallery update
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

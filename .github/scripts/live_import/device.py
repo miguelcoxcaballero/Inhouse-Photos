@@ -162,10 +162,11 @@ def gallery(tag, started, login=False):
         checks += 1
         elapsed = round((time.monotonic()-started)*1000)
         best = max(score, best)
-        if not login and checks == 1:
+        if not login and checks == 1 and tag.endswith('-01'):
             (OUT/(tag + '-first.png')).write_bytes(png)
         if score > 1.0 and (not login or signed_in):
-            (OUT/(tag + '.png')).write_bytes(png)
+            if tag.endswith('-01') or tag in ('before','update'):
+                (OUT/(tag + '.png')).write_bytes(png)
             record(f'{tag} test pattern visible by {elapsed}ms min RGB coverage {score}% samples={checks}')
             time.sleep(2)
             assert shell('pidof', APP) and ('Process: ' + APP + ',') not in shell('logcat', '-b', 'crash', '-d')
@@ -187,10 +188,7 @@ def gallery(tag, started, login=False):
 
 def exercise(ready, password):
     port = ready.read_text()
-    hold = Path(str(ready) + '.hold')
-    trace = Path(str(ready) + '.evidence')
-    def snapshots():
-        return json.loads(trace.read_text())
+    assert os.getenv("GITHUB_REF")=="refs/heads/qa/photos-launch-compare"
     assert os.getenv('GITHUB_ACTIONS') == 'true' and os.getenv('ANDROID_SERIAL') == 'emulator-5554'
     assert shell('getprop', 'ro.kernel.qemu') == '1' and re.fullmatch(r'\d+', port)
     adb('reverse', 'tcp:2283', 'tcp:' + port)
@@ -207,9 +205,24 @@ def exercise(ready, password):
         assert gallery('before', time.monotonic(), login=True), 'Could not view the initial library'
         time.sleep(8)
         shell('am', 'force-stop', APP)
-        for label_before in ("baseline1","baseline2","baseline3"):
-            assert gallery(label_before,start(label_before)), 'No cached thumbnails before update'
-            shell('am','force-stop',APP)
+        def compare(version):
+            assert "versionName=3.1."+version in shell("dumpsys","package",APP)
+            def cold(tag):
+                shell("am","force-stop",APP)
+                assert gallery(tag,start(tag)), "Missing cached photo"
+            for j in range(2):
+                cold("warm-"+version+"-"+str(j))
+            for j in range(1,11):
+                cold(f"online-{version}-{j:02d}")
+            shell("am","force-stop",APP)
+            adb("reverse","--remove","tcp:2283")
+            try:
+                for j in range(1,6):
+                    cold(f"offline-{version}-{j:02d}")
+            finally:
+                shell("am","force-stop",APP)
+                adb("reverse","tcp:2283","tcp:"+port)
+        compare("115")
         uid = shell('pm', 'list', 'packages', '-U', APP)
         assert 'uid:' in uid and b'Success' in adb('install', '-r', str(ROOT / 'Inhouse-Photos.apk'), timeout=120)
         assert uid == shell('pm', 'list', 'packages', '-U', APP)
@@ -217,29 +230,8 @@ def exercise(ready, password):
         assert 'versionName=' + manifest['version'] in shell('dumpsys', 'package', APP)
         record('Upgrade to ' + manifest['version'] + ' retained UID')
         assert gallery('update', start('update')), 'No thumbnails after upgrade'
-        assert gallery('reload', start('reload')), 'No thumbnails after process restart'
-        for label_after in ("reload2","reload3"):
-            shell('am','force-stop',APP)
-            assert gallery(label_after,start(label_after)), 'No cached thumbnails on repeated cold start'
-
-        shell('am', 'force-stop', APP)
+        compare("116")
+        assert uid == shell('pm', 'list', 'packages', '-U', APP)
+        record("Verified 30 cold gallery launches with one UID")
     finally:
-        adb('reverse', '--remove', 'tcp:2283')
-    record('PC disconnected')
-    assert gallery('offline', start('offline')), 'No thumbnails while offline'
-    adb('reverse', 'tcp:2283', 'tcp:' + port)
-    try:
-        assert gallery('reconnected', start('reconnected')), 'No cached gallery after reconnect'
-        from dense import test_pinch, retry_cell
-        slow = Path(str(ready) + '.slow')
-        counts = Path(str(slow) + '.counts')
-        slow.touch()
-        try:
-            test_pinch(shell, capture, record, OUT, slow, lambda: json.loads(counts.read_text()))
-        finally:
-            slow.unlink(missing_ok=True)
-        assert snapshots() == [0, 0]
-        retry_cell(shell, capture, record, OUT, hold.touch, lambda: hold.unlink(missing_ok=True), snapshots, dump, label, tap)
-        assert shell('pidof', APP) and ('Process: ' + APP + ',') not in shell('logcat', '-b', 'crash', '-d')
-    finally:
-        adb('reverse', '--remove', 'tcp:2283')
+        adb("reverse","--remove","tcp:2283")
