@@ -159,7 +159,7 @@ jobs:
             --report "$RUNNER_TEMP/android-release-verification.json"
 
       - name: Prepare channel A catalog (B needs explicit user authorization)
-        run: python vendor/inhouse-services-updater/catalog.py --manifest android-update.json --changelog "Arranque más rápido y fotos que vuelven a abrirse."
+        run: python vendor/inhouse-services-updater/catalog.py --manifest android-update.json --changelog "Inicio más rápido y ajustes más sencillos. Puedes volver a abrir una foto si se interrumpe la descarga."
 
       - name: Test the actual staged updater against the signed APK version
         working-directory: mobile
@@ -193,7 +193,8 @@ jobs:
           version_code = int(os.environ['ANDROID_RELEASE_BASE_BUILD']) + 2000
           Path(sys.argv[1]).write_text(
               f'Inhouse Photos Android {version} (ARM64, versionCode {version_code}).\n\n'
-              'Arranque más rápido y fotos que vuelven a abrirse.\n\n'
+              'Inicio más rápido y ajustes más sencillos. Puedes volver a abrir una foto si se interrumpe la descarga.\n\n'
+              'La búsqueda conserva el modo que elijas. Las fotos sin fecha de captura mantienen su día al sincronizarse.\n\n'
               'Instala Inhouse-Photos.apk o extráelo de Inhouse-Photos-Android.zip sobre la aplicación existente. Se conserva el certificado permanente de Inhouse Photos. El informe adjunto verifica la versión, el paquete, la firma y los ocho símbolos JNI.\n'
           )
           PY
