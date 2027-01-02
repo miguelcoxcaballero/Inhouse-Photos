@@ -194,16 +194,16 @@ def grid(name, files):
     for indices in [(0,1,2,3),(4,5,6,7)]:
         offsets=[last[i][1] for i in indices]
         assert max(offsets)-min(offsets)<10, "Order or calendar day mismatch"
-    assert last[8][1]-last[4][1]>285 and last[4][1]-last[0][1]>285
-    record(f"{name} nine images in 3 date groups verified from pixels")
-    return last[0][1]
+    assert last[4][1]-last[0][1]>285
+    record(f"{name} eight images in two groups verified from pixels")
+    return last[4][1]
 
 
 def exercise(port, password, directory):
     assert os.getenv('GITHUB_ACTIONS') == 'true' and os.getenv('ANDROID_SERIAL') == 'emulator-5554'
-    assert os.getenv('GITHUB_REF') == 'refs/heads/qa/photos-spanish-library'
+    assert os.getenv('GITHUB_REF') == 'refs/heads/qa/photos-takeout-video'
     assert shell('getprop', 'ro.kernel.qemu') == '1' and re.fullmatch(r'\d+', port)
-    files=[Image.open(directory/(str(i)+".jpg")).convert('RGB') for i in range(9)]
+    files=[Image.open(directory/(str(i)+".jpg")).convert('RGB') for i in range(8)]
     assert all(f.size==(418,418) for f in files)
     adb('reverse', 'tcp:2283', 'tcp:' + port)
     try:
@@ -240,51 +240,60 @@ def exercise(port, password, directory):
             time.sleep(.5)
         record("Spanish gallery controls found="+str(done))
         time.sleep(3)
-        top=grid("gallery-es",files)
         assert done, "Spanish controls were not localized"
-        def favorite(tag, screen, top):
-            # For this known demo portrait the lower-left pixels are dark.
-            # The only white blob is its overlaid 16 dp favourite heart.
-            occupied=sum(1 for y in range(top+197,top+262) for x in range(275,361)
-                         if min(screen.getpixel((x,y)))>=245)
-            record(f"favorite {tag} white marking pixels={occupied}")
-            return occupied > 300
-        assert favorite("before",picture("favorite-before"),top)
-        shell('input','tap','405',str(top+135))
-        for _ in range(14):
-            screen=picture("portrait-es")
-            err,offset=proof(screen,files[1],0,1080,80,1130)
-            if err<23:
-                break
-            time.sleep(.4)
-        record(f"selected portrait pixel distance={err} y={offset}")
-        assert err<23,"Selected photo mismatch"
-        shell('input','keyevent','4')
-        time.sleep(2)
-        first=grid("back-es",files)
-        initial=favorite("return",picture("favorite-return"),first)
-        time.sleep(8)
-        later=favorite("settled",picture("favorite-settled"),first)
-        record("favorite assignment after returning immediately="+str(initial)+" settled="+str(later))
-        # Open another asset and return without touching the star.
-        shell("input","tap","135",str(first+135))
-        for _ in range(14):
-            screen=picture("other-es")
-            err,offset=proof(screen,files[0],0,1080,80,1130)
-            if err<23:
-                break
-            time.sleep(.5)
-        assert err<23
+        def color(p):
+            return next((name for name,rgb in (("red",(228,48,50)),("green",(26,190,75)),("blue",(35,85,220)))
+                         if max(abs(x-y) for x,y in zip(p,rgb))<32),None)
+        def video_tile(tag):
+            second=grid(tag,files)
+            for _ in range(12):
+                screen=picture(tag)
+                # The MP4 belongs to a day of its own, in the first column.
+                rows=[y for y in range(second+320,2044,4)
+                      if all(color(screen.getpixel((x,y))) for x in range(50,223,20))]
+                if len(rows)>37:
+                    assert max(rows)-min(rows)<277
+                    center=(min(rows)+max(rows))//2
+                    record(f"{tag} video thumbnail in the first column at {center}")
+                    return center
+                time.sleep(.5)
+            raise AssertionError("Takeout video thumbnail missing")
+        def playback():
+            started=time.monotonic()
+            seen=[]
+            samples=0
+            prompted=False
+            while time.monotonic()-started<29:
+                screen=picture("video-current")
+                samples+=1
+                pixels=[color(screen.getpixel((x,y))) for x in range(150,950,50) for y in range(940,1381,55)]
+                for name in ("red","green","blue"):
+                    if pixels.count(name)>.85*len(pixels) and name not in seen:
+                        seen.append(name)
+                        screen.save(OUT/("video-"+name+".png"))
+                        record(f"MP4 {name} visible in {int(1000*(time.monotonic()-started))}ms, {samples} samples")
+                if len(seen)==3:break
+                if time.monotonic()-started>6 and len(seen)<=1 and not prompted:
+                    prompted=True
+                    for node in dump():
+                        if label(node) in ("reproducir","play","reproducir vídeo","play video"):
+                            tap(node)
+                            record("Tapped video play button")
+                            break
+                time.sleep(.18)
+            assert len(seen)==3,"Only a static poster or incomplete video playback"
+            record("Three distinct MP4 frames confirmed in the signed app")
+        y=video_tile("gallery-video")
+        shell("input","tap","133",str(y))
+        playback()
         shell("input","keyevent","4")
         time.sleep(3)
-        first=grid("after-other-es",files)
-        favorite("after other photo",picture("favorite-after"),first)
-        assert shell('pidof', APP) and ('Process: ' + APP + ',') not in shell('logcat', '-b', 'crash', '-d')
+        video_tile("gallery-return")
+        assert shell("pidof",APP) and "Process: "+APP+"," not in shell("logcat","-b","crash","-d")
         shell("am","force-stop",APP)
     finally:
         adb("reverse","--remove","tcp:2283")
     start("offline")
     time.sleep(6)
-    again=grid("offline-es",files)
-    assert favorite("offline",picture("favorite-offline"),again)
-    record("Verified the same nine Takeout images on the disconnected phone")
+    video_tile("offline-video")
+    record("Video thumbnail still present after disconnecting and restarting")

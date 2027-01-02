@@ -53,7 +53,7 @@ try
   Check(await client.HasPhotos(default) == false, "New empty library never claims to contain photos");
   // A tiny private album made exclusively from this product's public gallery.
   var fixture = Environment.GetEnvironmentVariable("INHOUSE_BATCH_FIXTURES");
-  var names = new [] {"Cala", "Retrato", "Naranjas", "Paseo", "Pirineos", "Desayuno", "Calle", "Salto", "Playa"};
+  var names = new [] {"Cala", "Retrato", "Naranjas", "Paseo", "Pirineos", "Desayuno", "Calle", "Salto", "Prueba de vídeo"};
   var expected = new List<string>();
   var stamps = new Dictionary<string, long>();
   var originals = new Dictionary<string, byte[]>();
@@ -63,8 +63,9 @@ try
   var now = DateTimeOffset.UtcNow.AddMinutes(-5);
   for (int i=0; i<names.Length; i++)
   {
-    var file = names[i] + ".jpg";
-    var source = File.ReadAllBytes(Path.Combine(fixture, i+".jpg"));
+    var suffix = i==8 ? ".mp4" : ".jpg";
+    var file = names[i] + suffix;
+    var source = File.ReadAllBytes(Path.Combine(fixture, i+suffix));
     long stamp = now.AddDays(-(i / 4)).AddMinutes(-i).ToUnixTimeSeconds();
     var json = JsonSerializer.SerializeToUtf8Bytes(new {
       title = file, description = "Viaje · " + names[i],
@@ -149,7 +150,7 @@ try
          Math.Abs(exif.GetProperty("longitude").GetDouble()+3.7038)<0.00001 &&
          asset.GetProperty("isFavorite").GetBoolean()==(i==1),"Exact original, timestamp, GPS, description and favorite for "+file);
   }
-  Check(observed.Count==9,"All nine original images and metadata verified");
+  Check(observed.Count==9 && observed.Contains("Prueba de vídeo.mp4"),"Eight photos and a video match their Takeout originals and sidecars");
   // The driver compares the source JSON bytes to what the engine retained
   // after duplicate uploads, indexing and metadata extraction.
   var combined = string.Concat(expected.Order(StringComparer.Ordinal));

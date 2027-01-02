@@ -119,11 +119,20 @@ def batch_files(directory):
     # Reuse the nine public photo tiles from this application's sample strip.
     media = directory / "fixtures"
     media.mkdir()
-    for i, tile in enumerate((0, 1, 3, 8, 6, 7, 5, 4, 2)):
+    for i, tile in enumerate((0, 1, 3, 8, 6, 7, 5, 4)):
         x, y = 418*(tile%3), 418*(tile//3)
         subprocess.run(["ffmpeg","-hide_banner","-loglevel","error","-i",str(ROOT/"portal"/"recuerdos.webp"),
             "-vf",f"crop=418:418:{x}:{y}","-frames:v","1","-q:v","2","-threads","1",str(media/(str(i)+".jpg"))],
             cwd=media, check=True, timeout=30)
+    # A silent, synthetic test video. A static poster cannot satisfy the
+    # requirement that three different full-width colours reach the screen.
+    pattern=("color=c=0xe43032:s=480x480:r=24:d=12,"
+             "drawbox=x=0:y=0:w=iw:h=ih:c=0x1abe4b:t=fill:enable='between(t,3,6)',"
+             "drawbox=x=0:y=0:w=iw:h=ih:c=0x2355dc:t=fill:enable='between(t,6,9)'")
+    subprocess.run(["ffmpeg","-hide_banner","-loglevel","error","-f","lavfi","-i",pattern,
+                    "-c:v","libx264","-pix_fmt","yuv420p","-g","24","-profile:v","baseline",
+                    "-an","-movflags","+faststart","-threads","1",str(media/"8.mp4")],
+                    cwd=media,check=True,timeout=60)
     return media
 
 
@@ -204,7 +213,7 @@ def main():
             expected = re.findall(r"^TAKEOUT_DIGEST ([0-9A-F]{64})$", result.stdout, re.MULTILINE)
             verify_sidecars(compose, directory, environment, expected, 9)
             if options.device:
-                assert os.getenv("GITHUB_REF")=="refs/heads/qa/photos-spanish-library"
+                assert os.getenv("GITHUB_REF")=="refs/heads/qa/photos-takeout-video"
                 assert environment["INHOUSE_ISOLATED_IMPORT"]=="1"
                 from device import exercise
                 query = "select count(*), count(thumbhash) from asset"
