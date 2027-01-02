@@ -161,6 +161,7 @@ void main() {
       await notifier.startForegroundBackup('owner').timeout(const Duration(seconds: 5));
       expect(captured, hasLength(assets.length));
       expect(captured.every((fields) => fields['storageSaver'] == 'true'), isTrue);
+      expect(captured.map((fields) => fields['deviceAssetId']), unorderedEquals(assets.map((asset) => asset.id)));
       expect(notifier.state.backupCount, assets.length);
       expect(notifier.state.remainderCount, 0);
       expect(notifier.state.uploadItems, hasLength(128));
@@ -174,6 +175,9 @@ void main() {
         ),
       ).called(assets.length);
 
+      // Preparation is concurrent. The mock assigns remote-200 to the last
+      // request, which may have started from any of the candidate photos.
+      final lastUploadedId = captured.last['deviceAssetId']!;
       // The receipt remains complete while late processing events are still
       // reflected for recent uploads after the backup pass has returned.
       EventStream.shared.emit(
@@ -185,8 +189,9 @@ void main() {
         ),
       );
       await Future<void>.delayed(Duration.zero);
-      expect(notifier.state.uploadItems['photo-199']?.preparationProgress, 0.5);
-      expect(notifier.state.uploadItems['photo-199']?.progress, 1);
+      final progressing = notifier.state.uploadItems.entries.where((item) => item.value.preparationProgress == 0.5);
+      expect(progressing.map((item) => item.key), [lastUploadedId]);
+      expect(notifier.state.uploadItems[lastUploadedId]?.progress, 1);
       expect(notifier.state.backupCount, assets.length);
 
       // Encoding failure keeps the acknowledged original backed up. It is a
@@ -195,7 +200,7 @@ void main() {
         const ServerCompressionProgressEvent(assetId: 'remote-200', progress: 1, state: 'failed', originalBytes: 1024),
       );
       await Future<void>.delayed(Duration.zero);
-      final storedItem = notifier.state.uploadItems['photo-199'];
+      final storedItem = notifier.state.uploadItems[lastUploadedId];
       expect(storedItem?.compressionState, 'failed');
       expect(storedItem?.progress, 1);
       expect(storedItem?.isFailed, isNot(true));
