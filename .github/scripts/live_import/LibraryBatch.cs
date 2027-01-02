@@ -66,7 +66,12 @@ internal static class LibraryBatch
       Entry(part4, Root + "metadata.json", JsonSerializer.SerializeToUtf8Bytes(new { title = Title }));
       for (int i = 0; i < 210; i++)
       {
-        string filename = i == 0 ? "Vídeo de viaje.mp4" : $"Montaña {i:000}.jpg";
+        string filename = i switch {
+          0 => "Vídeo de viaje.mp4",
+          16 => "Río.jpg",
+          17 => "río.jpg",
+          _ => $"Montaña {i:000}.jpg"
+        };
         var data = File.ReadAllBytes(Path.Combine(media, i == 0 ? "sample.mp4" : $"sample-{i:000}.jpg"));
         var stamp = FirstTimestamp + i * 60;
         originals.Add(filename, (data, stamp));
@@ -75,7 +80,7 @@ internal static class LibraryBatch
           title = filename, description = "Prueba · " + filename,
           photoTakenTime = new { timestamp = stamp.ToString() },
           creationTime = new { timestamp = "1650000000" },
-          geoData = new { latitude = 37.379, longitude = -5.98, altitude = 9 },
+          geoData = new { latitude = i == 17 ? -12.98 : 37.379, longitude = i == 17 ? 15.72 : -5.98, altitude = 9 },
           favorited = i == 0
         });
         expected.Add(Convert.ToHexString(SHA256.HashData(sidecar)));
@@ -176,11 +181,12 @@ internal static class LibraryBatch
         throw new InvalidDataException("Timestamp changed " + filename);
       var exif = asset.GetProperty("exifInfo");
       if (exif.GetProperty("description").GetString() != "Prueba · " + filename ||
-          Math.Abs(exif.GetProperty("latitude").GetDouble() - 37.379) >= .00001 ||
-          Math.Abs(exif.GetProperty("longitude").GetDouble() + 5.98) >= .00001 ||
+          Math.Abs(exif.GetProperty("latitude").GetDouble() - (filename == "río.jpg" ? -12.98 : 37.379)) >= .00001 ||
+          Math.Abs(exif.GetProperty("longitude").GetDouble() - (filename == "río.jpg" ? 15.72 : -5.98)) >= .00001 ||
           asset.GetProperty("isFavorite").GetBoolean() != filename.EndsWith(".mp4"))
         throw new InvalidDataException("Metadata mismatch " + filename);
     }
+    Console.WriteLine("OK Río.jpg and río.jpg retain distinct capture times and GPS across all four ZIPs");
     Console.WriteLine($"OK All {items.Length} originals byte-for-byte, names, dates, GPS, favourites and descriptions");
   }
 }
