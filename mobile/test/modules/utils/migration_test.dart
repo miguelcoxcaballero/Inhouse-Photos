@@ -62,7 +62,8 @@ void main() {
     final asset = await ctx.db.select(ctx.db.localAssetEntity).getSingle();
     expect(asset.createdAt, taken);
     expect(asset.localDateTime, timelineLocalDateTime(taken));
-    expect(Store.tryGet(StoreKey.version), 28);
+    expect(Store.tryGet(StoreKey.version), targetVersion);
+    expect(asset.groupDate, isNotNull);
     verify(() => nativeSyncApi.getAlbums()).called(1);
   });
 
