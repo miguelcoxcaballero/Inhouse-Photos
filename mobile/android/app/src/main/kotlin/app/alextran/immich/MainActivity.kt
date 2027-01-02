@@ -39,12 +39,20 @@ class MainActivity : FlutterFragmentActivity() {
     }
   }
 
+  private val browserStartup = PhotoResume(
+    { action -> window.decorView.postDelayed(action, 3_800L) },
+    { action -> window.decorView.removeCallbacks(action) },
+    { ready -> preparePhotoWebView(applicationContext, ready) },
+    { servicesUpdates?.onResumed(this) },
+  )
+
   override fun onResume() {
     super.onResume()
-    servicesUpdates?.onResumed(this)
+    if (servicesUpdates != null) browserStartup.resume()
   }
 
   override fun onPause() {
+    browserStartup.pause()
     servicesUpdates?.onPaused(this)
     super.onPause()
   }
@@ -61,6 +69,7 @@ class MainActivity : FlutterFragmentActivity() {
   }
 
   override fun onDestroy() {
+    browserStartup.destroy()
     servicesUpdates?.onDestroyed(this)
     updateInstaller?.dispose()
     updateInstaller = null

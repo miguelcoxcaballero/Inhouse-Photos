@@ -145,6 +145,7 @@ jobs:
         run: >-
           bash ../../.github/scripts/test_android_native.sh :app:testReleaseUnitTest
           --tests com.inhousesoftware.photos.MediaEditGeometryTest
+          --tests com.inhousesoftware.photos.PhotoResumeTest
           --tests com.inhousesoftware.photos.MediaEditorPhotoExportTest
           -Ptarget-platform=android-arm64 -Psplit-per-abi=true --no-daemon
 
