@@ -193,14 +193,12 @@ class _PeopleCollection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        _CollectionHeading(
-          title: 'people'.t(context: context),
-          onViewAll: () => context.pushRoute(const DriftPeopleCollectionRoute()),
-        ),
-        const CollectionPeopleRow(showNames: true),
-      ],
+    return CollectionPeopleRow(
+      showNames: true,
+      header: _CollectionHeading(
+        title: 'people'.t(context: context),
+        onViewAll: () => context.pushRoute(const DriftPeopleCollectionRoute()),
+      ),
     );
   }
 }
