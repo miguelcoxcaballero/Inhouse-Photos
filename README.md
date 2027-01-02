@@ -2,12 +2,12 @@
 
 Guarda las fotos y los vídeos del móvil en tu ordenador.
 
-[Descargar Inhouse Photos](https://inhouse.miguelcoxcaballero.com/fotos/) · [Instalador de Windows](https://github.com/miguelcoxcaballero/Inhouse-Photos/releases/download/server-v3.1.119/Inhouse-Photos-Server-Full-Setup.exe) · [Android 3.1.104 · B](https://github.com/miguelcoxcaballero/Inhouse-Photos/releases/download/v3.1.104-a/Inhouse-Photos.apk) · [Android 3.1.114 · A](https://github.com/miguelcoxcaballero/Inhouse-Photos/releases/download/v3.1.114-a/Inhouse-Photos.apk)
+[Descargar Inhouse Photos](https://inhouse.miguelcoxcaballero.com/fotos/) · [Instalador de Windows](https://github.com/miguelcoxcaballero/Inhouse-Photos/releases/download/server-v3.1.119/Inhouse-Photos-Server-Full-Setup.exe) · [Android 3.1.104 · B](https://github.com/miguelcoxcaballero/Inhouse-Photos/releases/download/v3.1.104-a/Inhouse-Photos.apk) · [Android 3.1.115 · A](https://github.com/miguelcoxcaballero/Inhouse-Photos/releases/download/v3.1.115-a/Inhouse-Photos.apk)
 
 ## Primeros pasos
 
 1. En Windows, instala Fotos y pulsa **Elegir carpeta**.
-2. Pulsa **[Conectar móvil](desktop/CONEXION.md)**. Escanea el QR con la app y confirma el mismo número en ambos dispositivos.
+2. Pulsa **[Conectar móvil](https://inhouse.miguelcoxcaballero.com/fotos/conectar/)**. Escanea el QR con la app y confirma el mismo número en ambos dispositivos.
 3. Elige los álbumes que quieras copiar. Deja el PC encendido durante la copia.
 
 Para ver tu biblioteca, pulsa **Abrir Fotos**. Para guardar otra copia en un segundo disco, abre **Copias**.
@@ -50,4 +50,4 @@ Inhouse Photos is an independent extension built on [Immich](https://github.com/
 
 ## Inhouse services updater
 
-Android usa el [actualizador común de las cinco apps](https://github.com/miguelcoxcaballero/inhouse-services-updater). En **Ajustes → Actualizaciones** puedes elegir **A: cambios recientes; B: versiones revisadas** y comprobar manualmente. El popup es opcional, muestra versiones y cambios breves y permite aplazarlo 14 días. B solo se publica por petición expresa. A incluye todas las versiones A y B y ofrece la de mayor `versionCode`; B recibe solo versiones B. [Reglas de sincronización](UPDATER.md) · [Compilación, firma, JNI y descarga verificados](https://github.com/miguelcoxcaballero/Inhouse-Photos/actions/runs/38178220703).
+Android usa el [actualizador común de las cinco apps](https://github.com/miguelcoxcaballero/inhouse-services-updater). En **Ajustes → Actualizaciones** puedes elegir **A: cambios recientes; B: versiones revisadas** y comprobar manualmente. El popup es opcional, muestra versiones y cambios breves y permite aplazarlo 14 días. B solo se publica por petición expresa. A incluye todas las versiones A y B y ofrece la de mayor `versionCode`; B recibe solo versiones B. [Reglas de sincronización](UPDATER.md) · [Compilación, firma, JNI y descarga verificados](https://github.com/miguelcoxcaballero/Inhouse-Photos/actions/runs/53243288836).
