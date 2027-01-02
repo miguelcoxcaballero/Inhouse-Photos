@@ -13285,7 +13285,7 @@ index 5bfeb25977ec61bfb8bcd22a872f41f8a4da27fd..a5e31603eff7293a2a3a9896daecae45
 +  }
  }
 diff --git a/mobile/lib/presentation/widgets/images/thumbnail_tile.widget.dart b/mobile/lib/presentation/widgets/images/thumbnail_tile.widget.dart
-index 953efc144dc05643300647f5a7200a73de16a06b..93de61bd7eabf5ad9fef3f7f24212bb8b9c7a820 100644
+index 953efc144dc05643300647f5a7200a73de16a06b..b4d8329efd15fcd7fe9aede03c5057182ff35eb0 100644
 --- a/mobile/lib/presentation/widgets/images/thumbnail_tile.widget.dart
 +++ b/mobile/lib/presentation/widgets/images/thumbnail_tile.widget.dart
 @@ -1,3 +1,5 @@
@@ -13312,8 +13312,11 @@ index 953efc144dc05643300647f5a7200a73de16a06b..93de61bd7eabf5ad9fef3f7f24212bb8
    final BoxFit fit;
    final bool showStorageIndicator;
    final bool lockSelection;
-@@ -44,11 +42,6 @@ class _ThumbnailTileState extends ConsumerState<ThumbnailTile> {
-   bool _hideIndicators = false;
+@@ -41,14 +39,8 @@ class ThumbnailTile extends ConsumerStatefulWidget {
+ }
+ 
+ class _ThumbnailTileState extends ConsumerState<ThumbnailTile> {
+-  bool _hideIndicators = false;
    bool _showSelectionContainer = false;
  
 -  @override
@@ -13324,14 +13327,23 @@ index 953efc144dc05643300647f5a7200a73de16a06b..93de61bd7eabf5ad9fef3f7f24212bb8
    @override
    Widget build(BuildContext context) {
      final asset = widget.asset;
-@@ -78,156 +71,187 @@ class _ThumbnailTileState extends ConsumerState<ThumbnailTile> {
+@@ -66,10 +58,6 @@ class _ThumbnailTileState extends ConsumerState<ThumbnailTile> {
+     final bool storageIndicator =
+         ref.watch(appConfigProvider.select((s) => s.timeline.storageIndicator)) && widget.showStorageIndicator;
+ 
+-    if (!isCurrentAsset) {
+-      _hideIndicators = false;
+-    }
+-
+     if (isSelected) {
+       _showSelectionContainer = true;
+     }
+@@ -78,156 +66,160 @@ class _ThumbnailTileState extends ConsumerState<ThumbnailTile> {
          ? ref.watch(assetUploadProgressProvider.select((map) => map[asset.id]))
          : null;
  
 -    return Stack(
-+    final isSelectedOrLocked = isSelected || widget.lockSelection;
-+    final tileContent = Stack(
-       children: [
+-      children: [
 -        Container(
 -          color: widget.lockSelection
 -              ? context.colorScheme.surfaceContainerHighest
@@ -13354,52 +13366,9 @@ index 953efc144dc05643300647f5a7200a73de16a06b..93de61bd7eabf5ad9fef3f7f24212bb8
 -            curve: Curves.decelerate,
 -            builder: (context, value, child) {
 -              return ClipRRect(borderRadius: BorderRadius.all(Radius.circular(value)), child: child);
-+        Positioned.fill(
-+          child: Hero(
-+            // This key resets the hero animation when the asset is changed in the asset viewer.
-+            // It doesn't seem like the best solution, and only works to reset the hero, not prime the hero of the new active asset for animation,
-+            // but other solutions have failed thus far.
-+            key: ValueKey(isCurrentAsset),
-+            tag: '${asset?.heroTag}_$heroIndex',
-+            child: Thumbnail.fromAsset(asset: asset, size: widget.size),
-+            // Placeholderbuilder used to hide indicators on first hero animation, since flightShuttleBuilder isn't called until both source and destination hero exist in widget tree.
-+            placeholderBuilder: (context, heroSize, child) {
-+              if (!_hideIndicators) {
-+                WidgetsBinding.instance.addPostFrameCallback((_) {
-+                  if (mounted) {
-+                    setState(() => _hideIndicators = true);
-+                  }
-+                });
-+              }
-+              return const SizedBox();
-+            },
-+            flightShuttleBuilder: (context, animation, direction, from, to) {
-+              void animationStatusListener(AnimationStatus status) {
-+                if (!mounted) {
-+                  return;
-+                }
-+                final heroInFlight = status == AnimationStatus.forward || status == AnimationStatus.reverse;
-+                if (_hideIndicators != heroInFlight) {
-+                  setState(() => _hideIndicators = heroInFlight);
-+                }
-+                if (status == AnimationStatus.completed || status == AnimationStatus.dismissed) {
-+                  animation.removeStatusListener(animationStatusListener);
-+                }
-+              }
-+
-+              animation.addStatusListener(animationStatusListener);
-+              return direction == HeroFlightDirection.push ? from.widget : to.widget;
-             },
+-            },
 -            child: Stack(
-+          ),
-+        ),
-+        if (!_hideIndicators && asset != null)
-+          Align(
-+            alignment: Alignment.topRight,
-+            child: Column(
-+              mainAxisSize: MainAxisSize.min,
-+              crossAxisAlignment: CrossAxisAlignment.end,
-               children: [
+-              children: [
 -                Positioned.fill(
 -                  child: Hero(
 -                    // This key resets the hero animation when the asset is changed in the asset viewer.
@@ -13480,7 +13449,52 @@ index 953efc144dc05643300647f5a7200a73de16a06b..93de61bd7eabf5ad9fef3f7f24212bb8
 -                      ),
 -                    },
 -                  ),
--
++    final isSelectedOrLocked = isSelected || widget.lockSelection;
++    final thumbnail = Thumbnail.fromAsset(asset: asset, size: widget.size);
++    // Keep the badges with the tile. The placeholder hides the whole tile
++    // during the transition, even if a slow frame skips the reverse animation.
++    final tileContent = Hero(
++      // Reset the hero when the viewer pages to another asset.
++      key: ValueKey(isCurrentAsset),
++      tag: '${asset?.heroTag}_$heroIndex',
++      placeholderBuilder: (_, _, _) => const SizedBox(),
++      flightShuttleBuilder: (_, _, _, _, _) => thumbnail,
++      child: Stack(
++        children: [
++          Positioned.fill(child: thumbnail),
++          if (asset != null)
++            Align(
++              alignment: Alignment.topRight,
++              child: Column(
++                mainAxisSize: MainAxisSize.min,
++                crossAxisAlignment: CrossAxisAlignment.end,
++                children: [
++                  _AssetTypeIcons(asset: asset),
++                  if (widget.showStackIndicator) _StackIndicator(asset: asset),
++                ],
++              ),
++            ),
++          if (storageIndicator && asset != null)
++            Align(
++              alignment: Alignment.bottomRight,
++              child: Padding(
++                padding: const EdgeInsets.only(right: 8.0, bottom: 5.0),
++                child: ThumbnailStorageIndicator(storage: asset.storage),
++              ),
++            ),
++          if (asset != null && asset.isFavorite)
++            const Align(
++              alignment: Alignment.bottomLeft,
++              child: Padding(
++                padding: EdgeInsets.only(left: 10.0, bottom: 6.0),
++                child: _TileOverlayIcon(Icons.favorite_rounded),
++              ),
++            ),
++          if (uploadProgress != null) _UploadProgressOverlay(progress: uploadProgress),
++        ],
++      ),
++    );
+ 
 -                if (asset != null && asset.isFavorite)
 -                  AnimatedOpacity(
 -                    duration: Durations.short4,
@@ -13494,46 +13508,7 @@ index 953efc144dc05643300647f5a7200a73de16a06b..93de61bd7eabf5ad9fef3f7f24212bb8
 -                    ),
 -                  ),
 -                if (uploadProgress != null) _UploadProgressOverlay(progress: uploadProgress),
-+                _AssetTypeIcons(asset: asset),
-+                if (widget.showStackIndicator) _StackIndicator(asset: asset),
-               ],
-             ),
-           ),
--        ),
--        TweenAnimationBuilder<double>(
--          tween: Tween<double>(begin: 0.0, end: (isSelected || widget.lockSelection) ? 1.0 : 0.0),
--          duration: Durations.short4,
--          curve: Curves.decelerate,
--          builder: (context, value, child) {
--            return Padding(
--              padding: EdgeInsets.all((isSelected || widget.lockSelection) ? value * 3.0 : 3.0),
--              child: Align(
--                alignment: Alignment.topLeft,
--                child: Opacity(
--                  opacity: (isSelected || widget.lockSelection) ? 1 : value,
--                  child: _SelectionIndicator(
--                    isLocked: widget.lockSelection,
--                    color: widget.lockSelection ? context.colorScheme.surfaceContainerHighest : assetContainerColor,
-+        if (!_hideIndicators && storageIndicator && asset != null)
-+          Align(
-+            alignment: Alignment.bottomRight,
-+            child: Padding(
-+              padding: const EdgeInsets.only(right: 8.0, bottom: 5.0),
-+              child: ThumbnailStorageIndicator(storage: asset.storage),
-+            ),
-+          ),
-+        if (!_hideIndicators && asset != null && asset.isFavorite)
-+          const Align(
-+            alignment: Alignment.bottomLeft,
-+            child: Padding(
-+              padding: EdgeInsets.only(left: 10.0, bottom: 6.0),
-+              child: _TileOverlayIcon(Icons.favorite_rounded),
-+            ),
-+          ),
-+        if (uploadProgress != null) _UploadProgressOverlay(progress: uploadProgress),
-+      ],
-+    );
-+
+-              ],
 +    return TweenAnimationBuilder<double>(
 +      tween: Tween<double>(begin: 0.0, end: isSelectedOrLocked ? 1.0 : 0.0),
 +      duration: Durations.short4,
@@ -13555,7 +13530,23 @@ index 953efc144dc05643300647f5a7200a73de16a06b..93de61bd7eabf5ad9fef3f7f24212bb8
 +                    ? assetContainerColor
 +                    : Colors.transparent,
 +              ),
-+            ),
+             ),
+-          ),
+-        ),
+-        TweenAnimationBuilder<double>(
+-          tween: Tween<double>(begin: 0.0, end: (isSelected || widget.lockSelection) ? 1.0 : 0.0),
+-          duration: Durations.short4,
+-          curve: Curves.decelerate,
+-          builder: (context, value, child) {
+-            return Padding(
+-              padding: EdgeInsets.all((isSelected || widget.lockSelection) ? value * 3.0 : 3.0),
+-              child: Align(
+-                alignment: Alignment.topLeft,
+-                child: Opacity(
+-                  opacity: (isSelected || widget.lockSelection) ? 1 : value,
+-                  child: _SelectionIndicator(
+-                    isLocked: widget.lockSelection,
+-                    color: widget.lockSelection ? context.colorScheme.surfaceContainerHighest : assetContainerColor,
 +            Padding(
 +              padding: EdgeInsets.all(6 * selectionValue),
 +              child: ClipRRect(borderRadius: BorderRadius.all(Radius.circular(15 * selectionValue)), child: child),
@@ -25352,7 +25343,7 @@ index 5490fb2e3344b461980212b5a371c5fc17d6f1f1..8cfa8b960fc2f07f47886a470a0e1e2f
      dependency: "direct dev"
      description:
 diff --git a/mobile/pubspec.yaml b/mobile/pubspec.yaml
-index e04413e6410b272f362c618022d82b549aebbcd0..3602d321d11b3a750a2a9eea1f068a4f35dd02a1 100644
+index e04413e6410b272f362c618022d82b549aebbcd0..fd482ccc7f87d03c7f8f6f291c4a0a5a6d663aea 100644
 --- a/mobile/pubspec.yaml
 +++ b/mobile/pubspec.yaml
 @@ -1,8 +1,8 @@
@@ -25362,7 +25353,7 @@ index e04413e6410b272f362c618022d82b549aebbcd0..3602d321d11b3a750a2a9eea1f068a4f
  
  publish_to: 'none'
 -version: 3.2.4+3020499
-+version: 3.1.114+5172
++version: 3.1.115+5173
  
  environment:
    sdk: '>=3.12.0 <4.0.0'

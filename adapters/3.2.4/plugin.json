@@ -7,7 +7,7 @@
   "catalogue": [
     {
       "path": "android-update.json",
-      "sha256": "cc76aecb6d5b0a077feaf3f38e36ccf99a0a17d3199f760ca49830cb80e9739b"
+      "sha256": "63ec4de04fb5ee0eb4b402df115005d0a9c2de4600f62471323ea327b5536c8e"
     },
     {
       "path": "windows-server-update.json",
@@ -25,7 +25,7 @@
   "components": {
     "deployment": 4,
     "integration": 7,
-    "mobile": 529,
+    "mobile": 530,
     "portal": 53,
     "server": 94,
     "services": 24,
@@ -792,7 +792,7 @@
     {
       "mode": "100644",
       "path": "downloads/public-site/download-catalogue.js",
-      "sha256": "c244af0af45c66b072b395a56d4f1982ef582fa30d56da798d3c623011fcb53b"
+      "sha256": "a67603a594689ebf658a79d44628a4eb6062771ecd25b7fe7d453f15e2af4bb1"
     },
     {
       "mode": "100644",
@@ -802,7 +802,7 @@
     {
       "mode": "100644",
       "path": "downloads/public-site/index.html",
-      "sha256": "427f6f8a7b73e6e6046eeefae792f97715326f32488c12bffaf59dc2e8027d32"
+      "sha256": "aa160cd7b01ed56a4d32b8036c0babe25c23422713fc751e05a94b6df8903bec"
     },
     {
       "mode": "100644",
@@ -862,7 +862,7 @@
     {
       "mode": "100644",
       "path": "downloads/public-site/vincular.html",
-      "sha256": "59b79a0f1749269fe69a1c658850f5f803b73f83b874448549043685216d0d74"
+      "sha256": "9c5c9a35a717adf895e0d943d28d2307f0c00c53d96fddcd2a34d7e5915ba86d"
     },
     {
       "mode": "100644",
@@ -1961,6 +1961,11 @@
     },
     {
       "mode": "100644",
+      "path": "mobile/test/presentation/widgets/images/thumbnail_tile_hero_test.dart",
+      "sha256": "e8ef4e6a3c7034aefa1c26820bb2147af0d0c223bdb9bdf5a19dd629fdbd0ce5"
+    },
+    {
+      "mode": "100644",
       "path": "mobile/test/presentation/widgets/images/viewer_deadline_test.dart",
       "sha256": "0a137c2342d6160337a35794b4616300a8266d2f9f0c5001eaff2ec758ecae47"
     },
@@ -2227,7 +2232,7 @@
     {
       "mode": "100644",
       "path": "portal/download-catalogue.js",
-      "sha256": "c244af0af45c66b072b395a56d4f1982ef582fa30d56da798d3c623011fcb53b"
+      "sha256": "a67603a594689ebf658a79d44628a4eb6062771ecd25b7fe7d453f15e2af4bb1"
     },
     {
       "mode": "100644",
@@ -2242,7 +2247,7 @@
     {
       "mode": "100644",
       "path": "portal/index.html",
-      "sha256": "427f6f8a7b73e6e6046eeefae792f97715326f32488c12bffaf59dc2e8027d32"
+      "sha256": "aa160cd7b01ed56a4d32b8036c0babe25c23422713fc751e05a94b6df8903bec"
     },
     {
       "mode": "100644",
@@ -2302,7 +2307,7 @@
     {
       "mode": "100644",
       "path": "portal/vincular.html",
-      "sha256": "59b79a0f1749269fe69a1c658850f5f803b73f83b874448549043685216d0d74"
+      "sha256": "9c5c9a35a717adf895e0d943d28d2307f0c00c53d96fddcd2a34d7e5915ba86d"
     },
     {
       "mode": "100644",
@@ -2651,7 +2656,7 @@
     {
       "count": 249,
       "path": "patches/mobile.patch",
-      "sha256": "50c2e97c0b9eceda89aaac70fc49b72f4a3067b54a9f997ca1862a82148f685d"
+      "sha256": "1053b0254423f56737f7848626eeb168c467b80c187e4ed5ece6f23ea5bbfcde"
     },
     {
       "count": 72,
@@ -3044,6 +3049,7 @@
     "files/mobile/test/presentation/widgets/images/provider_reuse_test.dart",
     "files/mobile/test/presentation/widgets/images/sharp_preview_cache_test.dart",
     "files/mobile/test/presentation/widgets/images/thumbnail_storage_indicator_test.dart",
+    "files/mobile/test/presentation/widgets/images/thumbnail_tile_hero_test.dart",
     "files/mobile/test/presentation/widgets/images/viewer_deadline_test.dart",
     "files/mobile/test/presentation/widgets/timeline/app_startup_test.dart",
     "files/mobile/test/presentation/widgets/timeline/dense_atlas_cache_test.dart",
@@ -3169,7 +3175,7 @@
     "catalogue/ios-update.json",
     "catalogue/windows-server-update.json"
   ],
-  "source": "0cfa41d1ddb787a0c13d74b83e82f397d5400f01",
-  "tree": "969b563954e44093e072f6cc493041e11ee84172",
-  "version": "1.3.2"
+  "source": "2f10dead30346063ed168f4fb564895b2a10a0f9",
+  "tree": "402ce97a621149b3b6f9f20f7ee55cb7e01c822e",
+  "version": "1.3.3"
 }
