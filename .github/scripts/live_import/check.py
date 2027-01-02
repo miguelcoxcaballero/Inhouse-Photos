@@ -181,7 +181,7 @@ def main():
         cert_dir=Path(os.environ["RUNNER_TEMP"])/"qa-pair"
         project_spec["services"]["test-tls"]={
             "image":image,"platform":"linux/amd64","pull_policy":"never",
-            "entrypoint":["node","/run/qa/endpoint.cjs"],"command":[],"user":"0:0",
+            "entrypoint":["node","/run/qa/endpoint.cjs"],"command":[],"user":f"{os.getuid()}:{os.getgid()}",
             "cap_drop":["ALL"],"security_opt":["no-new-privileges:true"],"read_only":True,
             "volumes":[f"{cert_dir}/leaf.key:/run/qa/leaf.key:ro",
                        f"{cert_dir}/leaf.crt:/run/qa/leaf.crt:ro",
